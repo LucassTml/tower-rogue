@@ -44,7 +44,7 @@ public final class ShopScreen implements Screen {
         List<Integer> towers = new ArrayList<>(), relics = new ArrayList<>();
         for (int i = 0; i < shop.items.size(); i++) (shop.items.get(i).kind == ShopStock.Kind.TOWER ? towers : relics).add(i);
 
-        double w = 220, h = 300, gap = 22;
+        double gap = towers.size() > 4 ? 12 : 22, w = Math.min(220, (944 - (towers.size() - 1) * gap) / Math.max(1, towers.size())), h = 300;
         double x0 = 500 - (towers.size() * w + (towers.size() - 1) * gap) / 2;
         for (int k = 0; k < towers.size(); k++) {
             int idx = towers.get(k);
@@ -60,14 +60,15 @@ public final class ShopScreen implements Screen {
         if (relics.isEmpty()) {
             Draw.textCentered(g, "No relics left in stock.", 500, 540, Theme.font(16), Theme.TEXT_DIM);
         }
-        double rw = 200, rh = 200;
+        double rw = Math.min(200, (944 - (relics.size() - 1) * gap) / Math.max(1, relics.size())), rh = 206;
         double r0 = 500 - (relics.size() * rw + (relics.size() - 1) * gap) / 2;
         for (int k = 0; k < relics.size(); k++) {
             int idx = relics.get(k);
             ShopStock.Item it = shop.items.get(idx);
             double x = r0 + k * (rw + gap), y = 440;
-            boolean hover = Widgets.relicCard(g, ui, app.content.relic(it.id), it.sold ? "SOLD" : null, x, y, rw, rh, it.sold);
-            if (hover) Widgets.relicTooltip(ui, app.content.relic(it.id));
+            boolean power = it.kind == ShopStock.Kind.POWER;
+            if (power) Widgets.powerCard(g, ui, app.content.power(it.id), it.sold ? "SOLD" : null, x, y, rw, rh, it.sold);
+            else Widgets.relicCard(g, ui, app, app.content.relic(it.id), it.sold ? "SOLD" : null, x, y, rw, rh, it.sold);
             price(g, it, x + rw / 2, y + rh + 18, s.gold);
             if (!it.sold && ui.clicked(x, y, rw, rh)) run.buyItem(idx);
         }

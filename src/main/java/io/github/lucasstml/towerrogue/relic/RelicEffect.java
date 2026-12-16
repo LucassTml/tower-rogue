@@ -1,6 +1,7 @@
 package io.github.lucasstml.towerrogue.relic;
 
 import io.github.lucasstml.towerrogue.battle.BattleHook;
+import io.github.lucasstml.towerrogue.json.JsonArray;
 import io.github.lucasstml.towerrogue.rules.Modifiers;
 
 /**
@@ -18,6 +19,11 @@ public interface RelicEffect {
 
     /** @return a new hook for one battle, or null if the effect is purely static */
     default BattleHook newHook() {
+        return null;
+    }
+
+    /** Event outcomes (see events.json) resolved once, when a relic is obtained. Null if none. */
+    default JsonArray pickupOutcomes() {
         return null;
     }
 

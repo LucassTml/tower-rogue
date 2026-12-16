@@ -19,6 +19,9 @@ import java.util.List;
 
 /** Post-battle / treasure rewards: gold, a "pick 1" blueprint draft and relics. */
 public final class RewardScreen implements Screen {
+    /** Width available for a row of cards. */
+    private static final double ROOM = 1232;
+
     private final App app;
     private final RunController run;
     private double time;
@@ -52,7 +55,8 @@ public final class RewardScreen implements Screen {
         if (!draft.isEmpty()) {
             boolean resolved = run.groupResolved(RewardOption.GROUP_DRAFT);
             Draw.textCentered(g, resolved ? "Blueprint taken" : "Choose one blueprint", 640, y + 6, Theme.bold(16), Theme.TEXT_DIM);
-            double w = 224, h = relics.isEmpty() ? 360 : 290, gap = 22;
+            int n = draft.size();
+            double gap = n > 4 ? 14 : 22, w = Math.min(224, (ROOM - (n - 1) * gap) / n), h = relics.isEmpty() ? 380 : relics.size() > 3 ? 276 : 290;
             double x0 = 640 - (draft.size() * w + (draft.size() - 1) * gap) / 2;
             for (int k = 0; k < draft.size(); k++) {
                 int idx = draft.get(k);
@@ -70,7 +74,9 @@ public final class RewardScreen implements Screen {
             Draw.textCentered(g, resolved ? "Relic taken" : label, 640, y + 6, Theme.bold(16), Theme.TEXT_DIM);
             // Below a draft, relics use a compact horizontal card so everything fits above the button.
             boolean compact = !treasure;
-            double w = compact ? 330 : 220, h = compact ? 110 : 280, gap = 22;
+            int n = relics.size();
+            double gap = n > 3 ? 14 : 22;
+            double w = Math.min(compact ? 330 : 220, (ROOM - (n - 1) * gap) / n), h = !compact ? 290 : n > 3 ? 136 : 110;
             double x0 = 640 - (relics.size() * w + (relics.size() - 1) * gap) / 2;
             for (int k = 0; k < relics.size(); k++) {
                 int idx = relics.get(k);
@@ -78,17 +84,19 @@ public final class RewardScreen implements Screen {
                 double x = x0 + k * (w + gap);
                 boolean dim = resolved && !o.taken;
                 boolean hover = compact && o.kind == RewardOption.Kind.RELIC
-                        ? Widgets.relicCardWide(g, ui, app.content.relic(o.id), x, y + 24, w, h, dim)
+                        ? Widgets.relicCardWide(g, ui, app, app.content.relic(o.id), x, y + 24, w, h, dim)
+                        : compact && o.kind == RewardOption.Kind.POWER
+                        ? Widgets.powerCardWide(g, ui, app.content.power(o.id), x, y + 24, w, h, dim)
                         : drawOption(g, ui, o, x, y + 24, w, h, dim);
                 if (hover && !resolved && ui.clicked(x, y + 24, w, h)) run.takeReward(idx);
-                if (o.taken) Draw.textCentered(g, "TAKEN", x + w / 2, y + 24 + h + 14, Theme.bold(14), Theme.GOOD);
+                if (o.taken) Draw.textCentered(g, "TAKEN", x + w / 2, y + 24 + h + 12, Theme.bold(14), Theme.GOOD);
             }
         }
 
         boolean anyLeft = false;
         for (RewardOption o : s.rewards) if (!o.taken && !run.groupResolved(o.group)) anyLeft = true;
         String label = anyLeft ? "Skip remaining & continue" : "Continue";
-        if (ui.button(label, 640 - 140, 660, 280, 46, true, anyLeft ? Ui.Style.NORMAL : Ui.Style.PRIMARY)
+        if (ui.button(label, 640 - 140, 664, 280, 44, true, anyLeft ? Ui.Style.NORMAL : Ui.Style.PRIMARY)
                 || (!anyLeft && ui.in.keyPressed(KeyEvent.VK_ENTER))) {
             run.continueFromRewards();
             app.showRunPhase();
@@ -104,9 +112,11 @@ public final class RewardScreen implements Screen {
                 yield Widgets.towerCard(g, ui, app, def, o.amount, "UPGRADE →" + Blueprint.tierName(o.amount), x, y, w, h, dim);
             }
             case RELIC -> {
-                boolean hover = Widgets.relicCard(g, ui, app.content.relic(o.id), null, x, y, w, h, dim);
-                if (hover) Widgets.relicTooltip(ui, app.content.relic(o.id));
+                boolean hover = Widgets.relicCard(g, ui, app, app.content.relic(o.id), null, x, y, w, h, dim);
                 yield hover;
+            }
+            case POWER -> {
+                yield Widgets.powerCard(g, ui, app.content.power(o.id), null, x, y, w, h, dim);
             }
             case GOLD -> {
                 boolean hover = !dim && ui.hover(x, y, w, h);

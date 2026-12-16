@@ -7,8 +7,12 @@ import io.github.lucasstml.towerrogue.json.JsonArray;
 import io.github.lucasstml.towerrogue.json.JsonException;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 import io.github.lucasstml.towerrogue.meta.Profile;
+import io.github.lucasstml.towerrogue.core.Stats;
 import io.github.lucasstml.towerrogue.run.Blueprint;
+import io.github.lucasstml.towerrogue.run.LoadoutCard;
+import io.github.lucasstml.towerrogue.run.Snapshot;
 import io.github.lucasstml.towerrogue.run.RewardOption;
+import io.github.lucasstml.towerrogue.run.RunMapGenerator;
 import io.github.lucasstml.towerrogue.run.RunPhase;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.run.ShopStock;
@@ -21,8 +25,11 @@ import java.util.Collection;
  * {@code version} and branching.
  */
 final class Serializers {
-    static final int RUN_VERSION = 1;
-    static final int PROFILE_VERSION = 1;
+    static final int RUN_VERSION = 3;
+    static final int PROFILE_VERSION = 3;
+
+    /** Floors per act of every map saved before version 3. */
+    private static final int CLASSIC_FLOORS = 7;
 
     private Serializers() {
     }
@@ -34,7 +41,21 @@ final class Serializers {
                 .put("version", RUN_VERSION)
                 .put("seed", r.seed)
                 .put("ascension", r.ascension)
+                .put("character", r.character)
+                .put("mastery", r.mastery)
+                .put("finalAct", r.finalAct)
+                .put("biomes", strings(r.biomes))
+                .put("omen", r.omen)
+                .put("powers", strings(r.powers))
+                .put("powerPool", strings(r.powerPool))
+                .put("rerolls", r.rerolls)
+                .put("earned", strings(r.earned))
+                .put("counters", stats(r.stats))
+                .put("lastBattle", stats(r.lastBattle))
                 .put("act", r.act)
+                .put("mapStyle", r.mapStyle)
+                .put("mapFloors", r.mapFloors)
+                .put("actLeaks", r.actLeaks)
                 .put("currentNode", r.currentNode)
                 .put("visited", ints(r.visited))
                 .put("hp", r.hp)
@@ -44,7 +65,8 @@ final class Serializers {
                 .put("rng", new JsonObject()
                         .put("rewards", r.rewardRng.getState())
                         .put("shop", r.shopRng.getState())
-                        .put("events", r.eventRng.getState()))
+                        .put("events", r.eventRng.getState())
+                        .put("loadout", r.loadoutRng.getState()))
                 .put("rarePity", r.rarePity)
                 .put("forgeUses", r.forgeUses)
                 .put("battleCounter", r.battleCounter)
@@ -65,6 +87,20 @@ final class Serializers {
         JsonArray bps = new JsonArray();
         for (Blueprint b : r.blueprints) bps.add(new JsonObject().put("id", b.towerId).put("tier", b.tier));
         o.put("blueprints", bps);
+
+        JsonArray loadout = new JsonArray();
+        for (LoadoutCard c : r.loadout) {
+            loadout.add(new JsonObject().put("kind", c.kind.name()).put("id", c.id).put("rarity", c.rarity.name()).put("rerolled", c.rerolled));
+        }
+        o.put("loadout", loadout);
+        JsonArray timeline = new JsonArray();
+        for (Snapshot s : r.timeline) {
+            timeline.add(new JsonObject().put("act", s.act()).put("floor", s.floor()).put("label", s.label())
+                    .put("hp", s.hp()).put("maxHp", s.maxHp()).put("gold", s.gold()).put("kills", s.kills())
+                    .put("damage", s.damage()).put("leaks", s.leaks()).put("relics", s.relics())
+                    .put("towers", s.towers()).put("seconds", s.seconds()));
+        }
+        o.put("timeline", timeline);
 
         JsonArray rewards = new JsonArray();
         for (RewardOption ro : r.rewards) {
@@ -89,11 +125,45 @@ final class Serializers {
 
     static RunState readRun(JsonObject o, Content content) {
         int version = o.getInt("version", 0);
-        if (version != RUN_VERSION) throw new JsonException("unsupported run save version " + version);
+        // Version 1 runs predate heroes, biomes and powers; the defaults below continue them as before.
+        // Before version 3 every map used the classic layout, whose node ids the save refers to.
+        if (version < 1 || version > RUN_VERSION) throw new JsonException("unsupported run save version " + version);
         RunState r = new RunState(o.getLong("seed"));
         r.ascension = o.getInt("ascension");
         r.act = o.getInt("act");
-        content.act(r.act);
+        r.mapStyle = o.getInt("mapStyle", RunMapGenerator.STYLE_CLASSIC);
+        r.mapFloors = o.getInt("mapFloors", CLASSIC_FLOORS);
+        r.actLeaks = o.getInt("actLeaks", 0);
+        r.character = o.getString("character", "warden");
+        content.character(r.character);
+        r.mastery = o.getInt("mastery", 0);
+        r.finalAct = o.getInt("finalAct", 3);
+        r.biomes.addAll(o.optArray("biomes").strings());
+        for (int a = r.biomes.size() + 1; a <= content.actCount(); a++) r.biomes.add(content.act(a).id());
+        for (String b : r.biomes) content.biome(b);
+        r.omen = o.getString("omen", null);
+        if (r.omen != null) content.omen(r.omen);
+        for (String p : o.optArray("powers").strings()) {
+            content.power(p);
+            r.powers.add(p);
+        }
+        for (String id : o.optArray("powerPool").strings()) if (content.hasPower(id)) r.powerPool.add(id);
+        r.rerolls = o.getInt("rerolls", 0);
+        r.earned.addAll(o.optArray("earned").strings());
+        readStats(o.optObject("counters"), r.stats);
+        readStats(o.optObject("lastBattle"), r.lastBattle);
+        for (JsonObject c : o.optArray("loadout").objects()) {
+            LoadoutCard card = new LoadoutCard(LoadoutCard.Kind.valueOf(c.getString("kind")), c.getString("id"),
+                    Rarity.valueOf(c.getString("rarity")));
+            requireItem(content, card.kind.name(), card.id);
+            card.rerolled = c.getInt("rerolled", 0);
+            r.loadout.add(card);
+        }
+        for (JsonObject s : o.optArray("timeline").objects()) {
+            r.timeline.add(new Snapshot(s.getInt("act"), s.getInt("floor"), s.getString("label"), s.getInt("hp"),
+                    s.getInt("maxHp"), s.getInt("gold"), s.getLong("kills"), s.getLong("damage"), s.getLong("leaks"),
+                    s.getInt("relics"), s.getInt("towers"), s.getLong("seconds")));
+        }
         r.currentNode = o.getInt("currentNode");
         r.visited.addAll(o.getArray("visited").ints());
         r.hp = o.getInt("hp");
@@ -104,11 +174,12 @@ final class Serializers {
         r.rewardRng.setState(rng.getLong("rewards"));
         r.shopRng.setState(rng.getLong("shop"));
         r.eventRng.setState(rng.getLong("events"));
+        if (rng.has("loadout")) r.loadoutRng.setState(rng.getLong("loadout"));
         r.rarePity = o.getDouble("rarePity", 0);
         r.forgeUses = o.getInt("forgeUses", 0);
         r.battleCounter = o.getInt("battleCounter", 0);
-        r.towerPool.addAll(o.getArray("towerPool").strings());
-        r.relicPool.addAll(o.getArray("relicPool").strings());
+        for (String id : o.getArray("towerPool").strings()) if (content.hasTower(id)) r.towerPool.add(id);
+        for (String id : o.getArray("relicPool").strings()) if (content.hasRelic(id)) r.relicPool.add(id);
         for (String id : o.getArray("relics").strings()) {
             content.relic(id);
             r.relics.add(id);
@@ -122,7 +193,7 @@ final class Serializers {
         r.eventBattlePending = o.getBool("eventBattlePending", false);
         r.eventLog.addAll(o.optArray("eventLog").strings());
         JsonObject perks = o.optObject("perks");
-        for (String k : perks.keys()) r.perks.put(k, perks.getInt(k));
+        for (String k : perks.keys()) if (content.hasPerk(k)) r.perks.put(k, perks.getInt(k));
 
         for (JsonObject b : o.getArray("blueprints").objects()) {
             String id = b.getString("id");
@@ -132,6 +203,7 @@ final class Serializers {
         for (JsonObject ro : o.optArray("rewards").objects()) {
             RewardOption opt = new RewardOption(RewardOption.Kind.valueOf(ro.getString("kind")), ro.getString("id"),
                     ro.getInt("amount"), ro.getInt("group"), Rarity.valueOf(ro.getString("rarity")));
+            requireItem(content, opt.kind.name(), opt.id);
             opt.taken = ro.getBool("taken", false);
             r.rewards.add(opt);
         }
@@ -141,6 +213,7 @@ final class Serializers {
             for (JsonObject it : s.getArray("items").objects()) {
                 ShopStock.Item item = new ShopStock.Item(ShopStock.Kind.valueOf(it.getString("kind")), it.getString("id"),
                         it.getInt("price"));
+                requireItem(content, item.kind.name(), item.id);
                 item.sold = it.getBool("sold", false);
                 shop.items.add(item);
             }
@@ -157,7 +230,21 @@ final class Serializers {
         r.bossesKilled = st.getInt("bossesKilled", 0);
         r.leaks = st.getInt("leaks", 0);
         r.damage = st.getLong("damage", 0);
+        if (r.timeline.isEmpty() && r.phase != RunPhase.LOADOUT) {
+            r.timeline.add(new Snapshot(r.act, 0, "Start", r.hp, r.maxHp, r.gold, r.kills, r.damage, r.leaks,
+                    r.relics.size(), r.blueprints.size(), r.stats.get("seconds")));
+        }
         return r;
+    }
+
+    /** Throws if a saved card, reward or shop item no longer exists, so the save is set aside instead of crashing later. */
+    private static void requireItem(Content content, String kind, String id) {
+        switch (kind) {
+            case "TOWER", "NEW_TOWER", "UPGRADE_TOWER" -> content.tower(id);
+            case "RELIC" -> content.relic(id);
+            case "POWER" -> content.power(id);
+            default -> { }
+        }
     }
 
     // ================================================================== profile
@@ -165,10 +252,13 @@ final class Serializers {
     static JsonObject writeProfile(Profile p) {
         JsonObject perks = new JsonObject();
         p.perks.forEach(perks::put);
+        JsonObject mastery = new JsonObject();
+        p.mastery.forEach(mastery::put);
         JsonArray history = new JsonArray();
         for (Profile.HistoryEntry h : p.history) {
             history.add(new JsonObject().put("seed", h.seed()).put("ascension", h.ascension()).put("won", h.won())
-                    .put("act", h.act()).put("floors", h.floors()).put("essence", h.essence()).put("date", h.date()));
+                    .put("act", h.act()).put("floors", h.floors()).put("essence", h.essence()).put("date", h.date()).put("character", h.character())
+                    .put("kills", h.kills()).put("damage", h.damage()).put("seconds", h.seconds()));
         }
         return new JsonObject()
                 .put("version", PROFILE_VERSION)
@@ -176,6 +266,10 @@ final class Serializers {
                 .put("totalEssence", p.totalEssence)
                 .put("unlocked", strings(p.unlocked))
                 .put("perks", perks)
+                .put("mastery", mastery)
+                .put("achievements", strings(p.achievements))
+                .put("counters", stats(p.stats))
+                .put("lastCharacter", p.lastCharacter)
                 .put("maxAscension", p.maxAscension)
                 .put("runs", p.runs)
                 .put("wins", p.wins)
@@ -192,17 +286,50 @@ final class Serializers {
         p.unlocked.addAll(o.optArray("unlocked").strings());
         JsonObject perks = o.optObject("perks");
         for (String k : perks.keys()) p.perks.put(k, perks.getInt(k));
+        JsonObject mastery = o.optObject("mastery");
+        for (String k : mastery.keys()) p.mastery.put(k, mastery.getInt(k));
+        p.achievements.addAll(o.optArray("achievements").strings());
+        readStats(o.optObject("counters"), p.stats);
+        p.lastCharacter = o.getString("lastCharacter", "warden");
         p.maxAscension = o.getInt("maxAscension", 0);
         p.runs = o.getInt("runs", 0);
         p.wins = o.getInt("wins", 0);
         p.bestFloor = o.getInt("bestFloor", 0);
         p.totalKills = o.getInt("totalKills", 0);
         p.bossesKilled = o.getInt("bossesKilled", 0);
+        if (o.getInt("version", 1) < 2) seedCounters(p);
         for (JsonObject h : o.optArray("history").objects()) {
             p.history.add(new Profile.HistoryEntry(h.getString("seed"), h.getInt("ascension"), h.getBool("won", false),
-                    h.getInt("act"), h.getInt("floors"), h.getInt("essence"), h.getString("date", "")));
+                    h.getInt("act"), h.getInt("floors"), h.getInt("essence"), h.getString("date", ""),
+                    h.getString("character", "warden"), h.getLong("kills", 0), h.getLong("damage", 0), h.getLong("seconds", 0)));
         }
         return p;
+    }
+
+    /** Version 1 profiles had no named counters and only one (nameless) hero: the Warden. */
+    private static void seedCounters(Profile p) {
+        Stats s = p.stats;
+        s.set("runs", p.runs);
+        s.set("runs.warden", p.runs);
+        s.set("wins", p.wins);
+        s.set("wins.warden", p.wins);
+        s.set("wins.act3", p.wins);
+        s.set("defeats", Math.max(0, p.runs - p.wins));
+        s.set("kills", p.totalKills);
+        s.set("kills.boss", p.bossesKilled);
+        s.max("floors", p.bestFloor);
+        // Winning at level N unlocked level N + 1.
+        if (p.maxAscension > 0) s.max("ascension.won", p.maxAscension - 1);
+    }
+
+    private static JsonObject stats(Stats s) {
+        JsonObject o = new JsonObject();
+        s.view().forEach(o::put);
+        return o;
+    }
+
+    private static void readStats(JsonObject o, Stats into) {
+        for (String k : o.keys()) into.set(k, o.getLong(k));
     }
 
     private static JsonArray strings(Collection<String> values) {

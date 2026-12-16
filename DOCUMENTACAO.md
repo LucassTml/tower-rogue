@@ -558,7 +558,6 @@ Resultado final (30 batalhas por célula):
 ## 15. Limitações e próximos passos
 
 - **Testes automatizados**: a simulação e a run já são testáveis sem janela (as ferramentas headless provam isso), mas ainda não há suíte JUnit nem CI. É o próximo passo natural.
-- **Áudio**: o jogo é mudo. Efeitos sintetizados com `javax.sound.sampled` manteriam a regra de zero assets.
 - **Replays em arquivo**: seed + config + log de comandos já descrevem uma batalha. Falta só gravar e carregar esse arquivo.
 - **Acessibilidade**: as cores de raridade e status não têm alternativa para daltonismo.
 - **Conteúdo**: novos atos, chefes e eventos são só JSON. O balanceamento atual foi validado pelo bot, e ainda precisa de playtests humanos para o ritmo de dificuldade entre os atos.

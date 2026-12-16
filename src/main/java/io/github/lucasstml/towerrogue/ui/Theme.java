@@ -2,35 +2,56 @@ package io.github.lucasstml.towerrogue.ui;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontFormatException;
 import java.awt.GraphicsEnvironment;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 /** Palette and fonts. One place to restyle the whole game. */
 public final class Theme {
-    public static final Color BG = new Color(0x10131C);
-    public static final Color BG_ALT = new Color(0x161A26);
-    public static final Color PANEL = new Color(0x1C2130);
-    public static final Color PANEL_LIGHT = new Color(0x262C3F);
-    public static final Color BORDER = new Color(0x3A4260);
-    public static final Color BORDER_LIGHT = new Color(0x56608A);
-    public static final Color TEXT = new Color(0xE9E6DF);
-    public static final Color TEXT_DIM = new Color(0x9AA1B8);
-    public static final Color TEXT_FAINT = new Color(0x646B84);
-    public static final Color GOLD = new Color(0xF2C14E);
-    public static final Color MANA = new Color(0x5AB0FF);
-    public static final Color HP = new Color(0xE05561);
-    public static final Color GOOD = new Color(0x6AD182);
-    public static final Color BAD = new Color(0xE05561);
-    public static final Color ELITE = new Color(0xF2A93B);
-    public static final Color BOSS = new Color(0xC56CF0);
+    public static final Color BG = new Color(0x16100F);
+    public static final Color BG_ALT = new Color(0x211816);
+    public static final Color PANEL = new Color(0x31241F);
+    public static final Color PANEL_LIGHT = new Color(0x48352B);
+    public static final Color BORDER = new Color(0x6B4E3C);
+    public static final Color BORDER_LIGHT = new Color(0x9A7657);
+    public static final Color TEXT = new Color(0xF6EAD0);
+    public static final Color TEXT_DIM = new Color(0xC9B498);
+    public static final Color TEXT_FAINT = new Color(0x9A8471);
+    public static final Color GOLD = new Color(0xF2BF4C);
+    public static final Color MANA = new Color(0x72B8F0);
+    public static final Color HP = new Color(0xDE4F4A);
+    public static final Color GOOD = new Color(0xA2D060);
+    public static final Color BAD = new Color(0xF0705C);
+    public static final Color ELITE = new Color(0xF09A3A);
+    public static final Color BOSS = new Color(0xCB86EA);
+    /** Outline colour shared by every sprite, panel and shadow. */
+    public static final Color INK = new Color(0x1B1018);
+    /** Sunken areas: list rows, card art wells, text fields. */
+    public static final Color WELL = new Color(0x1E1514);
+    /** Pale paper for {@link Draw#parchment}; write on it with {@link #INK}. */
+    public static final Color PARCHMENT = new Color(0xDCC49A);
 
     private static final String SANS = pick("Segoe UI", "Helvetica Neue", "Arial", "SansSerif");
     private static final String SERIF = pick("Georgia", "Palatino Linotype", "Times New Roman", "Serif");
+    /** Pixel designs (tools/art/font.py), all drawn on a 16-pixel em so size 16·k is crisp. Null when missing. */
+    private static final Font SMALL = load("ink_small"), SMALL_BOLD = load("ink_small_bold"),
+            BODY = load("ink_body"), BODY_BOLD = load("ink_body_bold"), SLAB = load("ink_title");
     private static final Map<Integer, Font> CACHE = new HashMap<>();
 
     private Theme() {
+    }
+
+    private static Font load(String name) {
+        try (InputStream in = Theme.class.getResourceAsStream("/fonts/" + name + ".ttf")) {
+            return in == null ? null : Font.createFont(Font.TRUETYPE_FONT, in);
+        } catch (IOException | FontFormatException e) {
+            System.err.println("Could not load font " + name + ": " + e.getMessage());
+            return null;
+        }
     }
 
     private static String pick(String... families) {
@@ -44,20 +65,27 @@ public final class Theme {
         return families[families.length - 1];
     }
 
+    // Requested sizes are the old sans sizes; each maps to the pixel design and whole multiple closest in height and width.
+
     public static Font font(int size) {
-        return get(SANS, Font.PLAIN, size, 0);
+        Font f = size <= 11 ? SMALL : size <= 18 ? BODY : size <= 22 ? SMALL : size <= 31 ? BODY : SMALL;
+        int k = size <= 18 ? 1 : size <= 31 ? 2 : Math.max(3, Math.round(size * 0.714f / 7));
+        return get(f, SANS, Font.PLAIN, size, k, 0);
     }
 
     public static Font bold(int size) {
-        return get(SANS, Font.BOLD, size, 1);
+        Font f = size <= 11 ? SMALL_BOLD : size <= 15 ? BODY_BOLD : size <= 22 ? SLAB : size <= 30 ? BODY_BOLD : SLAB;
+        int k = size <= 22 ? 1 : size <= 30 ? 2 : Math.max(2, Math.round(size * 0.7f / 12));
+        return get(f, SANS, Font.BOLD, size, k, 1);
     }
 
     public static Font title(int size) {
-        return get(SERIF, Font.BOLD, size, 2);
+        int k = size <= 24 ? 1 : Math.max(2, Math.round(size * 0.7f / 12));
+        return get(size <= 11 ? SMALL_BOLD : size <= 14 ? BODY_BOLD : SLAB, SERIF, Font.BOLD, size, k, 2);
     }
 
-    private static Font get(String family, int style, int size, int slot) {
-        return CACHE.computeIfAbsent(size * 4 + slot, k -> new Font(family, style, size));
+    private static Font get(Font pixel, String family, int style, int size, int k, int slot) {
+        return CACHE.computeIfAbsent(size * 4 + slot, x -> pixel != null ? pixel.deriveFont(16f * k) : new Font(family, style, size));
     }
 
     public static Color rgb(int rgb) {

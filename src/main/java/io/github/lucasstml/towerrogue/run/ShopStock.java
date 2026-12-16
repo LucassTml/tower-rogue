@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Inventory of the merchant node the player is currently visiting. */
 public final class ShopStock {
-    public enum Kind { TOWER, RELIC }
+    public enum Kind { TOWER, RELIC, POWER }
 
     public static final class Item {
         public final Kind kind;

@@ -13,5 +13,19 @@
   { "id": "splitting", "name": "Splitting", "description": "Bursts into spiderlings on death.", "color": "#c08cff",
     "abilities": [ { "type": "splitOnDeath", "enemy": "spiderling", "count": 3 } ] },
   { "id": "blinking", "name": "Blinking", "description": "Teleports forward every few seconds.", "color": "#bff0ff",
-    "abilities": [ { "type": "blink", "distance": 1.6, "interval": 6 } ] }
+    "abilities": [ { "type": "blink", "distance": 1.6, "interval": 6 } ] },
+  { "id": "spiteful", "name": "Spiteful", "description": "Explodes on death, stunning nearby towers.", "color": "#e0884a",
+    "abilities": [ { "type": "deathStun", "radius": 1.8, "duration": 2 } ] },
+  { "id": "thieving", "name": "Thieving", "description": "Drains mana near towers; steals 20 more if it leaks.", "color": "#4f7fd0",
+    "speedMult": 1.1, "abilities": [ { "type": "manaDrain", "radius": 2, "amount": 1, "interval": 1 }, { "type": "stealMana", "amount": 20 } ] },
+  { "id": "commanding", "name": "Commanding", "description": "Nearby allies move 35% faster.", "color": "#d8bc6a",
+    "hpMult": 1.1, "abilities": [ { "type": "hasteAura", "radius": 2.2, "amount": 0.35 } ] },
+  { "id": "undying", "name": "Undying", "description": "Gets back up once with 40% HP, unless it dies burning.", "color": "#d8d0bc",
+    "abilities": [ { "type": "reassemble", "pct": 0.4, "delay": 2 } ] },
+  { "id": "plated", "name": "Plated", "description": "The first 10 hits only break plates off.", "color": "#8a8f96",
+    "abilities": [ { "type": "plating", "hits": 10 } ] },
+  { "id": "adaptive", "name": "Adaptive", "description": "Learns to resist the damage type that hurts it most.", "color": "#7fb89a",
+    "hpMult": 1.1, "abilities": [ { "type": "adapt", "gain": 2.5, "max": 0.6 } ] },
+  { "id": "vanishing", "name": "Vanishing", "description": "Regularly disappears for a moment and cannot be targeted.", "color": "#6a5a8a",
+    "abilities": [ { "type": "burrow", "interval": 4.5, "duration": 1.5 } ] }
 ]

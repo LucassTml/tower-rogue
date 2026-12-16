@@ -26,6 +26,11 @@ final class ScreenManager {
         return current;
     }
 
+    /** The screen being faded in, or the current one. */
+    Screen target() {
+        return next != null ? next : current;
+    }
+
     void update(double dt) {
         if (current != null && next == null) current.update(dt);
     }

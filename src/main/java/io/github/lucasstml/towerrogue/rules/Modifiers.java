@@ -6,7 +6,9 @@ import io.github.lucasstml.towerrogue.content.TowerDef;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Aggregated rule changes coming from relics, meta perks and Ascension.
@@ -20,6 +22,9 @@ public final class Modifiers {
     /** A stat modifier restricted to towers with {@code tag}, or all towers when tag is null. */
     public record ScopedMod(String tag, StatMod mod) {
     }
+
+    /** Facts about the run that "scaledStat" effects count; filled in before effects contribute. */
+    public final Map<String, Double> facts = new HashMap<>();
 
     // ---- battle ----
     public int startMana;
@@ -38,7 +43,14 @@ public final class Modifiers {
     public double bossHpPct;
     public final List<ScopedMod> towerMods = new ArrayList<>();
 
+    public double powerCooldownPct;
+    public double powerPct;
+    public double bossFormChance;
+
     // ---- run ----
+    public double luck;
+    public int relicChoices;
+    public int powerSlots;
     public double goldPct;
     public double shopPricePct;
     public double restHealPct;
@@ -46,9 +58,24 @@ public final class Modifiers {
     public double rareChance;
     public int healAfterCombat;
     public int maxHpBonus;
+    /** Loadout rerolls. */
+    public int rerolls;
+    /** Blueprints upgraded for free when resting. */
+    public int restUpgrades;
+    /** Added to the win chance of event gambles. */
+    public double eventLuck;
 
     public double towerCostMult() {
         return Math.max(0.2, 1 + towerCostPct);
+    }
+
+    public double powerCooldownMult() {
+        return Math.max(0.25, 1 + powerCooldownPct);
+    }
+
+    /** Multiplier for the strength of active powers. */
+    public double powerMult() {
+        return Math.max(0.1, 1 + powerPct);
     }
 
     public double goldMult() {
@@ -82,6 +109,10 @@ public final class Modifiers {
             startMana += e.getInt("startMana", 0);
             bossHpPct += e.getDouble("bossHp", 0);
             leakDamage += e.getInt("leakDamage", 0);
+            bossFormChance += e.getDouble("bossForms", 0);
+            towerCostPct += e.getDouble("towerCost", 0);
+            draftChoices += e.getInt("draftChoices", 0);
+            powerCooldownPct += e.getDouble("powerCooldown", 0);
         }
     }
 }

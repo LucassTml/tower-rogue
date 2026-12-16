@@ -54,6 +54,9 @@ public final class StatSheet {
         v[Stat.CRIT_CHANCE.ordinal()] = Math.min(1, Math.max(0, v[Stat.CRIT_CHANCE.ordinal()]));
         v[Stat.MULTISHOT.ordinal()] = Math.max(1, Math.floor(v[Stat.MULTISHOT.ordinal()] + 1e-9));
         v[Stat.CHAIN.ordinal()] = Math.max(0, Math.floor(v[Stat.CHAIN.ordinal()] + 1e-9));
+        for (Stat s : new Stat[]{Stat.BOUNCE, Stat.SPLIT, Stat.CHARGES, Stat.SOUL_CAP}) {
+            v[s.ordinal()] = Math.max(0, Math.floor(v[s.ordinal()] + 1e-9));
+        }
         return new StatSheet(v);
     }
 

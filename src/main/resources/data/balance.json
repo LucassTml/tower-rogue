@@ -26,13 +26,20 @@
   "run": {
     "restHealPct": 0.3,
     // Healing (fraction of missing HP) when moving to the next act.
-    "actHealPct": 0.5
+    "actHealPct": 0.5,
+    // Chance that an act starts under a random omen (curse or blessing).
+    "omenChance": 0.6
   },
+
+  // Cards summoned before a run starts. Rare tiers are deliberately very rare.
+  "loadout": { "towers": 3, "relics": 1, "powers": 1, "rerolls": 2, "weights": [58, 28, 11, 2.6, 0.4] },
 
   "rewards": {
     "gold": { "normal": [18, 28], "elite": [35, 45], "boss": [80, 100] },
-    // [common, uncommon, rare] weights per encounter kind.
-    "rarityWeights": { "normal": [62, 32, 6], "elite": [40, 42, 18], "boss": [0, 20, 80] },
+    // [common, uncommon, rare, epic, legendary] weights per encounter kind.
+    "rarityWeights": { "normal": [64, 27, 7.6, 1.25, 0.15], "elite": [42, 37, 17, 3.5, 0.5], "boss": [0, 30, 51, 17, 2] },
+    "relicWeights": [52, 30, 14, 3.6, 0.4],
+    "luckStep": 0.12,
     // Each draft without a rare adds this many points to the rare weight (bad-luck protection).
     "rarePityStep": 1.5,
     "draftChoices": 3,
@@ -40,15 +47,16 @@
   },
 
   "shop": {
-    "towerPrice": { "common": 70, "uncommon": 110, "rare": 160 },
-    "relicPrice": { "common": 120, "uncommon": 165, "rare": 230, "boss": 300 },
+    "towerPrice": { "common": 70, "uncommon": 110, "rare": 160, "epic": 240, "legendary": 340 },
+    "relicPrice": { "common": 120, "uncommon": 165, "rare": 230, "epic": 310, "legendary": 420, "boss": 300 },
+    "powerPrice": { "common": 90, "uncommon": 130, "rare": 190, "epic": 260, "legendary": 360 },
     "forgePriceBase": 60,
     "forgePriceStep": 25,
     "healPrice": 50,
     "healServicePct": 0.3
   },
 
-  "essence": { "perFloor": 2, "perElite": 5, "perBoss": 15, "win": 30, "ascensionBonus": 0.1 },
+  "essence": { "perFloor": 2, "perElite": 5, "perBoss": 15, "win": 35, "ascensionBonus": 0.1 },
 
   // Ascension levels are cumulative: level 3 includes the effects of 1 and 2.
   "ascension": [
@@ -61,6 +69,11 @@
     { "level": 7, "text": "Shop prices are 15% higher.", "effects": { "shopPrice": 0.15 } },
     { "level": 8, "text": "Start each battle with 20 less mana.", "effects": { "startMana": -20 } },
     { "level": 9, "text": "Bosses have 20% more HP.", "effects": { "bossHp": 0.2 } },
-    { "level": 10, "text": "Every leak deals 1 extra damage.", "effects": { "leakDamage": 1 } }
+    { "level": 10, "text": "Every leak deals 1 extra damage.", "effects": { "leakDamage": 1 } },
+    { "level": 11, "text": "Bosses are 25% more likely to turn into something worse.", "effects": { "bossForms": 0.25 } },
+    { "level": 12, "text": "Tower drafts offer one card less.", "effects": { "draftChoices": -1 } },
+    { "level": 13, "text": "Omens are more common, and every one of them is a curse.", "effects": { "omenChance": 0.2, "onlyCurses": 1 } },
+    { "level": 14, "text": "Everything in battle costs 8% more mana. One loadout reroll less.", "effects": { "towerCost": 0.08, "rerolls": -1 } },
+    { "level": 15, "text": "Dread: enemies have 12% more HP, bosses 15% more, and they rarely stay dead.", "effects": { "enemyHp": 0.12, "bossHp": 0.15, "bossForms": 0.25 } }
   ]
 }

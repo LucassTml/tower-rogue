@@ -1,37 +1,132 @@
 package io.github.lucasstml.towerrogue.ui;
 
-import io.github.lucasstml.towerrogue.battle.Enemy;
-import io.github.lucasstml.towerrogue.content.AffixDef;
 import io.github.lucasstml.towerrogue.content.EnemyDef;
 import io.github.lucasstml.towerrogue.content.EnemyShape;
-import io.github.lucasstml.towerrogue.content.StatusType;
 import io.github.lucasstml.towerrogue.content.TowerDef;
+import io.github.lucasstml.towerrogue.ui.pixel.Sprites;
+import io.github.lucasstml.towerrogue.ui.pixel.Strip;
 
 import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.HashMap;
+import java.util.Map;
 
-/** Procedural art for towers and enemies (pure Java2D, no sprites). Sizes are in pixels. */
+/**
+ * Looks up the sprite strips of towers, enemies and projectiles. Anything without a sprite file
+ * falls back to the procedural painters below, rendered once at art resolution, so callers
+ * never need to know which one they got.
+ */
 public final class Art {
+    private static final Map<String, Strip> TOWERS = new HashMap<>(), ENEMIES = new HashMap<>(), SHOTS = new HashMap<>();
+
     private Art() {
+    }
+
+    // ================================================================== sprites
+
+    /** 32x40, base at the bottom of the frame. */
+    public static Strip towerStrip(TowerDef def) {
+        return TOWERS.computeIfAbsent(def.id(), id -> {
+            Strip s = Strip.load("towers/" + id, 32);
+            return s != null ? s : Strip.paint("tower/" + id, 32, 40, 4, (g, f) -> {
+                hints(g);
+                paintTower(g, def, 16, 25, 28, -Math.PI / 3, f * 0.35);
+            });
+        });
+    }
+
+    /** Frames shown right after a shot, or null. */
+    public static Strip towerFireStrip(TowerDef def) {
+        return Strip.load("towers/" + def.id() + "_fire", 32);
+    }
+
+    /** 24x24 (48x48 for bosses), facing right. */
+    public static Strip enemyStrip(EnemyDef d) {
+        return ENEMIES.computeIfAbsent(d.id(), id -> {
+            Strip s = Strip.load((d.boss() ? "bosses/" : "enemies/") + id, 0);
+            if (s == null) s = Strip.load((d.boss() ? "enemies/" : "bosses/") + id, 0);
+            int size = d.boss() ? 48 : 24;
+            double r = d.boss() ? 14 : Math.max(5, Math.min(8, d.radius() * 24));
+            return s != null ? s : Strip.paint("enemy/" + id, size, size, 4, (g, f) -> {
+                hints(g);
+                double bob = f % 2 == 0 ? 0 : 1;
+                paintEnemy(g, d, size / 2.0, size - 2 - r - bob, r, f * 0.11);
+            });
+        });
+    }
+
+    /** 12x12 pointing right, or null when neither the tower nor its art family has one. */
+    public static Strip projectileStrip(TowerDef def) {
+        return SHOTS.computeIfAbsent(def.id(), id -> {
+            Strip s = Strip.load("projectiles/" + id, 0);
+            if (s == null) s = Strip.load("projectiles/" + def.art(), 0);
+            Color c = Theme.rgb(def.color());
+            return s != null ? s : Strip.paint("shot/" + id, 12, 12, 1, (g, f) -> {
+                g.setColor(new Color(0x1B1018));
+                g.fillRect(2, 4, 8, 4);
+                g.fillRect(4, 3, 5, 6);
+                g.setColor(c);
+                g.fillRect(3, 5, 6, 2);
+                g.fillRect(5, 4, 3, 4);
+                g.setColor(Theme.shade(c, 1.6));
+                g.fillRect(7, 5, 1, 1);
+            });
+        });
+    }
+
+    private static void hints(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    }
+
+    /** Draws a strip frame centred on (cx, cy), {@code scale} virtual pixels per art pixel. */
+    public static void draw(Graphics2D g, Strip s, int frame, double cx, double cy, double scale, boolean flip) {
+        Sprites.draw(g, s.image(frame), cx, cy, scale, flip);
+    }
+
+    /** Largest whole scale at which {@code art} pixels fit {@code box} virtual pixels (at least 1). */
+    public static int fit(double box, int art) {
+        return Math.max(1, (int) Math.floor(box / art + 0.15));
     }
 
     // ================================================================== towers
 
     /**
-     * @param s     tile size in pixels
-     * @param aim   turret angle in radians
-     * @param level 1..3, drawn as pips; {@code specialized} adds a gem
+     * Tower portrait for cards and lists, centred in a box of about {@code s} pixels.
+     *
+     * @param level drawn as pips, 0 for none; {@code specialized} adds a gem
      */
     public static void tower(Graphics2D g, TowerDef def, double cx, double cy, double s, double aim, int level,
                              boolean specialized, double time, boolean disabled) {
+        Strip st = towerStrip(def);
+        int scale = fit(s * 1.12, 36);
+        int frame = st.frameAt(time, 5);
+        // Sprites stand on the bottom edge of their frame: centre what is visible instead.
+        double oy = (st.fh / 2.0 - (st.top + st.bottom) / 2.0) * scale;
+        draw(g, st, frame, cx, cy + oy, scale, Math.cos(aim) < -0.2);
+        if (disabled) Sprites.draw(g, st.image(frame, 0x223048, 0.6), cx, cy + oy, scale, Math.cos(aim) < -0.2);
+        double py = cy + (st.bottom - st.top) * scale / 2.0 - 4;
+        for (int i = 0; i < level; i++) pip(g, cx - (level - 1) * 5 + i * 10, py, 0xF2C14E);
+        if (specialized) pip(g, cx + 14 * scale, cy - 14 * scale, 0xC56CF0);
+    }
+
+    private static void pip(Graphics2D g, double cx, double cy, int rgb) {
+        int x = (int) Math.round(cx), y = (int) Math.round(cy);
+        g.setColor(new Color(0x1B1018));
+        g.fillRect(x - 4, y - 4, 8, 8);
+        g.setColor(Theme.rgb(rgb));
+        g.fillRect(x - 2, y - 2, 4, 4);
+    }
+
+    private static void paintTower(Graphics2D g, TowerDef def, double cx, double cy, double s, double aim, double time) {
         Color c = Theme.rgb(def.color());
         // stone platform
         double p = s * 0.84;
@@ -55,31 +150,6 @@ public final class Art {
             default -> Draw.circle(g, cx, cy, s * 0.25, c);
         }
 
-        for (int i = 0; i < level; i++) {
-            double px = cx - (level - 1) * s * 0.08 + i * s * 0.16;
-            Draw.circle(g, px, cy + p / 2 - s * 0.08, s * 0.055, Theme.GOLD);
-        }
-        if (specialized) {
-            Path2D gem = new Path2D.Double();
-            double gx = cx + p / 2 - s * 0.1, gy = cy - p / 2 + s * 0.1, r = s * 0.09;
-            gem.moveTo(gx, gy - r);
-            gem.lineTo(gx + r, gy);
-            gem.lineTo(gx, gy + r);
-            gem.lineTo(gx - r, gy);
-            gem.closePath();
-            g.setColor(Theme.BOSS);
-            g.fill(gem);
-            g.setColor(Color.WHITE);
-            g.setStroke(Draw.stroke(1));
-            g.draw(gem);
-        }
-        if (disabled) {
-            Draw.fillRound(g, cx - p / 2, cy - p / 2, p, p, s * 0.25, new Color(20, 30, 50, 150));
-            for (int i = 0; i < 3; i++) {
-                double a = time * 3 + i * Math.PI * 2 / 3;
-                Icons.star(g, cx + Math.cos(a) * s * 0.22, cy - s * 0.3 + Math.sin(a) * s * 0.08, s * 0.07, new Color(0xBFF0FF));
-            }
-        }
     }
 
     private static void rotated(Graphics2D g, double cx, double cy, double angle, Runnable draw) {
@@ -292,92 +362,35 @@ public final class Art {
         return p;
     }
 
-    /** Draws an enemy body (no health bar). {@code dirX/dirY} is the movement direction. */
-    public static void enemy(Graphics2D g, Enemy e, double cx, double cy, double r, double dirX, double dirY, double time) {
-        EnemyDef d = e.def;
+    /** Small enemy portrait for previews and tooltips, about {@code 2r} pixels tall. */
+    public static void enemyIcon(Graphics2D g, EnemyDef d, double cx, double cy, double r, boolean elite) {
+        Strip s = enemyStrip(d);
+        double scale = r * 2.4 / Math.max(1, s.bottom - s.top);
+        scale = scale >= 1 ? Math.round(scale) : scale > 0.6 ? 1 : 0.5;
+        double oy = (s.fh / 2.0 - (s.top + s.bottom) / 2.0) * scale;
+        if (elite) {
+            Strip o = s.outline();
+            Sprites.draw(g, o.image(0, 0xF2A93B, 1), cx, cy + oy, scale, false);
+        }
+        draw(g, s, 0, cx, cy + oy, scale, false);
+    }
+
+    private static void paintEnemy(Graphics2D g, EnemyDef d, double cx, double cy, double r, double time) {
         Color c = Theme.rgb(d.color());
-        double facing = Math.atan2(dirY, dirX);
-        double bob = d.flying() ? Math.sin(time * 5 + e.id) * r * 0.18 : 0;
-        // shadow
-        double sh = d.flying() ? r * 0.75 : r * 0.95;
-        g.setColor(new Color(0, 0, 0, d.flying() ? 55 : 80));
-        g.fill(new Ellipse2D.Double(cx - sh, cy + r * (d.flying() ? 0.9 : 0.55), sh * 2, sh * 0.6));
-        double y = cy - (d.flying() ? r * 0.55 : 0) + bob;
-
-        if (e.elite()) {
-            double pr = r * 1.45;
-            g.setPaint(new RadialGradientPaint((float) cx, (float) y, (float) pr, new float[]{0.55f, 1f},
-                    new Color[]{Theme.alpha(Theme.ELITE, 0.35), Theme.alpha(Theme.ELITE, 0)}));
-            g.fill(new Ellipse2D.Double(cx - pr, y - pr, pr * 2, pr * 2));
-        }
-        if (d.flying()) wings(g, cx, y, r, c, time + e.id);
-
-        Shape body = enemyShape(d.shape(), cx, y, r, facing);
-        g.setPaint(new GradientPaint((float) cx, (float) (y - r), Theme.shade(c, 1.25), (float) cx, (float) (y + r), Theme.shade(c, 0.7)));
+        if (d.flying()) wings(g, cx, cy, r * 0.8, c, time);
+        Shape body = enemyShape(d.shape(), cx, cy, r, -Math.PI / 2);
+        g.setPaint(new GradientPaint((float) cx, (float) (cy - r), Theme.shade(c, 1.25), (float) cx, (float) (cy + r), Theme.shade(c, 0.7)));
         g.fill(body);
-        g.setColor(Theme.shade(c, 0.45));
-        g.setStroke(Draw.stroke(Math.max(1.2, r * 0.12)));
+        g.setColor(new Color(0x1B1018));
+        g.setStroke(Draw.stroke(1));
         g.draw(body);
-
-        // eyes look where the enemy walks
-        double ex = dirX * r * 0.25, ey = dirY * r * 0.2;
         for (int k = -1; k <= 1; k += 2) {
-            double px = cx + ex + (-dirY) * k * r * 0.32, py = y + ey + dirX * k * r * 0.32 - r * 0.1;
-            Draw.circle(g, px, py, r * 0.22, Color.WHITE);
-            Draw.circle(g, px + dirX * r * 0.08, py + dirY * r * 0.08, r * 0.11, new Color(0x15151C));
+            double px = cx + r * 0.25 + k * r * 0.35;
+            Draw.circle(g, px, cy - r * 0.1, Math.max(1, r * 0.24), new Color(0x120A12));
+            g.setColor(Color.WHITE);
+            g.fillRect((int) px - 1, (int) (cy - r * 0.2) - 1, 1, 1);
         }
-        if (e.boss()) Icons.crown(g, cx, y - r * 1.15, r * 0.9, Theme.GOLD);
-
-        // status overlays
-        if (e.status.frozen()) {
-            Draw.fillRound(g, cx - r * 1.15, y - r * 1.15, r * 2.3, r * 2.3, r * 0.6, new Color(190, 240, 255, 120));
-            Draw.strokeRound(g, cx - r * 1.15, y - r * 1.15, r * 2.3, r * 2.3, r * 0.6, new Color(230, 250, 255, 200), 1.4);
-        } else if (e.status.has(StatusType.SLOW)) {
-            g.setColor(new Color(127, 212, 255, 150));
-            g.setStroke(Draw.stroke(2));
-            g.draw(new Arc2D.Double(cx - r * 1.25, y - r * 1.25, r * 2.5, r * 2.5, time * 120 % 360, 240, Arc2D.OPEN));
-        }
-        if (e.status.burnStacks() > 0) {
-            for (int i = 0; i < Math.min(3, e.status.burnStacks()); i++) {
-                double a = time * 7 + i * 2.1;
-                double fx = cx + Math.cos(i * 2.3) * r * 0.5, fy = y - r * 0.7 - Math.abs(Math.sin(a)) * r * 0.5;
-                Draw.circle(g, fx, fy, r * 0.16, new Color(255, 140, 50, 200));
-                Draw.circle(g, fx, fy - r * 0.08, r * 0.08, new Color(255, 220, 90, 220));
-            }
-        }
-        if (e.status.poisonStacks() > 0) {
-            for (int i = 0; i < Math.min(3, 1 + e.status.poisonStacks() / 3); i++) {
-                double t = (time * 0.9 + i * 0.37) % 1;
-                Draw.circle(g, cx + (i - 1) * r * 0.5, y + r * 0.4 - t * r * 1.6, r * 0.13 * (1 - t * 0.5),
-                        new Color(143, 227, 106, (int) (220 * (1 - t))));
-            }
-        }
-        if (e.status.has(StatusType.VULNERABLE)) {
-            g.setColor(new Color(192, 140, 255, 190));
-            g.setStroke(Draw.stroke(1.5));
-            double vr = r * 1.4;
-            for (int i = 0; i < 4; i++) {
-                double a = i * Math.PI / 2 + time;
-                g.draw(new Arc2D.Double(cx - vr, y - vr, vr * 2, vr * 2, Math.toDegrees(a), 40, Arc2D.OPEN));
-            }
-        }
-        if (e.shield > 0 && e.maxShield > 0) {
-            double a = 0.25 + 0.45 * (e.shield / e.maxShield);
-            Draw.ring(g, cx, y, r * 1.3, new Color(90, 176, 255, (int) (a * 255)), 2.2);
-        }
-        if (e.invulnerable > 0) {
-            g.setColor(new Color(242, 193, 78, 90));
-            g.fill(new Ellipse2D.Double(cx - r * 1.5, y - r * 1.5, r * 3, r * 3));
-            Draw.ring(g, cx, y, r * 1.5, new Color(242, 193, 78, 200), 2);
-        }
-        if (e.elite()) {
-            int n = e.affixes.size();
-            for (int i = 0; i < n; i++) {
-                AffixDef a = e.affixes.get(i);
-                double ang = time * 2 + i * Math.PI * 2 / n;
-                Draw.circle(g, cx + Math.cos(ang) * r * 1.3, y + Math.sin(ang) * r * 1.3, r * 0.16, Theme.rgb(a.color()));
-            }
-        }
+        if (d.boss()) Icons.crown(g, cx, cy - r * 1.1, r * 0.9, Theme.GOLD);
     }
 
     private static void wings(Graphics2D g, double cx, double cy, double r, Color c, double t) {
@@ -391,35 +404,5 @@ public final class Art {
             w.closePath();
             g.fill(w);
         }
-    }
-
-    /** Health (and shield) bar centered above an enemy. */
-    public static void healthBar(Graphics2D g, Enemy e, double cx, double top, double width) {
-        double h = e.boss() ? 6 : 4;
-        double x = cx - width / 2;
-        Draw.fillRound(g, x - 1, top - 1, width + 2, h + 2, h, new Color(0, 0, 0, 170));
-        double frac = e.hpFraction();
-        Color c = frac > 0.5 ? new Color(0x6AD182) : frac > 0.25 ? new Color(0xF2C14E) : new Color(0xE05561);
-        if (frac > 0) Draw.fillRound(g, x, top, width * frac, h, h, c);
-        if (e.maxShield > 0 && e.shield > 0) {
-            Draw.fillRound(g, x, top - h + 1, width * (e.shield / e.maxShield), h - 1.5, h, new Color(0x5AB0FF));
-        }
-    }
-
-    /** Small enemy portrait for previews and tooltips. */
-    public static void enemyIcon(Graphics2D g, EnemyDef d, double cx, double cy, double r, boolean elite) {
-        Color c = Theme.rgb(d.color());
-        if (elite) Draw.ring(g, cx, cy, r * 1.35, Theme.ELITE, 1.6);
-        Shape body = enemyShape(d.shape(), cx, cy, r, -Math.PI / 2);
-        g.setPaint(new GradientPaint((float) cx, (float) (cy - r), Theme.shade(c, 1.25), (float) cx, (float) (cy + r), Theme.shade(c, 0.7)));
-        g.fill(body);
-        g.setColor(Theme.shade(c, 0.45));
-        g.setStroke(Draw.stroke(1.2));
-        g.draw(body);
-        Draw.circle(g, cx - r * 0.3, cy - r * 0.1, r * 0.2, Color.WHITE);
-        Draw.circle(g, cx + r * 0.3, cy - r * 0.1, r * 0.2, Color.WHITE);
-        Draw.circle(g, cx - r * 0.3, cy - r * 0.05, r * 0.1, Color.BLACK);
-        Draw.circle(g, cx + r * 0.3, cy - r * 0.05, r * 0.1, Color.BLACK);
-        if (d.flying()) Draw.line(g, cx - r * 1.2, cy + r * 1.1, cx + r * 1.2, cy + r * 1.1, Theme.alpha(Theme.MANA, 0.6), 1.2);
     }
 }

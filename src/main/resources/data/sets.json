@@ -1,0 +1,80 @@
+// Relic sets ("transformations"): owning "need" of the listed relics grants the effects.
+// Effect vocabulary: see the top of relics.json ("pickup" does nothing here).
+[
+  { "id": "winter_court", "name": "Winter Court Jester", "color": "#bff0ff", "need": 3,
+    "relics": ["frozen_core", "cold_snap", "hourglass", "snow_globe", "ice_pick", "frostbitten_finger", "arguing_stopwatches"],
+    "description": "Frost towers deal +40% damage, and frozen enemies take +40% damage from everything.",
+    "effects": [ { "type": "towerStat", "tag": "frost", "mods": [ { "stat": "damage", "pct": 0.4 } ] }, { "type": "damageVs", "condition": "frozen", "pct": 0.4 } ] },
+
+  { "id": "tooth_fairy", "name": "Unpaid Tooth Fairy", "color": "#fff4e0", "need": 3,
+    "relics": ["milk_tooth", "wisdom_tooth", "gold_tooth", "shark_tooth", "full_dentures"],
+    "description": "All towers gain +15% crit chance. Every 40th crit heals 1 HP and leaves 1 gold under a pillow.",
+    "effects": [ { "type": "towerStat", "mods": [ { "stat": "crit_chance", "add": 0.15 } ] },
+                 { "type": "on", "trigger": "crit", "every": 40, "do": [ { "action": "heal", "amount": 1 }, { "action": "gold", "amount": 1 } ] } ] },
+
+  { "id": "licensed_arsonist", "name": "Licensed Arsonist", "color": "#ff7a3d", "need": 3,
+    "relics": ["ember_heart", "inferno_core", "soggy_matchbox", "hot_sauce", "birthday_candle", "confetti_cannon", "angry_sun"],
+    "description": "Burning hurts 60% more, and every enemy arrives already on fire (6 damage/s, +5 per act, for 5s).",
+    "effects": [ { "type": "damageVs", "condition": "dot", "damageType": "fire", "pct": 0.6 },
+                 { "type": "on", "trigger": "spawn", "do": { "action": "status", "status": "burn", "magnitude": 6, "perAct": 5, "duration": 5 } } ] },
+
+  { "id": "patient_zero", "name": "Patient Zero", "color": "#8fe36a", "need": 3,
+    "relics": ["plague_flask", "expired_milk", "jar_of_wasps", "garden_gnome", "friendly_mold", "everything_bagel"],
+    "description": "Poison hurts 50% more and stacks up to 5 more times. 10% of kills sneeze 4 poison stacks (6 damage/s, +5 per act) on a crowd.",
+    "effects": [ { "type": "damageVs", "condition": "dot", "damageType": "poison", "pct": 0.5 }, { "type": "poisonStacks", "amount": 5 },
+                 { "type": "on", "trigger": "kill", "chance": 0.1, "text": "ACHOO",
+                   "do": { "action": "status", "to": "area", "radius": 2.5, "status": "poison", "magnitude": 6, "perAct": 5, "duration": 4, "stacks": 4 } } ] },
+
+  { "id": "lightning_rod", "name": "Human Lightning Rod", "color": "#c08cff", "need": 3,
+    "relics": ["capacitor", "static_sock", "copper_wire", "leaky_battery", "spare_fuse", "second_opinion"],
+    "description": "Arcane towers deal +25% damage. Every 6s of fighting, 4 random enemies are struck for 35 arcane damage (+35 per act).",
+    "effects": [ { "type": "towerStat", "tag": "arcane", "mods": [ { "stat": "damage", "pct": 0.25 } ] },
+                 { "type": "on", "trigger": "time", "seconds": 6, "do": { "action": "damage", "to": "random", "count": 4, "amount": 35, "perAct": 35, "damageType": "arcane" } } ] },
+
+  { "id": "headsman", "name": "Headsman of the Month", "color": "#e05561", "need": 3,
+    "relics": ["executioner", "guillotine", "sharpshooter", "giant_slayer", "bounty_poster", "last_laugh", "left_glove"],
+    "description": "Enemies below half HP take +35% damage. Killing an elite or boss gives all towers +40% damage for 10s.",
+    "effects": [ { "type": "damageVs", "condition": "lowHp", "threshold": 0.5, "pct": 0.35 },
+                 { "type": "on", "trigger": "kill", "target": "elite", "text": "EMPLOYEE OF THE MONTH", "do": { "action": "boost", "damage": 0.4, "seconds": 10 } } ] },
+
+  { "id": "filthy_rich", "name": "Filthy Rich", "color": "#f2c14e", "need": 3,
+    "relics": ["golden_idol", "haunted_abacus", "ledger_that_bites", "tip_jar", "swallowed_coin", "banker", "merchant_seal", "coupon_book", "gold_tooth"],
+    "description": "+35% gold. Towers deal +4% damage per 25 gold you carry (max +40%). You smell of coins.",
+    "effects": [ { "type": "goldMult", "pct": 0.35 }, { "type": "scaledStat", "per": "gold", "each": 25, "max": 10, "mods": [ { "stat": "damage", "pct": 0.04 } ] } ] },
+
+  { "id": "slumlord", "name": "Slumlord", "color": "#c9a46a", "need": 3,
+    "relics": ["architect", "satchel", "eviction_notice", "compost", "crypt_lease", "supply_cache", "itemised_curse"],
+    "description": "Towers cost 15% less mana. All damage +2% per tower on the field (max +30%). Repairs are never coming.",
+    "effects": [ { "type": "towerCost", "pct": -0.15 }, { "type": "buff", "stat": "damage", "per": "towers", "pct": 0.02, "cap": 0.3 } ] },
+
+  { "id": "fragile", "name": "Handle With Care", "color": "#a0f0f0", "need": 3,
+    "relics": ["glass_spine", "glass_throne", "paper_crown", "small_doll_of_you", "panic_button", "cracked_mirror", "fire_drill"],
+    "description": "All damage +40% while no enemy has reached your base this battle. After that, towers attack 30% faster out of spite.",
+    "effects": [ { "type": "buff", "stat": "damage", "pct": 0.4, "when": "noLeaks" }, { "type": "buff", "stat": "attack_speed", "pct": 0.3, "when": "leaked" } ] },
+
+  { "id": "unlicensed_surgeon", "name": "Unlicensed Surgeon", "color": "#6ad182", "need": 3,
+    "relics": ["field_medic", "heartstone", "used_bandage", "black_market_kidney", "grave_dirt", "pickled_egg", "stolen_lunchbox", "sourdough", "life_insurance"],
+    "description": "+10 max HP, +1 max HP after every won battle, and 1 HP back per cleared wave. Please sign here. And here.",
+    "effects": [ { "type": "maxHp", "amount": 10 }, { "type": "on", "trigger": "victory", "do": { "action": "maxHp", "amount": 1 } },
+                 { "type": "on", "trigger": "waveClear", "do": { "action": "heal", "amount": 1 } } ] },
+
+  { "id": "game_show_host", "name": "Game Show Host", "color": "#f070a0", "need": 3,
+    "relics": ["loaded_dice", "two_headed_coin", "mood_ring", "maybe_a_cat", "pocket_lint", "misprinted_horoscope", "cracked_mirror"],
+    "description": "+2 luck. Every wave opens a door: 40 mana (+20 per act), 8 gold, a ward that blocks 2 leaks, a free tower, or +50% damage for 15s.",
+    "effects": [ { "type": "luck", "amount": 2 },
+                 { "type": "on", "trigger": "waveStart", "text": "DOOR NUMBER THREE!", "do": { "action": "oneOf", "options": [
+                     { "action": "mana", "amount": 40, "perAct": 20 }, { "action": "gold", "amount": 8 }, { "action": "ward", "charges": 2, "max": 4 },
+                     { "action": "freeTower", "count": 1 }, { "action": "boost", "damage": 0.5, "seconds": 15 } ] } } ] },
+
+  { "id": "night_school_wizard", "name": "Night School Wizard", "color": "#7a7af0", "need": 3,
+    "relics": ["overdue_grimoire", "keys_to_nowhere", "moon_panel", "spare_fuse", "understudy_script", "heart_slightly_used", "leaky_battery", "black_market_kidney"],
+    "description": "+1 power slot and powers are 30% stronger. Using one gives all towers +30% damage for 8s. Diploma pending.",
+    "effects": [ { "type": "powerSlots", "amount": 1 }, { "type": "powerDamage", "pct": 0.3 },
+                 { "type": "on", "trigger": "cast", "do": { "action": "boost", "damage": 0.3, "seconds": 8 } } ] },
+
+  { "id": "over_caffeinated", "name": "Over-Caffeinated", "color": "#a5683a", "need": 3,
+    "relics": ["clockwork", "double_espresso", "rude_doorbell", "fire_drill", "overcharger", "war_drum", "panic_button"],
+    "description": "All towers attack 20% faster. Calling a wave early adds +50% attack speed for 10s. You can hear colours.",
+    "effects": [ { "type": "towerStat", "mods": [ { "stat": "attack_speed", "pct": 0.2 } ] },
+                 { "type": "on", "trigger": "earlyCall", "text": "AAAAAA", "do": { "action": "boost", "speed": 0.5, "seconds": 10 } } ] }
+]

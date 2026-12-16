@@ -23,10 +23,11 @@ final class WaveDirector {
     private WaveDirector() {
     }
 
-    static List<WavePlan> plan(Content content, ActDef act, EncounterKind kind, int floor, Modifiers mods,
-                               Rng rng, int lanes) {
+    static List<WavePlan> plan(Content content, ActDef act, EncounterKind kind, int floor, String boss, Modifiers mods,
+                               Rng rng, BattleMap map) {
+        int lanes = map.laneCount();
         int waves = act.waves(kind);
-        double hpBase = act.hpMult() * (1 + act.hpPerFloor() * floor) * (1 + mods.enemyHpPct);
+        double hpBase = act.hpMult() * (1 + act.hpPerFloor() * floor) * (1 + mods.enemyHpPct) * map.lengthFactor();
         List<WavePlan> plans = new ArrayList<>();
         for (int w = 0; w < waves; w++) {
             double budget = act.budgetBase() + act.budgetPerWave() * w + act.budgetPerFloor() * floor;
@@ -41,7 +42,7 @@ final class WaveDirector {
                 for (ActDef.PoolEntry p : act.pool()) if (act.bossEscorts().contains(p.enemy())) escorts.add(p);
                 if (escorts.isEmpty()) escorts = act.pool();
                 t = fill(content, spawns, budget * 0.45, t, escorts, 99, 99, lanes, hpScale, rng);
-                spawns.add(new WavePlan.Spawn(t + 2, act.boss(), 0, List.of(), hpBase * (1 + mods.bossHpPct)));
+                spawns.add(new WavePlan.Spawn(t + 2, boss, 0, List.of(), hpBase * (1 + mods.bossHpPct)));
                 fill(content, spawns, budget * 0.4, t + 7, escorts, 99, 99, lanes, hpScale, rng);
             } else {
                 int elites = 0;

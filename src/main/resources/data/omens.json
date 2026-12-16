@@ -1,0 +1,49 @@
+// Omens: a random curse or blessing for a whole act. Same effect vocabulary as relics (see the top of relics.json;
+// "pickup" does nothing here). "curse": true = mostly bad for the player. Harsh ones have a minAct.
+[
+  // ---------------- CURSES ----------------
+  { "id": "swift_tide", "name": "Swift Tide", "curse": true, "color": "#e05561",
+    "description": "Enemies move 10% faster.", "effects": [ { "type": "enemySpeed", "pct": 0.1 } ] },
+  { "id": "thick_skins", "name": "Season of Thick Skins", "curse": true, "color": "#a08a78",
+    "description": "Enemies have 2 more armor.", "effects": [ { "type": "enemyStart", "armor": 2 } ] },
+  { "id": "fog_of_bother", "name": "Fog of Bother", "curse": true, "color": "#8a94a0",
+    "description": "All towers lose 10% range.", "effects": [ { "type": "towerStat", "mods": [ { "stat": "range", "pct": -0.1 } ] } ] },
+  { "id": "sleepy_masonry", "name": "Sleepy Masonry", "curse": true, "color": "#7a80b0",
+    "description": "Every 12s of fighting, a random tower dozes off for 4s.",
+    "effects": [ { "type": "on", "trigger": "time", "seconds": 12, "do": { "action": "jam", "count": 1, "seconds": 4 } } ] },
+  { "id": "toll_road", "name": "Toll Road", "curse": true, "color": "#c09a50",
+    "description": "Every enemy that reaches your base also pockets 4 gold.", "effects": [ { "type": "on", "trigger": "leak", "do": { "action": "gold", "amount": -4 } } ] },
+  { "id": "family_reunion", "name": "Family Reunion", "curse": true, "color": "#e08ab0", "minAct": 2,
+    "description": "12% of enemies bring an identical cousin.", "effects": [ { "type": "on", "trigger": "spawn", "target": "normal", "chance": 0.12, "do": { "action": "twin" } } ] },
+  { "id": "encore", "name": "Curse of the Encore", "curse": true, "color": "#b05ad0", "minAct": 2,
+    "description": "Bosses are 30% likelier to come back as something worse.", "effects": [ { "type": "bossForms", "pct": 0.3 } ] },
+  { "id": "bad_batteries", "name": "Bad Batteries", "curse": true, "color": "#708060",
+    "description": "Powers recharge 30% slower.", "effects": [ { "type": "powerCooldown", "pct": 0.3 } ] },
+  { "id": "teething_moon", "name": "The Teething Moon", "curse": true, "color": "#d03050", "minAct": 3,
+    "description": "Enemies that reach your base deal 1 extra damage.", "effects": [ { "type": "leakReduce", "amount": -1 } ] },
+  { "id": "titan_season", "name": "Titan Season", "curse": true, "color": "#c05a30", "minAct": 3,
+    "description": "Enemies have 12% more HP, elites gain an extra affix.", "effects": [ { "type": "enemyHp", "pct": 0.12 }, { "type": "eliteAffixes", "amount": 1 } ] },
+
+  // ---------------- MIXED ----------------
+  { "id": "glass_weather", "name": "Glass Weather", "curse": true, "color": "#a0f0f0",
+    "description": "All damage +20%. Enemies that reach your base deal 1 extra damage.", "effects": [ { "type": "buff", "stat": "damage", "pct": 0.2 }, { "type": "leakReduce", "amount": -1 } ] },
+  { "id": "gold_fever", "name": "Gold Fever", "curse": true, "color": "#f2c14e",
+    "description": "Battles grant 50% more gold. Enemies have 10% more HP and better shoes (+5% speed).",
+    "effects": [ { "type": "goldMult", "pct": 0.5 }, { "type": "enemyHp", "pct": 0.1 }, { "type": "enemySpeed", "pct": 0.05 } ] },
+  { "id": "drunken_stars", "name": "Drunken Stars", "curse": false, "color": "#d080f0",
+    "description": "Every tower hit deals between 40% and 190% damage. The stars are very sorry.", "effects": [ { "type": "wildDamage", "min": 0.4, "max": 1.9 } ] },
+
+  // ---------------- BLESSINGS ----------------
+  { "id": "tailwind", "name": "A Suspicious Tailwind", "curse": false, "color": "#9ae0c0",
+    "description": "All towers attack 10% faster.", "effects": [ { "type": "towerStat", "mods": [ { "stat": "attack_speed", "pct": 0.1 } ] } ] },
+  { "id": "mana_rain", "name": "Mana Rain", "curse": false, "color": "#5ab0ff",
+    "description": "+30 starting mana and +8 mana whenever a wave starts.", "effects": [ { "type": "startMana", "amount": 30 }, { "type": "waveMana", "amount": 8 } ] },
+  { "id": "kind_stranger", "name": "Kind Stranger", "curse": false, "color": "#6ad182",
+    "description": "Heal 2 HP after every won battle. Somebody has been leaving soup.", "effects": [ { "type": "healAfterCombat", "amount": 2 } ] },
+  { "id": "flu_season", "name": "Flu Season", "curse": false, "color": "#b0d060",
+    "description": "Enemies arrive with 8% of their HP missing.", "effects": [ { "type": "enemyStart", "hpPct": -0.08 } ] },
+  { "id": "clearance_sale", "name": "Clearance Sale", "curse": false, "color": "#f0a050",
+    "description": "Shops are 25% cheaper and luck is +1.", "effects": [ { "type": "shopDiscount", "pct": 0.25 }, { "type": "luck", "amount": 1 } ] },
+  { "id": "thin_veil", "name": "The Thin Veil", "curse": false, "color": "#8f8ff0",
+    "description": "Powers recharge 25% faster and are 20% stronger.", "effects": [ { "type": "powerCooldown", "pct": -0.25 }, { "type": "powerDamage", "pct": 0.2 } ] }
+]

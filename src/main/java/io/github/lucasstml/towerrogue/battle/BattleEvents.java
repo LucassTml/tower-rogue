@@ -1,5 +1,7 @@
 package io.github.lucasstml.towerrogue.battle;
 
+import io.github.lucasstml.towerrogue.content.PowerDef;
+
 /**
  * Facts published on the battle {@link io.github.lucasstml.towerrogue.core.EventBus}.
  * {@link Hit} (damage about to be dealt) is also published and is mutable on purpose.
@@ -32,5 +34,27 @@ public final class BattleEvents {
     }
 
     public record TowerBuilt(Tower tower) {
+    }
+
+    public record TowerSold(Tower tower) {
+    }
+
+    /** A tower gained a level or a specialization. */
+    public record TowerUpgraded(Tower tower) {
+    }
+
+    /** Published once per simulation step, before anything moves. */
+    public record Tick(long tick) {
+    }
+
+    /** Last word on a leak, after every hook changed its damage (damage caps, revives). */
+    public record LeakResolved(EnemyLeaked leak) {
+    }
+
+    public record PowerCast(PowerDef power, double x, double y) {
+    }
+
+    /** A dying boss came back as another boss. */
+    public record BossTransformed(Enemy from, Enemy into) {
     }
 }

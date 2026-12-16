@@ -1,7 +1,10 @@
-// "?" events. Outcome types (run/EventEngine.java):
-//   gold {amount} | hp {amount} | heal {pct} | maxHp {amount} | relic {rarity} | blueprint {rarity}
-//   upgradeRandom {count} | gamble {chance, win: [...], lose: [...]} | battle {kind} | text {text}
-// Rarity may be "common", "uncommon", "rare" or "random".
+// "?" events. Outcome types (run/EventEngine.java), resolved in order:
+//   gold {amount} | goldPct {pct of current gold, cap?} | hp {amount} | heal {pct} | maxHp {amount} | relic {rarity} | blueprint {rarity} | power {rarity}
+//   upgradeRandom {count} | upgradeAll | transform (a random tower becomes one of the next rarity, keeping its tier) | loseRelic | losePower
+//   curse / bless (replaces this act's omen with a random curse / blessing) | liftOmen
+//   gamble {chance, win: [...], lose: [...]} | battle {kind: normal|elite} | text {text}
+// Rarity: "common" ... "legendary", "boss" or "random". Events never kill: HP loss stops at 1.
+// requires (all optional): gold, hp, relics, powers, blueprints (minimum amounts), omen: true. The LAST choice must always be available.
 [
   { "id": "blessing", "special": true, "title": "The Wayshrine",
     "text": "Before the road splits, an old shrine hums with power. It offers a single gift to those who march against the dark.",
@@ -12,7 +15,7 @@
       { "label": "Gift of the Unknown", "description": "Obtain a random common relic.", "outcomes": [ { "type": "relic", "rarity": "common" } ] }
     ] },
 
-  { "id": "shrine", "title": "Forsaken Shrine", "acts": [1, 2, 3],
+  { "id": "shrine", "title": "Forsaken Shrine",
     "text": "A cracked altar, still warm. Something old is listening.",
     "choices": [
       { "label": "Pray", "description": "Lose 7 HP. Obtain an uncommon relic.", "requires": { "hp": 8 },
@@ -103,5 +106,213 @@
         "outcomes": [ { "type": "gold", "amount": -30 }, { "type": "maxHp", "amount": 6 } ] },
       { "label": "Recruit builders", "description": "Obtain a common blueprint.", "outcomes": [ { "type": "blueprint", "rarity": "common" } ] },
       { "label": "Leave", "description": "Wish them luck." }
+    ] },
+
+  // ---------------- v3 ----------------
+  { "id": "well_of_compliments", "title": "The Well of Compliments",
+    "text": "\"Nice boots,\" says the well. Nobody has been this kind to you in weeks. It asks for something shiny, just to hold.",
+    "choices": [
+      { "label": "Throw in half your gold", "description": "Lose half your gold. Obtain a rare relic.", "requires": { "gold": 60 },
+        "outcomes": [ { "type": "goldPct", "pct": -0.5 }, { "type": "relic", "rarity": "rare" } ] },
+      { "label": "Climb in", "description": "60%: gain 80 gold. 40%: lose 9 HP. The well stays supportive either way.",
+        "outcomes": [ { "type": "gamble", "chance": 0.6, "win": [ { "type": "gold", "amount": 80 } ],
+                        "lose": [ { "type": "hp", "amount": -9 }, { "type": "text", "text": "\"You fell beautifully,\" says the well." } ] } ] },
+      { "label": "Compliment it back", "description": "Heal 10% of max HP.", "outcomes": [ { "type": "heal", "pct": 0.1 } ] }
+    ] },
+
+  { "id": "relic_swap", "title": "Swap Meet for One",
+    "text": "A man sits behind a blanket of junk. \"I don't sell. I swap. You won't know what. I won't know what. That's the romance.\"",
+    "choices": [
+      { "label": "Swap blindly", "description": "Lose a random relic. Obtain 2 random relics.", "requires": { "relics": 1 },
+        "outcomes": [ { "type": "loseRelic" }, { "type": "relic", "rarity": "random" }, { "type": "relic", "rarity": "random" } ] },
+      { "label": "Swap romantically", "description": "Lose 2 random relics. Obtain an epic relic.", "requires": { "relics": 2 },
+        "outcomes": [ { "type": "loseRelic" }, { "type": "loseRelic" }, { "type": "relic", "rarity": "epic" } ] },
+      { "label": "Leave", "description": "He waves with someone else's glove." }
+    ] },
+
+  { "id": "evil_architect", "title": "The Disgraced Architect",
+    "text": "\"They said my towers were 'structurally upsetting'. Let me touch up one of yours. No drawings. Just feelings.\"",
+    "choices": [
+      { "label": "Give her a blueprint", "description": "A random tower becomes a random one of the next rarity (keeps its Mk).",
+        "outcomes": [ { "type": "transform" } ] },
+      { "label": "Give her two, and 40 gold", "description": "Two random towers become rarer ones.", "requires": { "gold": 40 },
+        "outcomes": [ { "type": "gold", "amount": -40 }, { "type": "transform" }, { "type": "transform" } ] },
+      { "label": "Back away slowly", "description": "Your towers stay boring and upright." }
+    ] },
+
+  { "id": "identical_coins", "title": "The Coin That Multiplies",
+    "text": "A coin on a tree stump splits in two while you watch. Then in four. It looks at your purse with what can only be called interest.",
+    "choices": [
+      { "label": "Put your purse down", "description": "55%: double your gold (up to +200). 45%: lose all of it.", "requires": { "gold": 30 },
+        "outcomes": [ { "type": "gamble", "chance": 0.55, "win": [ { "type": "goldPct", "pct": 1.0, "cap": 200 } ],
+                        "lose": [ { "type": "goldPct", "pct": -1.0 }, { "type": "text", "text": "The coins leave together. They seem happy." } ] } ] },
+      { "label": "Take four and run", "description": "Gain 30 gold.", "outcomes": [ { "type": "gold", "amount": 30 } ] }
+    ] },
+
+  { "id": "blood_bank", "title": "Community Blood Bank",
+    "text": "A cheerful skeleton behind a folding table. \"We are open! We accept deposits! We have never once been asked about withdrawals!\"",
+    "choices": [
+      { "label": "Donate a little", "description": "Lose 8 HP. Gain 75 gold and a sticker.", "requires": { "hp": 9 },
+        "outcomes": [ { "type": "hp", "amount": -8 }, { "type": "gold", "amount": 75 } ] },
+      { "label": "Donate a lot", "description": "Lose 10 max HP. Obtain a rare relic and a rare power.", "requires": { "hp": 12 },
+        "outcomes": [ { "type": "maxHp", "amount": -10 }, { "type": "relic", "rarity": "rare" }, { "type": "power", "rarity": "rare" } ] },
+      { "label": "Ask about withdrawals", "description": "Heal 15% of max HP. She has to check with someone.", "outcomes": [ { "type": "heal", "pct": 0.15 } ] }
+    ] },
+
+  { "id": "moth_court", "title": "The Moth Court",
+    "text": "Nine moths in tiny wigs. You are charged with Being Warm. The bailiff is asleep in your hair.",
+    "choices": [
+      { "label": "Plead guilty", "description": "This act is cursed. Gain 120 gold in legal aid.", "outcomes": [ { "type": "curse" }, { "type": "gold", "amount": 120 } ] },
+      { "label": "Represent yourself", "description": "50%: this act is blessed. 50%: this act is cursed.",
+        "outcomes": [ { "type": "gamble", "chance": 0.5, "win": [ { "type": "bless" } ], "lose": [ { "type": "curse" } ] } ] },
+      { "label": "Bribe the jury (lamp oil)", "description": "Pay 35 gold. This act is blessed.", "requires": { "gold": 35 },
+        "outcomes": [ { "type": "gold", "amount": -35 }, { "type": "bless" } ] },
+      { "label": "Turn off your lantern", "description": "The court adjourns in confusion." }
+    ] },
+
+  { "id": "omen_peddler", "title": "Weather Salesman",
+    "text": "\"Lovely doom you've got up there. I could take it down. I could also put up a nicer one. Installation not included.\"",
+    "choices": [
+      { "label": "Take it down", "description": "Pay 25 gold. Remove this act's omen.", "requires": { "gold": 25, "omen": true },
+        "outcomes": [ { "type": "gold", "amount": -25 }, { "type": "liftOmen" } ] },
+      { "label": "The deluxe sky", "description": "Pay 60 gold. This act is blessed.", "requires": { "gold": 60 },
+        "outcomes": [ { "type": "gold", "amount": -60 }, { "type": "bless" } ] },
+      { "label": "The display model", "description": "This act is cursed. Obtain an uncommon relic.",
+        "outcomes": [ { "type": "curse" }, { "type": "relic", "rarity": "uncommon" } ] },
+      { "label": "Just browsing", "description": "He knows. They are always just browsing." }
+    ] },
+
+  { "id": "forgetful_wizard", "title": "The Forgetful Wizard",
+    "text": "\"I know a spell! I know a spell that tells me which spell I know! I do not know that spell. Trade?\"",
+    "choices": [
+      { "label": "Trade spells", "description": "Forget a random power. Learn an epic power.", "requires": { "powers": 1 },
+        "outcomes": [ { "type": "losePower" }, { "type": "power", "rarity": "epic" } ] },
+      { "label": "Take notes", "description": "Learn a random power. (With full slots, it replaces your oldest.)", "outcomes": [ { "type": "power", "rarity": "random" } ] },
+      { "label": "Remind him to eat", "description": "Gain 25 gold. He thinks you are his nephew.", "outcomes": [ { "type": "gold", "amount": 25 } ] }
+    ] },
+
+  { "id": "mirror_you", "title": "You, But Better Dressed",
+    "text": "Around the corner comes you. Nicer coat. Fewer scars. You both reach for your weapons at exactly the same time.",
+    "choices": [
+      { "label": "Fight yourself", "description": "Obtain an uncommon relic, then fight an elite battle for its rewards.",
+        "outcomes": [ { "type": "relic", "rarity": "uncommon" }, { "type": "battle", "kind": "elite" } ] },
+      { "label": "Swap coats", "description": "Lose 6 HP. A random tower becomes a rarer one. The pockets are full of blueprints.", "requires": { "hp": 7 },
+        "outcomes": [ { "type": "hp", "amount": -6 }, { "type": "transform" } ] },
+      { "label": "Nod and keep walking", "description": "Neither of you will ever mention it." }
+    ] },
+
+  { "id": "honest_mimic", "title": "An Honest Chest",
+    "text": "The chest has teeth, and a small sign: I AM A MIMIC. I AM TRYING TO CHANGE. PLEASE BE PATIENT WITH ME.",
+    "choices": [
+      { "label": "Reach in anyway", "description": "70%: obtain a rare relic. 30%: lose 14 HP and it cries about it.",
+        "outcomes": [ { "type": "gamble", "chance": 0.7, "win": [ { "type": "relic", "rarity": "rare" }, { "type": "text", "text": "It held very, very still. You are both proud." } ],
+                        "lose": [ { "type": "hp", "amount": -14 }, { "type": "text", "text": "\"I'm thorry,\" says the chest, around your arm." } ] } ] },
+      { "label": "Feed it 20 gold", "description": "Pay 20 gold. Obtain a common relic. It works at its own pace.", "requires": { "gold": 20 },
+        "outcomes": [ { "type": "gold", "amount": -20 }, { "type": "relic", "rarity": "common" } ] },
+      { "label": "Leave an encouraging note", "description": "Heal 8% of max HP. It feels good to be kind.", "outcomes": [ { "type": "heal", "pct": 0.08 } ] }
+    ] },
+
+  { "id": "tax_collector", "title": "The Last Tax Collector",
+    "text": "The kingdom fell eighty years ago. He was not informed. His ledger says you owe for the road, the air, and the war.",
+    "choices": [
+      { "label": "Pay your taxes", "description": "Lose 30% of your gold. +8 max HP. Civic pride is nourishing.", "requires": { "gold": 20 },
+        "outcomes": [ { "type": "goldPct", "pct": -0.3 }, { "type": "maxHp", "amount": 8 } ] },
+      { "label": "Claim deductions", "description": "45%: gain 90 gold. 55%: lose a random relic as collateral.", "requires": { "relics": 1 },
+        "outcomes": [ { "type": "gamble", "chance": 0.45, "win": [ { "type": "gold", "amount": 90 } ], "lose": [ { "type": "loseRelic" } ] } ] },
+      { "label": "Break the news gently", "description": "Lose 4 HP. It takes all night and he cries on you.", "outcomes": [ { "type": "hp", "amount": -4 } ] }
+    ] },
+
+  { "id": "bone_orchestra", "title": "Orchestra Pit",
+    "text": "It is a pit. There is an orchestra in it. They have been looking for a triangle player since they died.",
+    "choices": [
+      { "label": "Play the triangle", "description": "Lose 5 HP to stage fright. Learn an uncommon power.", "requires": { "hp": 6 },
+        "outcomes": [ { "type": "hp", "amount": -5 }, { "type": "power", "rarity": "uncommon" } ] },
+      { "label": "Conduct", "description": "40%: all your blueprints are upgraded. 60%: lose 8 max HP and the respect of the oboes.",
+        "outcomes": [ { "type": "gamble", "chance": 0.4, "win": [ { "type": "upgradeAll" } ], "lose": [ { "type": "maxHp", "amount": -8 } ] } ] },
+      { "label": "Applaud and leave", "description": "They will talk about this for another hundred years." }
+    ] },
+
+  { "id": "subscription_box", "title": "A Parcel for You",
+    "text": "It has your name on it. The return address is also your name. Something inside is ticking, or chewing.",
+    "choices": [
+      { "label": "Open it", "description": "A random relic, a random power or a fight, with equal chances.",
+        "outcomes": [ { "type": "gamble", "chance": 0.34, "win": [ { "type": "relic", "rarity": "random" } ],
+                        "lose": [ { "type": "gamble", "chance": 0.5, "win": [ { "type": "power", "rarity": "random" } ],
+                                    "lose": [ { "type": "text", "text": "It was chewing." }, { "type": "battle", "kind": "normal" } ] } ] } ] },
+      { "label": "Return to sender", "description": "Gain 20 gold in postage. You will receive it again someday.", "outcomes": [ { "type": "gold", "amount": 20 } ] }
+    ] },
+
+  { "id": "hungry_anvil", "title": "The Hungry Anvil",
+    "text": "It does not want iron. It has had iron. It leans toward your bag and makes a small, hopeful clang.",
+    "choices": [
+      { "label": "Feed it a relic", "description": "Lose a random relic. Upgrade 3 random blueprints.", "requires": { "relics": 1 },
+        "outcomes": [ { "type": "loseRelic" }, { "type": "upgradeRandom", "count": 3 } ] },
+      { "label": "Feed it your finger", "description": "Lose 4 max HP. Upgrade a random blueprint.",
+        "outcomes": [ { "type": "maxHp", "amount": -4 }, { "type": "upgradeRandom", "count": 1 } ] },
+      { "label": "Tell it there are others out there", "description": "The anvil will be fine. Probably." }
+    ] },
+
+  { "id": "support_group", "title": "Villains Anonymous",
+    "text": "Folding chairs in a circle. A necromancer pours you tea. \"Nobody here will judge you. Except Keith. Keith is a judge.\"",
+    "choices": [
+      { "label": "Share something", "description": "Remove this act's omen and heal 12% of max HP.", "requires": { "omen": true },
+        "outcomes": [ { "type": "liftOmen" }, { "type": "heal", "pct": 0.12 } ] },
+      { "label": "Steal the biscuits", "description": "+6 max HP. This act is cursed. They were Keith's.",
+        "outcomes": [ { "type": "maxHp", "amount": 6 }, { "type": "curse" } ] },
+      { "label": "Drink your tea in silence", "description": "Heal 10% of max HP.", "outcomes": [ { "type": "heal", "pct": 0.1 } ] }
+    ] },
+
+  { "id": "wishing_hand", "title": "The Severed Hand",
+    "text": "It sits up when you approach and holds out three fingers. Then, after some thought, two.",
+    "choices": [
+      { "label": "Wish for power", "description": "Obtain an epic relic. Lose 12 max HP. A finger curls.", "requires": { "hp": 14 },
+        "outcomes": [ { "type": "relic", "rarity": "epic" }, { "type": "maxHp", "amount": -12 } ] },
+      { "label": "Wish for wealth", "description": "Gain 150 gold. This act is cursed. A finger curls.",
+        "outcomes": [ { "type": "gold", "amount": 150 }, { "type": "curse" } ] },
+      { "label": "Shake it", "description": "It has a firm grip and means you no harm. +3 max HP.", "outcomes": [ { "type": "maxHp", "amount": 3 } ] }
+    ] },
+
+  { "id": "goblin_union", "title": "Picket Line", "acts": [1, 2, 3],
+    "text": "Goblins with signs: FAIR PAY FOR FOUL PLAY. HAZARD BONUS NOW. They eye you with professional interest.",
+    "choices": [
+      { "label": "Donate to the strike fund", "description": "Pay 45 gold. This act is blessed and you obtain a common relic.", "requires": { "gold": 45 },
+        "outcomes": [ { "type": "gold", "amount": -45 }, { "type": "bless" }, { "type": "relic", "rarity": "common" } ] },
+      { "label": "Cross the line", "description": "Gain 65 gold, then fight the strikers.",
+        "outcomes": [ { "type": "gold", "amount": 65 }, { "type": "battle", "kind": "normal" } ] },
+      { "label": "Chant along for a while", "description": "Gain 10 gold and a sore throat.", "outcomes": [ { "type": "gold", "amount": 10 } ] }
+    ] },
+
+  { "id": "haunted_vending", "title": "The Alcove of Goods", "acts": [2, 3, 4, 5],
+    "text": "A glass alcove glows in the dark. Behind it: relics on little spirals. A slot. A button that says YES and one that says ALSO YES.",
+    "choices": [
+      { "label": "YES", "description": "Pay 50 gold. 80%: an uncommon relic. 20%: it gets stuck.", "requires": { "gold": 50 },
+        "outcomes": [ { "type": "gold", "amount": -50 }, { "type": "gamble", "chance": 0.8, "win": [ { "type": "relic", "rarity": "uncommon" } ],
+                        "lose": [ { "type": "text", "text": "It hangs there, by one corner, forever." } ] } ] },
+      { "label": "ALSO YES", "description": "Pay 110 gold. 75%: a rare relic. 15%: an epic one. 10%: it gets stuck.", "requires": { "gold": 110 },
+        "outcomes": [ { "type": "gold", "amount": -110 }, { "type": "gamble", "chance": 0.75, "win": [ { "type": "relic", "rarity": "rare" } ],
+                        "lose": [ { "type": "gamble", "chance": 0.6, "win": [ { "type": "relic", "rarity": "epic" } ], "lose": [ { "type": "text", "text": "You press your face to the glass. So close." } ] } ] } ] },
+      { "label": "Kick it", "description": "35%: a random relic. 65%: lose 7 HP to your own boot.",
+        "outcomes": [ { "type": "gamble", "chance": 0.35, "win": [ { "type": "relic", "rarity": "random" } ], "lose": [ { "type": "hp", "amount": -7 } ] } ] },
+      { "label": "Walk past", "description": "It hums a little sadder." }
+    ] },
+
+  { "id": "dead_cartographer", "title": "The Dead Cartographer", "acts": [2, 3, 4, 5],
+    "text": "He drew the whole world and then, for completeness, himself, dead, right here. The likeness is remarkable.",
+    "choices": [
+      { "label": "Take the map", "description": "Obtain 2 random blueprints. This act is cursed.",
+        "outcomes": [ { "type": "blueprint", "rarity": "random" }, { "type": "blueprint", "rarity": "random" }, { "type": "curse" } ] },
+      { "label": "Take the ink", "description": "Lose 7 HP (it is not ink). Obtain a rare blueprint.", "requires": { "hp": 8 },
+        "outcomes": [ { "type": "hp", "amount": -7 }, { "type": "blueprint", "rarity": "rare" } ] },
+      { "label": "Finish his last map", "description": "You draw yourself leaving. +4 max HP.", "outcomes": [ { "type": "maxHp", "amount": 4 } ] }
+    ] },
+
+  { "id": "the_understairs", "title": "The Door Under the Stairs", "acts": [3, 4, 5],
+    "text": "There were no stairs here, and now there is a door under them. Someone inside is breathing in time with you.",
+    "choices": [
+      { "label": "Open it", "description": "Obtain an epic relic, lose 5 max HP, then fight an elite battle. You will want the relic.",
+        "outcomes": [ { "type": "relic", "rarity": "epic" }, { "type": "maxHp", "amount": -5 }, { "type": "battle", "kind": "elite" } ] },
+      { "label": "Slide a relic under it", "description": "Lose a random relic. Learn an epic power. The breathing says thank you.", "requires": { "relics": 1 },
+        "outcomes": [ { "type": "loseRelic" }, { "type": "power", "rarity": "epic" } ] },
+      { "label": "Hold your breath", "description": "So does it. You win. Barely. Lose 3 HP.", "outcomes": [ { "type": "hp", "amount": -3 } ] }
     ] }
 ]

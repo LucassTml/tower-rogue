@@ -12,17 +12,19 @@ import io.github.lucasstml.towerrogue.ui.Ui;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
-import java.awt.geom.Ellipse2D;
+import java.util.List;
 
 /** Campfire: heal or permanently upgrade a blueprint. */
 public final class RestScreen implements Screen {
+    private static final List<String> CAST = List.of("ui/campfire_l@0.5,0.6*4!", "heroes/$hero@0.385,0.62*4");
+
     private final App app;
     private final RunController run;
     private final BlueprintPicker picker = new BlueprintPicker();
     private final Particles embers = new Particles();
     private double time;
     private double emberTimer;
+    private Scenery camp;
 
     public RestScreen(App app) {
         this.app = app;
@@ -35,7 +37,7 @@ public final class RestScreen implements Screen {
         emberTimer -= dt;
         if (emberTimer <= 0) {
             emberTimer = 0.08;
-            embers.bubble(640 + (Math.random() - 0.5) * 60, 290, 2 + Math.random() * 2, new Color(255, 160, 60));
+            embers.mote(640 + (Math.random() - 0.5) * 50, 400, (Math.random() - 0.5) * 40, -90 - Math.random() * 60, -30, 2 + Math.random() * 3, new Color(Math.random() < 0.5 ? 0xFFB03C : 0xE8662A), 1.4, 0);
         }
         embers.update(dt);
     }
@@ -43,27 +45,25 @@ public final class RestScreen implements Screen {
     @Override
     public void render(Graphics2D g, Ui ui, double frameDt) {
         RunState s = run.state();
-        Widgets.background(g, time, new Color(0xFF8A3D));
+        if (camp == null) camp = new Scenery(run.biome(), 1280, 676, 0.5, 0xE8662A, s.seed + s.currentNode);
+        camp.draw(g, 0, 44, time, app.content.character(s.character), CAST);
         ui.setBlocked(picker.isOpen());
         Widgets.runHud(g, ui, app, "Campfire");
 
-        g.setPaint(new RadialGradientPaint(640f, 280f, 260f, new float[]{0f, 1f},
-                new Color[]{new Color(255, 140, 60, 90), new Color(255, 140, 60, 0)}));
-        g.fill(new Ellipse2D.Double(380, 20, 520, 520));
         embers.render(g);
-        Icons.campfire(g, 640, 270, 150, new Color(0xFF8A3D), time);
-        Icons.campfire(g, 640, 282, 90, new Color(0xFFD34D), time * 1.3);
-        Draw.textCentered(g, "The fire crackles. You have time for one thing.", 640, 390, Theme.font(17), Theme.TEXT_DIM);
+        Draw.shadowText(g, "The fire crackles. You have time for one thing.", 640, 108, Theme.title(22), Theme.TEXT);
 
         int heal = Math.min(run.restHealAmount(), s.maxHp - s.hp);
-        double w = 300, h = 170, y = 430;
+        boolean healthy = heal <= 0;
+        double w = 310, h = 170, y = 506;
         double x1 = 640 - w - 20, x2 = 640 + 20;
-        if (option(g, ui, x1, y, w, h, "Rest", "Heal " + heal + " HP (" + s.hp + " → " + Math.min(s.maxHp, s.hp + heal) + ")", Theme.HP, true)) {
+        if (option(g, ui, x1, y, w, h, healthy ? "Stargaze" : "Rest",
+                healthy ? "Full health: just enjoy the fire and move on" : "Heal " + heal + " HP (" + s.hp + " to " + (s.hp + heal) + ")", Theme.HP, true)) {
             run.rest();
             app.showRunPhase();
         }
         boolean canForge = !s.upgradeableBlueprints().isEmpty();
-        if (option(g, ui, x2, y, w, h, "Forge", canForge ? "Permanently upgrade one blueprint" : "All blueprints are maxed", Theme.GOLD, canForge)) {
+        if (option(g, ui, x2, y, w, h, "Forge", canForge ? "Permanently upgrade one blueprint" : "Every blueprint is maxed", Theme.GOLD, canForge)) {
             picker.open();
         }
         ui.setBlocked(false);
@@ -77,7 +77,7 @@ public final class RestScreen implements Screen {
         boolean hover = enabled && ui.hover(x, y, w, h);
         Draw.panel(g, x, y + (hover ? -6 : 0), w, h, hover ? Theme.PANEL_LIGHT : Theme.PANEL, enabled ? c : Theme.BORDER);
         double oy = hover ? -6 : 0;
-        if (title.equals("Rest")) Icons.heart(g, x + w / 2, y + oy + 52, 54, c);
+        if (!title.equals("Forge")) Icons.heart(g, x + w / 2, y + oy + 52, 54, c);
         else Icons.sword(g, x + w / 2, y + oy + 52, 54, c);
         Draw.textCentered(g, title, x + w / 2, y + oy + 104, Theme.title(24), enabled ? Theme.TEXT : Theme.TEXT_FAINT);
         Draw.textCentered(g, desc, x + w / 2, y + oy + 136, Theme.font(14), enabled ? Theme.TEXT_DIM : Theme.TEXT_FAINT);

@@ -1,10 +1,12 @@
 package io.github.lucasstml.towerrogue.ui;
 
+import io.github.lucasstml.towerrogue.audio.Sfx;
+import io.github.lucasstml.towerrogue.audio.Audio;
+import io.github.lucasstml.towerrogue.ui.pixel.Frames;
+
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
-import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +26,9 @@ public final class Ui {
     private Color tipColor;
     private List<String> tipLines;
     private boolean blocked;
+    /** Button under the mouse, so the hover tick plays once per button. */
+    private int hotKey;
+    private boolean hotSeen;
 
     public Ui(Input in) {
         this.in = in;
@@ -35,6 +40,8 @@ public final class Ui {
         this.tipTitle = null;
         this.tipLines = null;
         this.blocked = false;
+        if (!hotSeen) hotKey = 0;
+        hotSeen = false;
     }
 
     public Graphics2D g() {
@@ -57,6 +64,7 @@ public final class Ui {
     public boolean clicked(double x, double y, double w, double h) {
         if (hover(x, y, w, h) && in.clicked()) {
             in.consumeClick();
+            Audio.play(Sfx.CLICK);
             return true;
         }
         return false;
@@ -71,26 +79,39 @@ public final class Ui {
     }
 
     public boolean button(String label, double x, double y, double w, double h, boolean enabled, Style style, Font font) {
-        boolean hot = enabled && hover(x, y, w, h);
-        Color base = switch (style) {
-            case PRIMARY -> new Color(0xB8862B);
-            case DANGER -> new Color(0x9C3540);
-            case GHOST -> new Color(0x1C2130);
-            case NORMAL -> new Color(0x2D3550);
+        boolean hot = enabled && hover(x, y, w, h), down = hot && in.leftDown;
+        int base = switch (style) {
+            case PRIMARY -> 0xFF8E5A1C;
+            case DANGER -> 0xFF7E2730;
+            case GHOST -> 0xFF2C1F1B;
+            case NORMAL -> 0xFF56392C;
         };
-        if (!enabled) base = new Color(0x23283A);
-        if (hot) base = Theme.shade(base, 1.18);
-        boolean pressed = hot && in.leftDown;
-        double oy = pressed ? 1.5 : 0;
-        Draw.fillRound(g, x + 1, y + 3, w, h, 10, new Color(0, 0, 0, 100));
-        g.setPaint(new GradientPaint((float) x, (float) y, Theme.shade(base, 1.15), (float) x, (float) (y + h), Theme.shade(base, 0.8)));
-        g.fill(new RoundRectangle2D.Double(x, y + oy, w, h, 10, 10));
-        Color border = !enabled ? Theme.BORDER : (style == Style.PRIMARY ? Theme.GOLD : Theme.BORDER_LIGHT);
-        if (hot) border = Theme.shade(border, 1.3);
-        Draw.strokeRound(g, x + 0.5, y + oy + 0.5, w - 1, h - 1, 10, border, hot ? 1.6 : 1.1);
-        Draw.textCentered(g, label, x + w / 2, y + oy + h / 2, font, enabled ? Theme.TEXT : Theme.TEXT_FAINT);
+        int edge = switch (style) {
+            case PRIMARY -> 0xFFE0A63C;
+            case DANGER -> 0xFFC75648;
+            case GHOST -> 0xFF5E453E;
+            case NORMAL -> 0xFF9A7253;
+        };
+        if (!enabled) {
+            base = 0xFF2A2221;
+            edge = 0xFF4B3C36;
+        } else if (hot) {
+            base = Theme.shade(new Color(base), down ? 0.92 : 1.12).getRGB();
+            edge = style == Style.DANGER ? 0xFFF08A6A : 0xFFF6CE62;
+        }
+        if (hot) {
+            int key = java.util.Objects.hash(x, y, label.length());
+            if (key != hotKey) Audio.play(Sfx.HOVER);
+            hotKey = key;
+            hotSeen = true;
+        }
+        Frames.button(g, x, y, w, h, base, edge, enabled, hot, down);
+        double cx = x + w / 2, cy = y + h / 2 + (down ? 1 : -1);
+        if (enabled) Draw.textCentered(g, label, cx, cy + 1, font, new Color(20, 10, 14, 200));
+        Draw.textCentered(g, label, cx, cy, font, enabled ? Theme.TEXT : Theme.TEXT_FAINT);
         if (enabled && hover(x, y, w, h) && in.clicked()) {
             in.consumeClick();
+            Audio.play(Sfx.CLICK);
             return true;
         }
         return false;
@@ -105,14 +126,13 @@ public final class Ui {
                 value.append(c);
             }
         }
-        Draw.fillRound(g, x, y, w, h, 8, new Color(0x0D1018));
-        Draw.strokeRound(g, x + 0.5, y + 0.5, w - 1, h - 1, 8, Theme.BORDER_LIGHT, 1.2);
+        Frames.well(g, x, y, w, h, 0xFF150D12, Theme.BORDER_LIGHT.getRGB());
         boolean empty = value.isEmpty();
         String shown = empty ? placeholder : value.toString();
         Draw.textLeftMid(g, shown, x + 12, y + h / 2, Theme.font(16), empty ? Theme.TEXT_FAINT : Theme.TEXT);
         if (!empty || ((int) (time * 2) % 2 == 0)) {
             double tx = x + 12 + (empty ? 0 : Draw.width(g, shown, Theme.font(16))) + 2;
-            if ((int) (time * 2) % 2 == 0) Draw.line(g, tx, y + 9, tx, y + h - 9, Theme.TEXT_DIM, 1.5);
+            if ((int) (time * 2) % 2 == 0) Draw.line(g, tx, y + 9, tx, y + h - 9, Theme.GOLD, 2);
         }
     }
 
@@ -130,25 +150,26 @@ public final class Ui {
     public void end() {
         if (tipTitle == null) return;
         Font tf = Theme.bold(15), lf = Theme.font(13);
-        double w = Draw.width(g, tipTitle, tf) + 24;
+        double w = Draw.width(g, tipTitle, tf) + 32;
         List<String> wrapped = new ArrayList<>();
         if (tipLines != null) {
             for (String l : tipLines) wrapped.addAll(l.isEmpty() ? List.of("") : Draw.wrap(g, l, lf, 300));
         }
-        for (String l : wrapped) w = Math.max(w, Draw.width(g, l, lf) + 24);
-        double h = 34 + wrapped.size() * 18;
+        for (String l : wrapped) w = Math.max(w, Draw.width(g, l, lf) + 32);
+        double h = 44 + wrapped.size() * 18;
         double x = in.mx + 18, y = in.my + 14;
         if (x + w > 1272) x = in.mx - w - 12;
         if (y + h > 712) y = 712 - h;
         if (x < 8) x = 8;
-        Draw.panel(g, x, y, w, h, new Color(0x141826), Theme.BORDER_LIGHT);
-        Draw.text(g, tipTitle, x + 12, y + 22, tf, tipColor);
+        Draw.panel(g, x, y, w, h, new Color(0x241915), Theme.shade(tipColor, 0.72));
+        if (!wrapped.isEmpty()) Draw.line(g, x + 14, y + 31, x + w - 14, y + 31, Theme.shade(tipColor, 0.45), 2);
+        Draw.text(g, tipTitle, x + 16, y + 24, tf, tipColor);
         for (int i = 0; i < wrapped.size(); i++) {
             String line = wrapped.get(i);
             Color c = Theme.TEXT_DIM;
-            if (line.startsWith("+ ") || line.startsWith("Can hit")) c = Theme.GOOD;
-            if (line.startsWith("Cannot")) c = Theme.BAD;
-            Draw.text(g, line, x + 12, y + 42 + i * 18, lf, c);
+            if (line.startsWith("+ ") || Draw.good(line)) c = Theme.GOOD;
+            if (Draw.bad(line)) c = Theme.BAD;
+            Draw.text(g, line, x + 16, y + 47 + i * 18, lf, c);
         }
     }
 }

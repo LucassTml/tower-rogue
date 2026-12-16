@@ -2,6 +2,7 @@ package io.github.lucasstml.towerrogue.battle.ability;
 
 import io.github.lucasstml.towerrogue.battle.Battle;
 import io.github.lucasstml.towerrogue.battle.Enemy;
+import io.github.lucasstml.towerrogue.battle.Hit;
 
 /**
  * A behaviour component attached to an enemy (composition over inheritance): bosses are
@@ -22,5 +23,17 @@ public interface EnemyAbility {
     }
 
     default void onDeath(Battle battle, Enemy self) {
+    }
+
+    /** Called for every hit (damage over time included) before armor; may lower {@code hit.multiplier}. */
+    default void onHit(Battle battle, Enemy self, Hit hit) {
+    }
+
+    /** Called when this enemy reaches the base (bosses: every lap). */
+    default void onLeak(Battle battle, Enemy self) {
+    }
+
+    /** Called when another enemy dies. */
+    default void onAllyDeath(Battle battle, Enemy self, Enemy dead) {
     }
 }

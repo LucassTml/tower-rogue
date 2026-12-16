@@ -14,7 +14,7 @@ import java.util.List;
 public final class Targeting {
 
     public boolean inRange(Tower t, Enemy e) {
-        if (!e.alive) return false;
+        if (!e.alive || e.hidden > 0) return false;
         if (e.flying() && !t.hitsAir()) return false;
         double r = t.range() + e.radius() * 0.5;
         double dx = e.x - t.x(), dy = e.y - t.y();
@@ -51,7 +51,7 @@ public final class Targeting {
         Enemy best = null;
         double bestD2 = range * range;
         for (Enemy e : enemies) {
-            if (!e.alive || (e.flying() && !hitAir) || exclude.contains(e)) continue;
+            if (!e.alive || e.hidden > 0 || (e.flying() && !hitAir) || exclude.contains(e)) continue;
             double d2 = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
             if (d2 <= bestD2) {
                 bestD2 = d2;
@@ -65,7 +65,7 @@ public final class Targeting {
     public List<Enemy> inRadius(double x, double y, double r, int layer, List<Enemy> enemies) {
         List<Enemy> out = new ArrayList<>();
         for (Enemy e : enemies) {
-            if (!e.alive) continue;
+            if (!e.alive || e.hidden > 0) continue;
             if (layer == 0 && e.flying()) continue;
             if (layer == 1 && !e.flying()) continue;
             double rr = r + e.radius() * 0.5;

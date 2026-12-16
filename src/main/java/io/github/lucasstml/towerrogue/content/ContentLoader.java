@@ -29,6 +29,11 @@ public final class ContentLoader {
         loadList("perks.json", PerkDef::parse, c::addPerk);
         loadList("synergies.json", SynergyDef::parse, c::addSynergy);
         loadList("acts.json", ActDef::parse, c::addAct);
+        loadList("powers.json", PowerDef::parse, c::addPower);
+        loadList("sets.json", RelicSetDef::parse, c::addSet);
+        loadList("omens.json", OmenDef::parse, c::addOmen);
+        loadList("characters.json", CharacterDef::parse, c::addCharacter);
+        loadList("achievements.json", AchievementDef::parse, c::addAchievement);
         validate(c);
         return c;
     }
@@ -68,12 +73,15 @@ public final class ContentLoader {
         Balance b = c.balance();
         for (String id : b.starterTowers) c.tower(id);
         for (ActDef a : c.acts()) {
-            String where = "acts.json act " + a.act() + ": ";
+            String where = "acts.json '" + a.id() + "': ";
             try {
                 for (ActDef.PoolEntry p : a.pool()) c.enemy(p.enemy());
                 for (String e : a.elites()) c.enemy(e);
                 for (String e : a.bossEscorts()) c.enemy(e);
-                if (!c.enemy(a.boss()).boss()) throw new ContentException("'" + a.boss() + "' is not marked as boss");
+                if (a.bosses().isEmpty()) throw new ContentException("no bosses");
+                for (String b2 : a.bosses()) {
+                    if (!c.enemy(b2).boss()) throw new ContentException("'" + b2 + "' is not marked as boss");
+                }
             } catch (ContentException e) {
                 throw new ContentException(where + e.getMessage(), e);
             }
@@ -95,6 +103,32 @@ public final class ContentLoader {
                 throw new ContentException("towers.json '" + t.id() + "': expected exactly 2 branches");
             }
         }
+        for (EnemyDef e : c.enemies()) {
+            for (EffectDef ab : e.abilities()) {
+                for (JsonObject f : ab.params().optArray("forms").objects()) {
+                    if (!c.enemy(f.getString("enemy")).boss()) {
+                        throw new ContentException("enemies.json '" + e.id() + "': form '" + f.getString("enemy") + "' is not a boss");
+                    }
+                }
+            }
+        }
+        for (CharacterDef h : c.characters()) {
+            h.starterTowers().forEach(c::tower);
+            h.startRelics().forEach(c::relic);
+            h.startPowers().forEach(c::power);
+            if (h.variantOf() != null) c.character(h.variantOf());
+        }
+        for (RelicSetDef s : c.sets()) s.relics().forEach(c::relic);
+        for (AchievementDef a : c.achievements()) {
+            if (a.character() != null) c.character(a.character());
+            for (String u : a.unlocks()) {
+                if (!(c.hasTower(u) || c.hasRelic(u) || c.hasPower(u) || c.hasCharacter(u) || c.hasBiome(u)
+                        || u.equals("act4") || u.equals("act5"))) {
+                    throw new ContentException("achievements.json '" + a.id() + "': unknown unlock '" + u + "'");
+                }
+            }
+        }
+        if (c.characters().isEmpty()) throw new ContentException("characters.json: no characters defined");
         if (c.acts().isEmpty()) throw new ContentException("acts.json: no acts defined");
     }
 

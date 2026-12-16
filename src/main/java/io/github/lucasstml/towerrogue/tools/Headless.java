@@ -4,8 +4,10 @@ import io.github.lucasstml.towerrogue.battle.Battle;
 import io.github.lucasstml.towerrogue.battle.BattleCommand;
 import io.github.lucasstml.towerrogue.battle.BattleConfig;
 import io.github.lucasstml.towerrogue.battle.BattleResult;
+import io.github.lucasstml.towerrogue.content.ActDef;
 import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.content.EncounterKind;
+import io.github.lucasstml.towerrogue.content.PowerDef;
 import io.github.lucasstml.towerrogue.content.Rarity;
 import io.github.lucasstml.towerrogue.content.TowerDef;
 import io.github.lucasstml.towerrogue.core.Rng;
@@ -48,7 +50,7 @@ public final class Headless {
         ok &= mapsEqual;
 
         for (EncounterKind kind : EncounterKind.values()) {
-            for (int act = 1; act <= content.acts().size(); act++) {
+            for (int act = 1; act <= content.actCount(); act++) {
                 BattleConfig cfg = sampleConfig(content, Rng.deriveSeed(seed, kind + ":" + act), act, kind, 3, act);
                 Battle a = new Battle(content, cfg);
                 AutoPlayer bot = new AutoPlayer(a);
@@ -70,7 +72,7 @@ public final class Headless {
     public static int balanceReport(Content content, int perConfig) {
         System.out.println("Balance report: bot plays " + perConfig + " battles per row (floor = mid-act).");
         System.out.println("act kind    blueprints  win%   avgHpLost  avgLeaks  avgMinutes");
-        for (int act = 1; act <= content.acts().size(); act++) {
+        for (int act = 1; act <= content.actCount(); act++) {
             for (EncounterKind kind : EncounterKind.values()) {
                 int floor = kind == EncounterKind.BOSS ? content.act(act).floors() : 3;
                 int wins = 0;
@@ -95,10 +97,11 @@ public final class Headless {
 
     /**
      * A plausible mid-run loadout: the starters plus {@code extraTowers} random unlocked towers,
-     * blueprint tiers rising with the act, and a couple of random common relics.
+     * blueprint tiers rising with the act, random powers and a couple of random common relics.
      */
     static BattleConfig sampleConfig(Content content, long seed, int act, EncounterKind kind, int floor, int extraTowers) {
         Rng rng = Rng.derive(seed, "loadout");
+        ActDef biome = Rng.derive(seed, "biome").pick(content.biomes(act));
         Map<String, Integer> bp = new LinkedHashMap<>();
         for (String id : content.balance().starterTowers) bp.put(id, Math.min(2, act - 1));
         List<String> pool = new ArrayList<>();
@@ -114,7 +117,16 @@ public final class Headless {
         for (int i = 0; i < Math.min(act, commons.size()); i++) relics.add(commons.get(i));
         Modifiers mods = new Modifiers();
         RelicEffects.contributeAll(content, relics, mods);
-        return new BattleConfig(seed, act, kind, floor, bp, mods, RelicEffects.hooksFor(content, relics), 50, 50);
+        return new BattleConfig(seed, act, biome.id(), kind, floor, Rng.derive(seed, "boss").pick(biome.bosses()), bp,
+                samplePowers(content, seed, act), mods, RelicEffects.hooksFor(content, relics), 50, 50);
+    }
+
+    /** One random unlocked power, two from act 3 on. */
+    private static List<String> samplePowers(Content content, long seed, int act) {
+        List<String> pool = new ArrayList<>();
+        for (PowerDef p : content.powers()) if (!p.locked()) pool.add(p.id());
+        Rng.derive(seed, "powers").shuffle(pool);
+        return List.copyOf(pool.subList(0, Math.min(act >= 3 ? 2 : 1, pool.size())));
     }
 
     /** Runs to completion, either driven by the bot or by replaying a command log. */

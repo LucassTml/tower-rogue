@@ -1,0 +1,83 @@
+# Tower Rogue v3: design contract
+
+Binding of Isaac-style loop on top of the tower defense: pick a hero, **summon** a random loadout,
+fight through random biomes, beat a boss that may turn into another boss, see the run graph, earn
+achievements, unlock more of everything, go again.
+
+## Flow
+Main menu -> CharacterSelect -> LOADOUT (summoned cards, rerolls) -> blessing event -> acts 1..finalAct -> RunEnd (graphs) -> menu.
+finalAct is 3 at first, 4 after unlock "act4", 5 after "act5" (achievement rewards).
+Every act rolls a biome (`RunState.biomes`), a boss (`RunController.bossId()`) and maybe an omen.
+
+## Rarity ladder
+common, uncommon, rare, epic, legendary (weights in balance.json, shifted by luck). `boss` = boss relics only. `starter` = common for other heroes.
+
+## Roster (ids are the contract between content, art and achievements)
+**Heroes** (characters.json, sprites/heroes): warden, pyra, isolde, cog, morrow, jack, mortis, sylva, midas, nyx,
+plus a twisted alternate version of each: `<id>_alt` (variantOf). Unlocked from the start: warden, pyra.
+- warden Rowan (all-rounder) · pyra (fire, glass cannon) · isolde (frost/control) · cog (engineer, tech/arcane, cheap towers) · morrow (plague doctor, poison)
+- jack (gambler, luck and rerolls) · mortis (necromancer, kills feed him) · sylva (huntress, ranged/crit) · midas (gold = power) · nyx (void witch, powers)
+
+**Towers** existing: archer cannon frost brazier venom tesla mortar ballista beacon alchemist obelisk.
+New: slinger, spikes, thornvine, lantern (common) · gatling, sawblade, blunderbuss, cryomortar, leech, totem (uncommon) ·
+railgun, prism, stormcloud, beehive, vault (rare) · dragonhead, timespire, reaper, gravwell (epic) · sunforge, worldtree, the_eye (legendary).
+
+**Powers**: meteor, frostnova, chainbolt, mend, manasurge, arrowrain (common) · venomcloud, overclock, goldrush, earthquake, banish (uncommon) ·
+reap, hex, timestop, inferno (rare) · blackhole, aegisdome, starfall (epic) · armageddon, wish (legendary).
+
+**Biomes** (acts.json): act 1 greenwood, hollow, cemetery · act 2 frostmarch, ruins · act 3 ashen_wastes, foundry · act 4 abyss, cathedral · act 5 heart.
+
+**Enemies** existing: grunt runner brute shaman bat shieldbearer spiderling broodmother yeti wraith frost_drake ice_golem imp magma_brute warlock phoenix.
+New: hollow: sporeling, shroomer, moth(fly), snail · cemetery: skeleton, zombie, ghoul, banshee(fly) · ruins: fishman, crab, siren, jelly(fly) ·
+foundry: cogling, steam_tank, drone(fly), saboteur · abyss: void_spawn, eyeball(fly), tentacle, shade · cathedral: zealot, acolyte, gargoyle(fly), paladin ·
+heart: nightmare, weeper, clot, parasite(fly).
+
+**Bosses** (-> = may become): warlord -> warlord_wraith · mushroom_king -> rot_bloom · gravekeeper -> bone_colossus ·
+frost_wyrm -> wyrm_lich · drowned_queen -> kraken · colossus -> colossus_core -> cinder_god · forge_titan -> titan_engine -> cinder_god ·
+abyss_maw -> maw_unbound -> void_king · archbishop -> seraph -> void_king · heart_of_dread -> dread_twin -> dread_true -> the_author (rare).
+
+Relics, sets, omens, events and perks: ids are chosen by the relic workstream (relics.json is the source of truth).
+
+## Data formats
+Read the record's javadoc: content/{CharacterDef,PowerDef,RelicSetDef,OmenDef,AchievementDef,ActDef,EnemyDef,TowerDef,RelicDef}.java.
+Heroes, masteries, omens and sets use the relic effect vocabulary (relic/RelicEffects.java).
+Boss chains: ability `{"type":"becomes","chance":0.5,"forms":[{"enemy":"x","weight":1,"hp":0.8}]}`.
+`locked: true` content is unlocked by an achievement's `unlocks`, or bought with Essence when `unlockCost` > 0.
+
+## Counters (core/Stats, used by achievements and the run report)
+Keys under `max.` keep the highest value, everything else is summed.
+Battle: kills, kills.flying, kills.elite, kills.boss, kills.tower.<tower>, kills.power (made by a cast on the spot), kill.enemy.<enemy>,
+damage.tower.<tower>, damage.type.<type>, crits, shatters, leaks, built, built.<tower>, built.tag.<tag>, sold, waves.started, waves.cleared,
+waves.early, waves.flawless, battles.won, battles.won.<normal|elite|boss>, battles.lost.<kind>, battles.flawless, battles.flawless.<kind>, powers.cast,
+powers.cast.<power>, boss.transformed, mana.bonus, seconds,
+max.towers (standing at once), max.tag.<tag> (standing at once), max.bosskill.towers, max.bosskill.tag.<tag> (standing when a boss died),
+max.cast.kills (by one cast), max.hit.
+Run: gold.earned, gold.spent, max.gold, relics.gained, towers.gained, powers.gained, sets.completed, nodes.<type>, boss.act<n>,
+biome.<biome> (its boss was beaten), acts.flawless (whole act without a leak), omens.curse, omens.blessing (acts beaten under one),
+loadout.<rarity>, loadout.rerolls.
+Lifetime only: runs, runs.<hero>, wins, wins.<hero>, wins.act<n>, defeats, streak, max.streak (wins in a row), max.floors,
+max.ascension.won, max.ascension.won.<hero>.
+Other achievement scopes: `own` (state of the run now) and `meta` (profile facts), see content/AchievementDef.java.
+
+## Sprites (src/main/resources/sprites/<folder>/<id>.png)
+Horizontal strips, transparent background, 1 art px = 2 virtual px on the 1280x720 canvas (tile = 60 virtual = 30 art px). No anti-aliasing.
+| folder | frame | notes |
+|---|---|---|
+| towers/<id> | 32x40 (frame width 32) | 2-4 idle frames; feet/base centred at the bottom. Faces the viewer, not rotated. Optional `towers/<id>_fire` 2 frames |
+| enemies/<id> | 24x24 | 4 walk frames facing right (flipped for left) |
+| bosses/<id> | 48x48 | 4 frames facing right (enemy id) |
+| heroes/<id> | 32x32 | 4 idle frames; `heroes/<id>_portrait` 64x64, 1 frame |
+| powers/<id>, relics/<id> | 24x24 | 1 frame icon |
+| projectiles/<tower id> | 12x12 | 1-2 frames, pointing right |
+| tiles/<biome>_ground, _path | 30x30 | strip of 4+ seamless variants |
+| tiles/<biome>_props | 30x30 | strip of 6+ obstacles / decorations (transparent) |
+| tiles/<biome>_edge | 30x30 | 12 transparent overlays for PATH cells where the path meets ground. Frames 0-3: side N, E, S, W (draw if that neighbour is not path; off-map counts as path). 4-7: inner corner NE, SE, SW, NW (both adjacent sides are path, the diagonal is not). 8-11: outer corner NE, SE, SW, NW (both adjacent sides are ground), drawn last |
+| tiles/castle, tiles/portal, tiles/rune | 48x48, 48x48, 30x30 | animated strips |
+| ui/<name> | any | icons, node icons, panel 9-slices |
+
+Style: The Binding of Isaac mood in pixel art. Cute-gross, big heads, big dark glossy eyes, stubby bodies, slightly grim humour, chunky
+readable silhouettes. Richer than Kenney's Tiny Town/Tiny Dungeon: 4-5 tone hue-shifted ramps, dark warm outline (#1b1018), light from
+the top-left, rim shadow bottom-right, small texture details. Muted, earthy backgrounds so units pop. Everything uses tools/art/pixelkit.py.
+
+## Tools
+`./build.sh <outdir>` · `java -jar <outdir>/TowerRogue.jar --verify-determinism | --check-progression | --balance-report n | --simulate-runs n <hero|all> [unlock-all] | --screenshot <screen> out.png [seconds] [act] [mx] [my]`

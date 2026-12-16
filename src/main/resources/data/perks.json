@@ -1,4 +1,6 @@
 // Meta-progression perks, bought with Essence in the Sanctum. Effects are applied when a run starts.
+// Effect keys are read in run/RunController (create + rebuildModifiers): maxHp startGold startMana rareChance restHeal draftChoices startRelic rerolls luck
+// healAfterCombat powerCooldown shopDiscount goldMult startUpgrade eventLuck
 [
   { "id": "fortified", "name": "Fortified Walls", "description": "+4 max HP per level.",
     "effect": "maxHp", "perLevel": 4, "costs": [20, 40, 70] },
@@ -13,5 +15,19 @@
   { "id": "scholar", "name": "Scholar", "description": "Tower drafts offer 1 extra choice.",
     "effect": "draftChoices", "perLevel": 1, "costs": [120] },
   { "id": "heirloom", "name": "Heirloom", "description": "Start every run with a random common relic.",
-    "effect": "startRelic", "perLevel": 1, "costs": [80] }
+    "effect": "startRelic", "perLevel": 1, "costs": [80] },
+  { "id": "second_thoughts", "name": "Second Thoughts", "description": "+1 loadout reroll per level.",
+    "effect": "rerolls", "perLevel": 1, "costs": [25, 55, 100] },
+  { "id": "four_leaf_tattoo", "name": "Four-Leaf Tattoo", "description": "+0.5 luck per level.",
+    "effect": "luck", "perLevel": 0.5, "costs": [40, 80, 140] },
+  { "id": "warm_soup", "name": "Warm Soup", "description": "Heal 1 HP after every won battle, per level.",
+    "effect": "healAfterCombat", "perLevel": 1, "costs": [45, 95] },
+  { "id": "wizard_calisthenics", "name": "Wizard Calisthenics", "description": "Powers recharge 6% faster per level.",
+    "effect": "powerCooldown", "perLevel": -0.06, "costs": [30, 60, 100] },
+  { "id": "haggling", "name": "Aggressive Haggling", "description": "Shop prices are 5% lower per level.",
+    "effect": "shopDiscount", "perLevel": 0.05, "costs": [30, 65] },
+  { "id": "old_sketches", "name": "Old Sketches", "description": "Start with 1 random blueprint upgraded.",
+    "effect": "startUpgrade", "perLevel": 1, "costs": [110] },
+  { "id": "rigged_dice", "name": "Rigged Dice", "description": "Event gambles are 5% likelier to pay, per level.",
+    "effect": "eventLuck", "perLevel": 0.05, "costs": [35, 75] }
 ]

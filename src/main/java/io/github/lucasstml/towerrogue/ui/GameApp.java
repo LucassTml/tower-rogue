@@ -1,5 +1,6 @@
 package io.github.lucasstml.towerrogue.ui;
 
+import io.github.lucasstml.towerrogue.audio.Audio;
 import io.github.lucasstml.towerrogue.content.Content;
 
 import javax.swing.JFrame;
@@ -53,10 +54,22 @@ public final class GameApp {
         canvas.setBackground(Color.BLACK);
         canvas.setIgnoreRepaint(true);
         canvas.setFocusTraversalKeysEnabled(false);
+        canvas.setCursor(io.github.lucasstml.towerrogue.ui.pixel.Cursor.game());
         canvas.addMouseListener(input);
         canvas.addMouseMotionListener(input);
         canvas.addMouseWheelListener(input);
         canvas.addKeyListener(input);
+        frame.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowGainedFocus(WindowEvent e) {
+                app.windowFocused = true;
+            }
+
+            @Override
+            public void windowLostFocus(WindowEvent e) {
+                app.windowFocused = false;
+            }
+        });
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override
@@ -71,6 +84,9 @@ public final class GameApp {
         frame.setVisible(true);
         canvas.createBufferStrategy(2);
         canvas.requestFocusInWindow();
+        if (app.settings.fullscreen) toggleFullscreen();
+        app.applyVolumes();
+        Audio.start();
         Thread loop = new Thread(this::loop, "game-loop");
         loop.setDaemon(false);
         loop.start();
@@ -114,6 +130,7 @@ public final class GameApp {
             }
         }
         app.shutdown();
+        Audio.stop();
         SwingUtilities.invokeLater(() -> {
             frame.dispose();
             System.exit(0);

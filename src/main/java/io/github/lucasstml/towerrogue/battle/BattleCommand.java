@@ -24,6 +24,10 @@ public sealed interface BattleCommand {
     record SetTarget(int towerId, TargetMode mode) implements BattleCommand {
     }
 
+    /** Casts the power in {@code slot} at a point (ignored by untargeted powers). */
+    record CastPower(int slot, double x, double y) implements BattleCommand {
+    }
+
     record StartWave() implements BattleCommand {
     }
 

@@ -8,7 +8,25 @@ public enum AttackKind {
     CHAIN,
     /** Instant area pulse that hits every enemy in range. */
     PULSE,
-    /** No attack; buffs nearby towers. */
+    /** Continuous beam locked on one target; made for ramping and draining. */
+    BEAM,
+    /** Instant hit on everything inside a cone in front of the tower. */
+    CONE,
+    /** Instant shot that pierces every enemy on a straight line. */
+    LINE,
+    /** Quiet area: ticks on every enemy inside its range, no burst. */
+    FIELD,
+    /** Lays traps on the path in range; they stock up between waves. */
+    TRAP,
+    /** Thrown blade that flies through enemies and comes back. */
+    SAW,
+    /** Releases hunters that chase enemies and sting several times. */
+    SWARM,
+    /** Keeps a cloud that drifts after enemies and strikes below itself. */
+    CLOUD,
+    /** Opens a vortex on the densest group in range and drags enemies into it. */
+    VORTEX,
+    /** No attack; buffs nearby towers (constantly, or in rallying bursts). */
     SUPPORT,
     /** No attack; generates mana while a wave is running. */
     GENERATOR

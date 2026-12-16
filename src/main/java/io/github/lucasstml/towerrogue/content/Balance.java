@@ -27,13 +27,21 @@ public final class Balance {
     public final double restHealPct;
     public final double actHealPct;
     public final Map<EncounterKind, int[]> goldReward;
-    /** Weights for [COMMON, UNCOMMON, RARE] per encounter kind. */
+    /** Weights along {@link Rarity#LADDER} per encounter kind. */
     public final Map<EncounterKind, double[]> rarityWeights;
+    /** Pre-run summoning: how many cards of each kind, free rerolls and ladder weights. */
+    public final int loadoutTowers, loadoutRelics, loadoutPowers, loadoutRerolls;
+    public final double[] loadoutWeights;
+    public final double[] relicWeights;
+    /** Each point of luck multiplies the weight of ladder step i by (1 + luckStep * i). */
+    public final double luckStep;
+    public final double omenChance;
     public final double rarePityStep;
     public final int draftChoices;
     public final double upgradeOfferChance;
     public final Map<Rarity, Integer> towerPrice;
     public final Map<Rarity, Integer> relicPrice;
+    public final Map<Rarity, Integer> powerPrice;
     public final int forgePriceBase;
     public final int forgePriceStep;
     public final int healPrice;
@@ -78,8 +86,17 @@ public final class Balance {
             JsonArray g = rewards.getObject("gold").getArray(key);
             goldReward.put(k, new int[]{g.getInt(0), g.getInt(1)});
             JsonArray w = rewards.getObject("rarityWeights").getArray(key);
-            rarityWeights.put(k, new double[]{w.getDouble(0), w.getDouble(1), w.getDouble(2)});
+            rarityWeights.put(k, doubles(w));
         }
+        relicWeights = doubles(rewards.getArray("relicWeights"));
+        luckStep = rewards.getDouble("luckStep");
+        JsonObject lo = o.getObject("loadout");
+        loadoutTowers = lo.getInt("towers");
+        loadoutRelics = lo.getInt("relics");
+        loadoutPowers = lo.getInt("powers");
+        loadoutRerolls = lo.getInt("rerolls");
+        loadoutWeights = doubles(lo.getArray("weights"));
+        omenChance = run.getDouble("omenChance");
         rarePityStep = rewards.getDouble("rarePityStep");
         draftChoices = rewards.getInt("draftChoices");
         upgradeOfferChance = rewards.getDouble("upgradeOfferChance");
@@ -87,6 +104,7 @@ public final class Balance {
         JsonObject shop = o.getObject("shop");
         towerPrice = rarityMap(shop.getObject("towerPrice"));
         relicPrice = rarityMap(shop.getObject("relicPrice"));
+        powerPrice = rarityMap(shop.getObject("powerPrice"));
         forgePriceBase = shop.getInt("forgePriceBase");
         forgePriceStep = shop.getInt("forgePriceStep");
         healPrice = shop.getInt("healPrice");
@@ -104,6 +122,19 @@ public final class Balance {
             asc.add(new AscensionLevel(a.getInt("level"), a.getString("text"), a.getObject("effects")));
         }
         ascension = List.copyOf(asc);
+    }
+
+    /** Sum of one ascension effect over levels 1..level. */
+    public double ascensionTotal(String effect, int level) {
+        double total = 0;
+        for (AscensionLevel a : ascension) if (a.level() <= level) total += a.effects().getDouble(effect, 0);
+        return total;
+    }
+
+    private static double[] doubles(JsonArray a) {
+        double[] out = new double[a.size()];
+        for (int i = 0; i < out.length; i++) out[i] = a.getDouble(i);
+        return out;
     }
 
     private static Map<Rarity, Integer> rarityMap(JsonObject o) {

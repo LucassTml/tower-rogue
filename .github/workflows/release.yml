@@ -1,0 +1,83 @@
+# Builds self-contained downloads (no Java needed) and attaches them to a release.
+# Runs when a tag like v3.0 is pushed.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            icon: packaging/icon.ico
+          - os: ubuntu-22.04
+            name: linux
+            icon: packaging/icon.png
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the jar
+        run: sh build.sh build
+      - name: Check the game logic
+        run: |
+          java -jar build/TowerRogue.jar --verify-determinism
+          java -jar build/TowerRogue.jar --check-progression
+      - name: Package with its own Java runtime
+        run: |
+          mkdir -p app dist
+          cp build/TowerRogue.jar app/
+          V="${GITHUB_REF_NAME#v}"
+          jpackage --type app-image --name TowerRogue --app-version "$V" --vendor LucassTml \
+            --input app --main-jar TowerRogue.jar --main-class io.github.lucasstml.towerrogue.Main \
+            --add-modules java.desktop --icon "${{ matrix.icon }}" --dest dist
+          cp packaging/README.txt dist/TowerRogue/
+      - name: Finish the Linux package
+        if: matrix.name == 'linux'
+        run: |
+          cp packaging/play.sh dist/TowerRogue/
+          chmod +x dist/TowerRogue/play.sh
+          dist/TowerRogue/play.sh --screenshot menu linux.png 2
+          test -s linux.png
+          (cd dist && zip -qr "../TowerRogue-${GITHUB_REF_NAME}-linux.zip" TowerRogue)
+      - name: Finish the Windows package
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/TowerRogue/TowerRogue.exe -ArgumentList "--screenshot","menu","windows.png","2" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path windows.png)) { throw "the packaged game did not start" }
+          Compress-Archive -Path dist/TowerRogue -DestinationPath "TowerRogue-$env:GITHUB_REF_NAME-windows.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            TowerRogue-*.zip
+            *.png
+          if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" TowerRogue-*.zip --title "Tower Rogue ${GITHUB_REF_NAME#v}" --notes-file packaging/RELEASE.md

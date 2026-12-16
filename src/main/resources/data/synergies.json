@@ -48,5 +48,45 @@
     "tiers": [
       { "count": 1, "scope": "all", "description": "One tower of each element: ALL towers +15% damage.",
         "mods": [ { "stat": "damage", "pct": 0.15 } ] }
+    ] },
+  { "id": "machinery", "name": "Well-Oiled Machine", "tag": "tech",
+    "tiers": [
+      { "count": 2, "description": "Tech towers attack 12% faster.", "mods": [ { "stat": "attack_speed", "pct": 0.12 } ] },
+      { "count": 4, "description": "Tech towers attack 28% faster and pierce 3 more armor.",
+        "mods": [ { "stat": "attack_speed", "pct": 0.28 }, { "stat": "armor_pen", "add": 3 } ] }
+    ] },
+  { "id": "overgrowth", "name": "Overgrowth", "tag": "nature",
+    "tiers": [
+      { "count": 2, "description": "Nature towers grow 4% stronger with every wave cleared.", "mods": [ { "stat": "growth", "add": 0.04 } ] },
+      { "count": 4, "description": "Nature towers grow 9% stronger with every wave cleared; effects +20% stronger.",
+        "mods": [ { "stat": "growth", "add": 0.09 }, { "stat": "status_power", "pct": 0.2 } ] }
+    ] },
+  { "id": "radiance", "name": "Radiance", "tag": "light",
+    "tiers": [
+      { "count": 2, "scope": "all", "description": "ALL towers +8% range.", "mods": [ { "stat": "range", "pct": 0.08 } ] },
+      { "count": 3, "scope": "all", "description": "ALL towers +10% range and +8% crit chance.",
+        "mods": [ { "stat": "range", "pct": 0.1 }, { "stat": "crit_chance", "add": 0.08 } ] }
+    ] },
+  { "id": "abyssal", "name": "Abyssal Gaze", "tag": "void",
+    "tiers": [
+      { "count": 2, "description": "Void towers execute enemies 5% earlier.", "mods": [ { "stat": "execute", "add": 0.05 } ] },
+      { "count": 3, "description": "Void towers execute enemies 10% earlier and hit for 2% of max HP more.",
+        "mods": [ { "stat": "execute", "add": 0.1 }, { "stat": "hp_pct", "add": 0.02 } ] }
+    ] },
+  { "id": "bloodpact", "name": "Blood Pact", "tag": "blood",
+    "tiers": [
+      { "count": 2, "description": "Blood towers +15% damage and repair 0.05 base HP per kill.",
+        "mods": [ { "stat": "damage", "pct": 0.15 }, { "stat": "leech", "add": 0.05 } ] },
+      { "count": 3, "description": "Blood towers +30% damage and repair 0.1 base HP per kill.",
+        "mods": [ { "stat": "damage", "pct": 0.3 }, { "stat": "leech", "add": 0.1 } ] }
+    ] },
+  { "id": "chronomancy", "name": "Chronomancy", "tag": "time",
+    "tiers": [
+      { "count": 2, "scope": "all", "description": "ALL towers attack 10% faster.", "mods": [ { "stat": "attack_speed", "pct": 0.1 } ] }
+    ] },
+  { "id": "lockdown", "name": "Lockdown", "tag": "control",
+    "tiers": [
+      { "count": 3, "description": "Control towers: effects last 40% longer, +25% damage.",
+        "mods": [ { "stat": "status_duration", "pct": 0.4 }, { "stat": "damage", "pct": 0.25 } ] }
     ] }
 ]

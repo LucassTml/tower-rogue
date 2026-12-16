@@ -11,6 +11,7 @@ import io.github.lucasstml.towerrogue.json.JsonArray;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -36,6 +37,11 @@ public final class Abilities {
         REGISTRY.put("phases", p -> new Phases(p.getArray("thresholds"), p.getDouble("duration"),
                 p.getString("summon", null), p.getInt("count", 0)));
         REGISTRY.put("rebirth", p -> new Rebirth(p.getDouble("pct")));
+
+        REGISTRY.put("becomes", p -> new Becomes(p.getArray("forms"), p.getDouble("chance", 1)));
+        Defences.register(REGISTRY);
+        Packs.register(REGISTRY);
+        Sabotage.register(REGISTRY);
     }
 
     private Abilities() {
@@ -258,6 +264,40 @@ public final class Abilities {
             b.emit(Fx.at(Fx.Type.PHASE, e.x, e.y, 1.6, e.def.color()));
             b.emit(Fx.text(e.x, e.y - 0.8, "PHASE " + (next + 1), 0xF2C14E));
             if (summon != null && count > 0) b.summon(e, summon, count);
+        }
+    }
+
+    /**
+     * On death the boss may come back as another boss: {@code forms} is a weighted list of
+     * {@code {"enemy", "weight", "hp"}} and {@code chance} the odds that it happens at all
+     * (raised by {@code Modifiers.bossFormChance}). Forms can chain by having this ability too.
+     * The new form is pushed back towards the spawn so there is always some lane left to stop it,
+     * and mirror images never transform.
+     */
+    static final class Becomes implements EnemyAbility {
+        private static final double MAX_PROGRESS = 0.5;
+
+        private final List<JsonObject> forms;
+        private final double chance;
+
+        Becomes(JsonArray forms, double chance) {
+            this.forms = forms.objects();
+            this.chance = chance;
+        }
+
+        @Override
+        public void onDeath(Battle b, Enemy e) {
+            if (e.generation > 0 || !b.combatRng().chance(chance + b.mods().bossFormChance)) return;
+            JsonObject f = b.combatRng().weighted(forms, o -> o.getDouble("weight", 1));
+            if (f == null) return;
+            Enemy into = b.transformBoss(e, f.getString("enemy"), f.getDouble("hp", 1));
+            into.rooted = 1.5;
+            if (into.progress() > MAX_PROGRESS) {
+                double ox = into.x, oy = into.y;
+                into.setDist(into.lane().length() * MAX_PROGRESS);
+                into.syncPosition();
+                b.emit(Fx.line(Fx.Type.BLINK, ox, oy, into.x, into.y, into.def.color()));
+            }
         }
     }
 

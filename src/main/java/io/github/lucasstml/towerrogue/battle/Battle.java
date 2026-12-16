@@ -17,7 +17,10 @@ import io.github.lucasstml.towerrogue.content.StatSheet;
 import io.github.lucasstml.towerrogue.content.StatusType;
 import io.github.lucasstml.towerrogue.content.TowerDef;
 import io.github.lucasstml.towerrogue.core.EventBus;
+import io.github.lucasstml.towerrogue.battle.power.Powers;
+import io.github.lucasstml.towerrogue.content.PowerDef;
 import io.github.lucasstml.towerrogue.core.Rng;
+import io.github.lucasstml.towerrogue.core.Stats;
 import io.github.lucasstml.towerrogue.rules.Modifiers;
 
 import java.util.ArrayDeque;
@@ -81,6 +84,8 @@ public final class Battle {
     private final List<Enemy> enemiesView = Collections.unmodifiableList(enemies);
     private final List<Tower> towersView = Collections.unmodifiableList(towers);
     private final List<Projectile> projectilesView = Collections.unmodifiableList(projectiles);
+    private final List<Zone> zones = new ArrayList<>();
+    private final List<Zone> zonesView = Collections.unmodifiableList(zones);
     private final Tower[][] grid = new Tower[BattleMap.COLS][BattleMap.ROWS];
     private final ArrayDeque<BattleCommand> pending = new ArrayDeque<>();
     private final List<BattleCommand.Logged> log = new ArrayList<>();
@@ -106,18 +111,27 @@ public final class Battle {
     private boolean bossKilled;
     private double totalDamage;
     private String lastRejection;
+    private final List<PowerDef> powers = new ArrayList<>();
+    private final double[] powerCooldown;
+    private final Stats stats = new Stats();
+    private final StatTracker tracker;
+    private boolean statsFinished;
+    private int baseShield;
+    private int bountyMana;
+    private double bountyTime;
+    private double healCarry;
 
     public Battle(Content content, BattleConfig cfg) {
         this.content = content;
         this.cfg = cfg;
-        this.act = content.act(cfg.act());
+        this.act = content.biome(cfg.biome());
         this.balance = content.balance();
         this.mods = cfg.mods();
         Rng mapRng = Rng.derive(cfg.seed(), "map");
         Rng waveRng = Rng.derive(cfg.seed(), "waves");
         this.combatRng = Rng.derive(cfg.seed(), "combat");
-        this.map = BattleMap.generate(mapRng, mapRng.chance(act.twoLaneChance()));
-        this.waves = List.copyOf(WaveDirector.plan(content, act, cfg.kind(), cfg.floor(), mods, waveRng, map.laneCount()));
+        this.map = BattleMap.generate(mapRng, act);
+        this.waves = List.copyOf(WaveDirector.plan(content, act, cfg.kind(), cfg.floor(), cfg.boss(), mods, waveRng, map));
         this.aliveByWave = new int[waves.size()];
         this.cleared = new boolean[waves.size()];
         this.synergies = new Synergies(content.synergies());
@@ -128,6 +142,9 @@ public final class Battle {
         this.hp = cfg.hp();
         this.maxHp = cfg.maxHp();
         this.freeTowersLeft = mods.freeTowers;
+        for (String p : cfg.powers()) powers.add(content.power(p));
+        this.powerCooldown = new double[powers.size()];
+        this.tracker = new StatTracker(this, stats);
         for (BattleHook hook : cfg.hooks()) hook.attach(this);
     }
 
@@ -163,6 +180,7 @@ public final class Battle {
                 tw.targetMode = t.mode();
                 yield true;
             }
+            case BattleCommand.CastPower p -> castPower(p.slot(), p.x(), p.y());
             case BattleCommand.StartWave w -> startWave();
         };
     }
@@ -170,6 +188,20 @@ public final class Battle {
     private boolean reject(String reason) {
         lastRejection = reason;
         return false;
+    }
+
+    private boolean castPower(int slot, double x, double y) {
+        if (slot < 0 || slot >= powers.size()) return reject("No power in that slot");
+        PowerDef p = powers.get(slot);
+        if (powerCooldown[slot] > 0) return reject("Power is recharging");
+        if (mana < p.manaCost()) return reject("Not enough mana");
+        mana -= p.manaCost();
+        powerCooldown[slot] = p.cooldown() * mods.powerCooldownMult();
+        double px = p.targeted() ? x : BattleMap.COLS / 2.0, py = p.targeted() ? y : BattleMap.ROWS / 2.0;
+        emit(new Fx(Fx.Type.POWER, px, py, px, py, p.radius(), p.color(), p.id()));
+        bus.publish(new BattleEvents.PowerCast(p, px, py));
+        Powers.cast(this, p, px, py);
+        return true;
     }
 
     private boolean place(String towerId, int x, int y) {
@@ -198,6 +230,7 @@ public final class Battle {
         t.level++;
         recomputeTowers();
         emit(Fx.at(Fx.Type.SPAWN, t.x(), t.y(), 0.7, 0xF2C14E));
+        bus.publish(new BattleEvents.TowerUpgraded(t));
         return true;
     }
 
@@ -212,6 +245,7 @@ public final class Battle {
         recomputeTowers();
         emit(Fx.at(Fx.Type.SPAWN, t.x(), t.y(), 0.9, 0xC56CF0));
         emit(Fx.text(t.x(), t.y() - 0.6, t.branch.name(), 0xF2C14E));
+        bus.publish(new BattleEvents.TowerUpgraded(t));
         return true;
     }
 
@@ -220,9 +254,13 @@ public final class Battle {
         int refund = sellValue(t);
         mana += refund;
         towers.remove(t);
+        for (Projectile p : projectiles) if (p.source == t && p.mode != Projectile.Mode.SHOT) p.alive = false;
+        stats.add("sold", 1);
+        stats.add("damage.tower." + t.def.id(), Math.round(t.damageDealt));
         grid[t.cx][t.cy] = null;
         recomputeTowers();
         emit(Fx.text(t.x(), t.y() - 0.3, "+" + refund, 0x5AB0FF));
+        bus.publish(new BattleEvents.TowerSold(t));
         return true;
     }
 
@@ -304,14 +342,28 @@ public final class Battle {
         processCommands();
         if (state == State.WON || state == State.LOST) return;
         tick++;
+        bus.publish(new BattleEvents.Tick(tick));
+        if (state == State.WAVE) {
+            // Only during waves, so waiting between waves cannot farm healing or mana.
+            for (int i = 0; i < powerCooldown.length; i++) powerCooldown[i] = Math.max(0, powerCooldown[i] - DT);
+            bountyTime = Math.max(0, bountyTime - DT);
+        }
         updateWaves();
         updateAuras();
         for (int i = 0; i < enemies.size(); i++) enemies.get(i).update(this, DT);
         for (int i = 0; i < towers.size(); i++) towers.get(i).update(this, DT);
         for (int i = 0; i < projectiles.size(); i++) projectiles.get(i).update(this, DT);
+        updateZones();
         enemies.removeIf(e -> !e.alive);
         projectiles.removeIf(p -> !p.alive);
         checkWaves();
+    }
+
+    private void updateZones() {
+        int n = zones.size();
+        List<Zone> expired = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (!zones.get(i).update(this, DT)) expired.add(zones.get(i));
+        zones.removeAll(expired);
     }
 
     private void updateWaves() {
@@ -332,17 +384,22 @@ public final class Battle {
         for (Tower t : towers) {
             t.auraDamage = 0;
             t.auraSpeed = 0;
+            t.auraRange = 0;
         }
         for (Tower s : towers) {
             if (!s.providesAura() || s.disabled > 0) continue;
-            double r2 = s.range() * s.range();
-            double dmg = s.stats.get(Stat.SUPPORT_DAMAGE), spd = s.stats.get(Stat.SUPPORT_SPEED);
+            double r = s.stats.flag(Stat.GLOBAL_AURA) ? 100 : s.stats.get(Stat.RANGE), r2 = r * r;
+            double grown = s.growth();
+            double dmg = (s.stats.get(Stat.SUPPORT_DAMAGE) + s.stats.get(Stat.WEALTH) * Math.min(4, mana / 100.0)) * grown;
+            double spd = s.stats.get(Stat.SUPPORT_SPEED) * grown, rng = s.stats.get(Stat.SUPPORT_RANGE);
             for (Tower t : towers) {
                 if (t == s) continue;
                 double dx = t.x() - s.x(), dy = t.y() - s.y();
                 if (dx * dx + dy * dy <= r2) {
                     t.auraDamage += dmg;
                     t.auraSpeed += spd;
+                    // Range does not stack, and aura towers keep their own radius.
+                    if (!t.providesAura()) t.auraRange = Math.max(t.auraRange, rng);
                 }
             }
         }
@@ -357,11 +414,26 @@ public final class Battle {
                 mana += bonus;
                 emit(Fx.text(map.baseX() + 0.5, map.baseY() - 0.4, "Wave " + (aw.index + 1) + " cleared  +" + bonus, 0x5AB0FF));
                 bus.publish(new BattleEvents.WaveCleared(aw.index));
+                waveClearedTowers();
             }
         }
         activeWaves.removeIf(aw -> cleared[aw.index]);
         if (state == State.LOST) return;
         if (activeWaves.isEmpty()) state = wavesStarted >= waves.size() ? State.WON : State.PREP;
+    }
+
+    /** Towers that grow, heal or pay interest when a wave ends. */
+    private void waveClearedTowers() {
+        for (Tower t : towers) {
+            t.wavesGrown++;
+            if (t.stats.get(Stat.GROWTH) > 0) emit(Fx.at(Fx.Type.HEAL, t.x(), t.y(), 0.9, t.def.color()));
+            if (t.stats.get(Stat.REGROWTH) > 0) healFraction(t.stats.get(Stat.REGROWTH));
+            int interest = (int) Math.min(t.stats.get(Stat.INTEREST_CAP), Math.floor(mana * t.stats.get(Stat.INTEREST)));
+            if (interest > 0) {
+                addMana(interest);
+                emit(Fx.text(t.x(), t.y() - 0.5, "Interest +" + interest, 0xF2C14E));
+            }
+        }
     }
 
     Enemy spawn(EnemyDef def, int lane, double dist, List<AffixDef> affixes, double hpScale, int wave) {
@@ -409,6 +481,22 @@ public final class Battle {
         emit(Fx.at(Fx.Type.SPAWN, parent.x, parent.y, 0.8, def.color()));
     }
 
+    /**
+     * Replaces a dying boss with another one on the same spot and wave. The new form is briefly
+     * invulnerable so the transformation can be seen.
+     */
+    public Enemy transformBoss(Enemy from, String enemyId, double hpScale) {
+        EnemyDef def = content.enemy(enemyId);
+        Lane lane = def.flying() ? map.airLanes().get(from.laneIndex) : map.groundLanes().get(from.laneIndex);
+        double d = def.flying() ? from.progress() * lane.length() : lane.closestDistance(from.x, from.y);
+        Enemy into = spawn(def, from.laneIndex, Math.max(0, d), from.affixes, from.scale * hpScale, from.wave);
+        into.invulnerable = 2.5;
+        into.form = from.form + 1;
+        emit(new Fx(Fx.Type.TRANSFORM, into.x, into.y, into.x, into.y, 2, def.color(), def.name()));
+        bus.publish(new BattleEvents.BossTransformed(from, into));
+        return into;
+    }
+
     void fireProjectile(Tower t, Enemy target) {
         double dmg = t.effectiveDamage();
         boolean crit = combatRng.chance(t.stats.get(Stat.CRIT_CHANCE));
@@ -428,6 +516,43 @@ public final class Battle {
         projectiles.add(new Projectile(t, target, dmg, crit, speed, t.stats.get(Stat.SPLASH), t.def.homing(), tx, ty));
     }
 
+    void addProjectile(Projectile p) {
+        projectiles.add(p);
+    }
+
+    /** Traps, bees or clouds of a tower that are still around. */
+    int countProjectiles(Tower t) {
+        int n = 0;
+        for (Projectile p : projectiles) if (p.source == t && p.alive) n++;
+        return n;
+    }
+
+    void throwSaw(Tower t, double angle) {
+        boolean crit = combatRng.chance(t.stats.get(Stat.CRIT_CHANCE));
+        double dmg = t.effectiveDamage() * (crit ? t.stats.get(Stat.CRIT_MULT) : 1);
+        projectiles.add(Projectile.saw(t, angle, t.range() * 1.15, dmg, crit));
+    }
+
+    /** A random spot on the path in the tower's range, away from its other traps; null if there is no path. */
+    double[] trapSpot(Tower t) {
+        List<double[]> spots = new ArrayList<>(), free = new ArrayList<>();
+        double r2 = t.range() * t.range();
+        for (Lane lane : map.groundLanes()) {
+            for (double d = 1; d < lane.length() - 0.5; d += 0.35) {
+                lane.positionAt(d, scratch);
+                double dx = scratch[0] - t.x(), dy = scratch[1] - t.y();
+                if (dx * dx + dy * dy <= r2) spots.add(new double[]{scratch[0], scratch[1]});
+            }
+        }
+        for (double[] s : spots) {
+            boolean taken = false;
+            for (Projectile p : projectiles) if (p.source == t && Math.hypot(p.x - s[0], p.y - s[1]) < 0.3) taken = true;
+            if (!taken) free.add(s);
+        }
+        if (spots.isEmpty()) return null;
+        return combatRng.pick(free.isEmpty() ? spots : free);
+    }
+
     /** Instant hit (chain/pulse): rolls crit here. */
     void strike(Tower src, Enemy e, double dmg) {
         boolean crit = combatRng.chance(src.stats.get(Stat.CRIT_CHANCE));
@@ -437,6 +562,8 @@ public final class Battle {
 
     void strike(Tower src, Enemy e, double dmg, boolean crit, List<OnHitDef> onHit) {
         if (!e.alive) return;
+        double hpPct = src.stats.get(Stat.HP_PCT);
+        if (hpPct > 0) dmg += hpPct * e.maxHp * (e.boss() ? 0.2 : 1);
         Hit h = new Hit(src, e, src.def.damageType(), dmg);
         h.crit = crit;
         h.armorPen = src.stats.get(Stat.ARMOR_PEN);
@@ -447,6 +574,8 @@ public final class Battle {
                 applyStatus(e, o.status(), o.magnitude(), o.duration(), src);
             }
         }
+        pushBack(e, src.stats.get(Stat.KNOCKBACK));
+        if (e.hpFraction() < src.stats.get(Stat.EXECUTE)) execute(e, src);
     }
 
     /**
@@ -462,11 +591,15 @@ public final class Battle {
             if (!h.dot && combatRng.chance(0.15)) emit(Fx.text(e.x, e.y - 0.5, "IMMUNE", 0xBBBBBB));
             return 0;
         }
+        if (e.hidden > 0 && !h.dot) return 0;
+        for (EnemyAbility ab : e.abilities) ab.onHit(this, e, h);
         bus.publish(h);
+        if (!e.alive) return 0; // a hook reacting to this hit already killed it
         double amt = h.amount * h.multiplier;
         if (!h.dot && h.type == DamageType.PHYSICAL && e.status.frozen()) {
             amt *= 2;
             e.status.clearFreeze();
+            stats.add("shatters", 1);
             emit(Fx.at(Fx.Type.SHATTER, e.x, e.y, e.radius(), 0xBFF0FF));
             emit(Fx.text(e.x, e.y - 0.6, "SHATTER", 0xBFF0FF));
         }
@@ -491,6 +624,7 @@ public final class Battle {
         double dealt = (before - Math.max(0, e.hp)) + absorbed;
         totalDamage += dealt;
         if (h.source != null) h.source.damageDealt += dealt;
+        tracker.damage(h, dealt);
         emit(new Fx(h.crit ? Fx.Type.CRIT : Fx.Type.HIT, e.x, e.y, e.x, e.y, dealt,
                 h.type.color, h.dot ? "dot" : null));
         if (e.hp <= 0) kill(e, h.source);
@@ -518,11 +652,35 @@ public final class Battle {
         if (e.boss()) bossKilled = true;
         if (killer != null) killer.kills++;
         int reward = (int) Math.round(e.def.mana() * (e.elite() ? 2 : 1) * act.manaMult()) + mods.killMana;
+        if (bountyTime > 0) reward += bountyMana;
         if (reward > 0) mana += reward;
         emit(Fx.at(Fx.Type.DEATH, e.x, e.y, e.radius(), e.def.color()));
         if (reward > 0) emit(Fx.at(Fx.Type.MANA, e.x, e.y, reward, 0x5AB0FF));
         bus.publish(new BattleEvents.EnemyKilled(e, killer));
         for (EnemyAbility ab : e.abilities) ab.onDeath(this, e);
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy o = enemies.get(i);
+            if (o.alive && o != e) for (EnemyAbility ab : o.abilities) ab.onAllyDeath(this, o, e);
+        }
+        for (Tower t : towers) {
+            if (t.stats.get(Stat.SOULS) <= 0 || t.souls >= t.stats.get(Stat.SOUL_CAP)) continue;
+            if (Math.hypot(e.x - t.x(), e.y - t.y()) <= t.range() + 0.5) {
+                t.souls++;
+                emit(Fx.line(Fx.Type.BLINK, e.x, e.y, t.x(), t.y(), t.def.color()));
+            }
+        }
+        if (killer != null) rewardKiller(e, killer);
+    }
+
+    /** Leech heals the base; corpse explosions can chain because their kills count as the tower's. */
+    private void rewardKiller(Enemy e, Tower killer) {
+        if (killer.stats.get(Stat.LEECH) > 0) healFraction(killer.stats.get(Stat.LEECH));
+        double blast = killer.stats.get(Stat.KILL_BLAST);
+        if (blast <= 0) return;
+        emit(Fx.at(Fx.Type.EXPLOSION, e.x, e.y, 1.2, killer.def.color()));
+        for (Enemy o : targeting.inRadius(e.x, e.y, 1.2, killer.hitsAir() ? 2 : 0, enemies)) {
+            damage(new Hit(killer, o, killer.def.damageType(), blast * e.maxHp));
+        }
     }
 
     /**
@@ -535,20 +693,106 @@ public final class Battle {
         int dmg = Math.max(1, e.def.leak() + (e.elite() ? 1 : 0) + mods.leakDamage);
         BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, dmg);
         bus.publish(ev);
+        if (baseShield > 0 && ev.damage > 0) {
+            baseShield--;
+            ev.damage = e.boss() ? ev.damage / 2 : 0;
+            emit(Fx.text(e.x, e.y - 0.5, "SHIELDED", 0x8FC8FF));
+        }
+        bus.publish(new BattleEvents.LeakResolved(ev));
         hp = Math.max(0, hp - ev.damage);
         emit(Fx.at(Fx.Type.LEAK, e.x, e.y, ev.damage, 0xE05561));
+        for (EnemyAbility ab : e.abilities) ab.onLeak(this, e);
         if (e.boss()) {
             e.dist = 0;
             e.lane.positionAt(0, scratch);
             e.x = scratch[0];
             e.y = scratch[1];
             emit(Fx.text(e.x + 1.2, e.y, e.def.name() + " circles back!", 0xE05561));
-        } else {
+        } else if (e.alive) {
             e.alive = false;
             e.leaked = true;
             aliveByWave[e.wave]--;
         }
         if (hp <= 0) state = State.LOST;
+    }
+
+    // =================================================================== powers & crowd control
+
+    public void addZone(Zone zone) {
+        zones.add(zone);
+    }
+
+    /** Throws an enemy back along its lane. Bosses resist, and every push makes the next one weaker. */
+    public void pushBack(Enemy e, double tiles) {
+        if (!e.alive || e.invulnerable > 0 || tiles <= 0) return;
+        double t = tiles * (e.boss() ? 0.2 : 1) / (1 + e.status.displaced / 4);
+        double before = e.dist;
+        moveTo(e, e.dist - t);
+        e.status.displaced += before - e.dist;
+    }
+
+    /** Drags an enemy along its lane towards the nearby lane point closest to (x, y), at most {@code tiles}. */
+    public void dragTowards(Enemy e, double x, double y, double tiles) {
+        if (!e.alive || e.invulnerable > 0) return;
+        double best = e.dist, bestD2 = Double.MAX_VALUE;
+        for (int i = -12; i <= 12; i++) {
+            double d = e.dist + i * 0.25;
+            if (d < 0 || d > e.lane.length() - 0.5) continue;
+            e.lane.positionAt(d, scratch);
+            double d2 = (scratch[0] - x) * (scratch[0] - x) + (scratch[1] - y) * (scratch[1] - y);
+            if (d2 < bestD2 - 1e-9) {
+                bestD2 = d2;
+                best = d;
+            }
+        }
+        if (best < e.dist) pushBack(e, Math.min(tiles, e.dist - best));
+        else moveTo(e, e.dist + Math.min(tiles * (e.boss() ? 0.2 : 0.5), best - e.dist));
+    }
+
+    private void moveTo(Enemy e, double dist) {
+        e.setDist(dist);
+        e.lane.positionAt(e.dist, scratch);
+        e.x = scratch[0];
+        e.y = scratch[1];
+    }
+
+    /** Stops an enemy in time, ignoring status resistances (bosses: about a third as long). */
+    public void hold(Enemy e, double seconds) {
+        if (e.alive) e.status.holdTime = Math.max(e.status.holdTime, seconds * (e.boss() ? 0.35 : 1));
+    }
+
+    /** Kills a non-boss enemy outright (death abilities still work). Returns false if it is immune. */
+    public boolean execute(Enemy e, Tower source) {
+        if (!e.alive || e.boss() || e.invulnerable > 0 || e.hidden > 0 || e.hpFloor > 0) return false;
+        double dealt = e.hp + e.shield;
+        totalDamage += dealt;
+        if (source != null) source.damageDealt += dealt;
+        e.shield = 0;
+        emit(Fx.text(e.x, e.y - 0.6, "EXECUTED", 0xE05561));
+        kill(e, source);
+        return true;
+    }
+
+    /** The next {@code charges} leaks deal no damage (half damage from bosses). */
+    public void addBaseShield(int charges) {
+        baseShield += Math.max(0, charges);
+    }
+
+    /** Every kill pays {@code mana} more for a while. */
+    public void addBounty(int mana, double seconds) {
+        bountyMana = bountyTime > 0 ? Math.max(bountyMana, mana) : mana;
+        bountyTime = Math.max(bountyTime, seconds);
+    }
+
+    /** Heals fractions of HP: they add up until a whole point is healed. */
+    void healFraction(double amount) {
+        healCarry += amount;
+        int whole = (int) Math.floor(healCarry + 1e-9);
+        if (whole <= 0) return;
+        healCarry -= whole;
+        if (hp >= maxHp) return;
+        healBase(whole);
+        emit(Fx.text(map.baseX() + 0.5, map.baseY() - 0.2, "+" + whole + " HP", 0x6AD182));
     }
 
     public void disableTower(Tower t, double duration) {
@@ -557,6 +801,7 @@ public final class Battle {
 
     public void addMana(int amount) {
         mana = Math.max(0, mana + amount);
+        if (amount > 0) stats.add("mana.bonus", amount);
     }
 
     public void emit(Fx fx) {
@@ -600,8 +845,13 @@ public final class Battle {
     // =================================================================== results & verification
 
     public BattleResult result() {
+        if (!statsFinished) {
+            statsFinished = true;
+            for (Tower t : towers) stats.add("damage.tower." + t.def.id(), Math.round(t.damageDealt));
+            tracker.finish(this, state == State.WON);
+        }
         return new BattleResult(state == State.WON, hp, kills, leaks, totalDamage, elitesKilled, bossKilled,
-                wavesCleared, tick);
+                wavesCleared, tick, stats);
     }
 
     /** Hash of the observable simulation state; equal hashes after a replay prove determinism. */
@@ -656,7 +906,24 @@ public final class Battle {
     public Rng combatRng() { return combatRng; }
     public Modifiers mods() { return mods; }
     public List<BattleCommand.Logged> commandLog() { return Collections.unmodifiableList(log); }
+    public List<PowerDef> powers() { return powers; }
+    public double powerCooldown(int slot) { return powerCooldown[slot]; }
+    public Stats stats() { return stats; }
+    /** Lasting areas from powers and towers, oldest first (radius 0 = invisible timer). */
+    public List<Zone> zones() { return zonesView; }
+    /** Leaks the base shield will still absorb. */
+    public int baseShield() { return baseShield; }
+    public double bountyTime() { return bountyTime; }
+    /** Heals the base (never above max HP). */
+    public void healBase(int amount) { hp = Math.min(maxHp, hp + Math.max(0, amount)); }
+    /** Damages the base without ever killing it (self-harm effects). */
+    public void hurtBase(int amount) { hp = Math.max(Math.min(hp, 1), hp - Math.max(0, amount)); }
     public int freeTowersLeft() { return freeTowersLeft; }
+    public void addFreeTowers(int count) { freeTowersLeft += count; }
+    /** Takes seconds off every power's recharge. */
+    public void rechargePowers(double seconds) {
+        for (int i = 0; i < powerCooldown.length; i++) powerCooldown[i] = Math.max(0, powerCooldown[i] - seconds);
+    }
     public String lastRejection() { return lastRejection; }
     public void clearRejection() { lastRejection = null; }
 

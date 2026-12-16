@@ -38,7 +38,7 @@ public record StatMod(Stat stat, Op op, double value) {
     /** Human readable form for tooltips, e.g. "+20% Damage". */
     public String describe() {
         return switch (op) {
-            case ADD -> (value >= 0 ? "+" : "") + trim(value) + " " + stat.label;
+            case ADD -> (value >= 0 ? "+" : "") + (stat.fraction ? trim(value * 100) + "%" : trim(value)) + " " + stat.label;
             case PCT -> (value >= 0 ? "+" : "") + Math.round(value * 100) + "% " + stat.label;
             case MUL -> "x" + trim(value) + " " + stat.label;
             case SET -> stat == Stat.HIT_AIR ? (value > 0 ? "Can hit flying" : "Cannot hit flying")

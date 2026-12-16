@@ -38,6 +38,18 @@ public final class Enemy {
     public double timeSinceHit;
     public boolean alive = true;
     public boolean leaked;
+    /** 0 for a first form; +1 for every boss transformation. */
+    public int form;
+    /** Seconds left underground: towers cannot target it and hits in flight miss. */
+    public double hidden;
+    /** Seconds left standing still (shells, bone piles, transformations). */
+    public double rooted;
+    /** Seconds left as a ghost (physical damage mostly passes through); the renderer may fade it. */
+    public double ghost;
+    /** 0 for an original, +1 for every copy made of it (mitosis, mirror images). */
+    public int generation;
+    private double hasteMult = 1, hasteTime;
+    private double guardArmor, guardTime;
     public final StatusEffects status = new StatusEffects();
     final List<EnemyAbility> abilities = new ArrayList<>();
 
@@ -88,6 +100,42 @@ public final class Enemy {
         return maxHp <= 0 ? 0 : hp / maxHp;
     }
 
+    /** Temporary speed multiplier; the strongest active one wins. */
+    public void haste(double mult, double seconds) {
+        hasteMult = hasteTime > 0 ? Math.max(hasteMult, mult) : mult;
+        hasteTime = Math.max(hasteTime, seconds);
+    }
+
+    public boolean hasted() {
+        return hasteTime > 0;
+    }
+
+    /** Temporary flat armor lent by an ally; the strongest active one wins. */
+    public void lendArmor(double amount, double seconds) {
+        double best = guardTime > 0 ? Math.max(guardArmor, amount) : amount;
+        armor += best - guardArmor;
+        guardArmor = best;
+        guardTime = Math.max(guardTime, seconds);
+    }
+
+    /** Unit vector of the walking direction. */
+    public void heading(double[] out) {
+        lane.positionAt(Math.max(0, Math.min(lane.length() - 0.2, dist)), out);
+        double ax = out[0], ay = out[1];
+        lane.positionAt(Math.max(0, Math.min(lane.length() - 0.2, dist)) + 0.2, out);
+        double dx = out[0] - ax, dy = out[1] - ay, n = Math.max(1e-9, Math.sqrt(dx * dx + dy * dy));
+        out[0] = dx / n;
+        out[1] = dy / n;
+    }
+
+    /** Recomputes x/y after an ability changed {@link #dist}. */
+    public void syncPosition() {
+        double[] p = new double[2];
+        lane.positionAt(dist, p);
+        x = p[0];
+        y = p[1];
+    }
+
     public Lane lane() {
         return lane;
     }
@@ -113,10 +161,18 @@ public final class Enemy {
         if (!alive) return;
         if (invulnerable > 0) invulnerable = Math.max(0, invulnerable - dt);
         timeSinceHit += dt;
+        hidden = Math.max(0, hidden - dt);
+        ghost = Math.max(0, ghost - dt);
+        rooted = Math.max(0, rooted - dt);
+        hasteTime = Math.max(0, hasteTime - dt);
+        if (guardTime > 0 && (guardTime -= dt) <= 0) {
+            armor -= guardArmor;
+            guardArmor = 0;
+        }
         for (int i = 0; i < abilities.size(); i++) abilities.get(i).update(battle, this, dt);
         status.tick(battle, this, dt);
         if (!alive) return;
-        currentSpeed = baseSpeed * speedMult * status.speedFactor();
+        currentSpeed = rooted > 0 ? 0 : baseSpeed * speedMult * (hasteTime > 0 ? hasteMult : 1) * status.speedFactor();
         dist += currentSpeed * dt;
         double[] p = battle.scratch;
         lane.positionAt(dist, p);

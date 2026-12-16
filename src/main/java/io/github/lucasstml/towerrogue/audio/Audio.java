@@ -1,0 +1,203 @@
+package io.github.lucasstml.towerrogue.audio;
+
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.LineUnavailableException;
+import javax.sound.sampled.SourceDataLine;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * Sound output: one mixer thread writes music and effects to the sound card. The class is a static
+ * facade because any widget may make a noise; until {@link #start} succeeds (headless tools, no
+ * sound card) every call does nothing, so the game never depends on it.
+ */
+public final class Audio {
+    /** Music by situation; the battle tracks are looked up by biome id. */
+    public enum Scene { MENU, ROAD, SUMMONING, SHOP, CAMP, WON, LOST, BATTLE, BOSS, LAST_BOSS }
+
+    private static final int BLOCK = 512, MAX_VOICES = 28;
+    private static final double FADE_SECONDS = 0.7, MUSIC_LEVEL = 0.42;
+
+    private record Request(Sfx sfx, double pitch, double gain) {
+    }
+
+    private static final class Playing {
+        final float[] data;
+        final double rate, gain;
+        double pos;
+
+        Playing(float[] data, double rate, double gain) {
+            this.data = data;
+            this.rate = rate;
+            this.gain = gain;
+        }
+    }
+
+    private static final ConcurrentLinkedQueue<Request> QUEUE = new ConcurrentLinkedQueue<>();
+    private static final Map<Sfx, Long> LAST = new EnumMap<>(Sfx.class);
+    private static final Random RANDOM = new Random();
+
+    private static volatile boolean running;
+    private static volatile Song wanted;
+    private static volatile double musicVolume = 0.6, sfxVolume = 0.8, intensity = 1;
+    private static volatile boolean muted;
+
+    private Audio() {
+    }
+
+    /** Opens the sound card on a background thread; failure only means a silent game. */
+    public static synchronized void start() {
+        if (running) return;
+        running = true;
+        Thread t = new Thread(Audio::mixerLoop, "audio");
+        t.setDaemon(true);
+        t.setPriority(Thread.MAX_PRIORITY);
+        t.start();
+    }
+
+    public static void stop() {
+        running = false;
+    }
+
+    public static void volumes(double music, double sfx) {
+        musicVolume = music;
+        sfxVolume = sfx;
+    }
+
+    public static void mute(boolean on) {
+        muted = on;
+    }
+
+    public static void play(Sfx sfx) {
+        play(sfx, 1, 1);
+    }
+
+    /** Safe to call as often as things happen: repeats within the effect's gap are dropped. */
+    public static void play(Sfx sfx, double pitch, double gain) {
+        if (!running || muted || sfxVolume <= 0) return;
+        synchronized (LAST) {
+            long now = System.nanoTime() / 1_000_000;
+            Long last = LAST.get(sfx);
+            if (last != null && now - last < sfx.gapMillis) return;
+            LAST.put(sfx, now);
+            pitch *= 1 + (RANDOM.nextDouble() * 2 - 1) * sfx.spread;
+        }
+        if (QUEUE.size() < 64) QUEUE.add(new Request(sfx, pitch, gain));
+    }
+
+    /** Cross-fades to the music of a scene; repeated calls with the same scene change nothing. */
+    public static void music(Scene scene, String biome) {
+        wanted = song(scene, biome);
+    }
+
+    static Song song(Scene scene, String biome) {
+        if (scene == Scene.BATTLE) {
+            for (Song s : Song.values()) if (s.battle() && s.name().equalsIgnoreCase(biome)) return s;
+            return Song.GREENWOOD;
+        }
+        return Song.valueOf(scene.name());
+    }
+
+    /** 0 = calm arrangement between waves, 1 = full band. */
+    public static void intensity(double v) {
+        intensity = v;
+    }
+
+    private static void mixerLoop() {
+        AudioFormat format = new AudioFormat(Synth.RATE, 16, 2, true, false);
+        try (SourceDataLine line = AudioSystem.getSourceDataLine(format)) {
+            line.open(format, Synth.RATE * 4 * 70 / 1000);
+            line.start();
+            Map<Sfx, float[]> bank = new EnumMap<>(Sfx.class);
+            Mixer mixer = new Mixer(bank);
+            Thread loader = new Thread(() -> {
+                for (Sfx s : Sfx.values()) {
+                    float[] data = s.render();
+                    synchronized (bank) {
+                        bank.put(s, data);
+                    }
+                }
+            }, "audio-bank");
+            loader.setDaemon(true);
+            loader.start();
+            byte[] bytes = new byte[BLOCK * 4];
+            while (running) {
+                mixer.block(bytes);
+                line.write(bytes, 0, bytes.length);
+            }
+        } catch (LineUnavailableException | IllegalArgumentException | SecurityException e) {
+            System.err.println("No sound: " + e.getMessage());
+        } finally {
+            running = false;
+        }
+    }
+
+    private static final class Mixer {
+        private final Map<Sfx, float[]> bank;
+        private final List<Playing> voices = new ArrayList<>();
+        private final float[] mix = new float[BLOCK * 2];
+        private Composer composer;
+        private double fade, music, sfx;
+
+        Mixer(Map<Sfx, float[]> bank) {
+            this.bank = bank;
+        }
+
+        void block(byte[] out) {
+            java.util.Arrays.fill(mix, 0);
+            for (Request q = QUEUE.poll(); q != null; q = QUEUE.poll()) {
+                float[] data;
+                synchronized (bank) {
+                    data = bank.get(q.sfx());
+                }
+                if (data == null) continue;
+                if (voices.size() >= MAX_VOICES) voices.remove(0);
+                voices.add(new Playing(data, q.pitch(), q.gain()));
+            }
+            Song next = wanted;
+            double step = BLOCK / (FADE_SECONDS * Synth.RATE), from = fade * music;
+            boolean change = composer == null || composer.song != next;
+            if (change) {
+                fade = Math.max(0, fade - step);
+                if (fade == 0) composer = next == null ? null : new Composer(next, RANDOM.nextLong());
+            } else {
+                fade = Math.min(1, fade + step);
+            }
+            music += ((muted ? 0 : musicVolume * musicVolume * 1.6 * MUSIC_LEVEL) - music) * 0.2;
+            sfx += ((muted ? 0 : sfxVolume) - sfx) * 0.3;
+            if (composer != null) {
+                composer.targetIntensity = composer.song.battle() ? intensity : 1;
+                if (from > 1e-4 || fade * music > 1e-4) composer.render(mix, BLOCK, from, fade * music);
+            }
+            for (int k = 0; k < voices.size(); k++) {
+                Playing v = voices.get(k);
+                for (int i = 0; i < BLOCK; i++) {
+                    int p = (int) v.pos;
+                    if (p + 1 >= v.data.length) break;
+                    double f = v.pos - p, x = (v.data[p] * (1 - f) + v.data[p + 1] * f) * v.gain * sfx;
+                    mix[i * 2] += (float) x;
+                    mix[i * 2 + 1] += (float) x;
+                    v.pos += v.rate;
+                }
+            }
+            voices.removeIf(v -> (int) v.pos + 1 >= v.data.length);
+            for (int i = 0; i < mix.length; i++) {
+                int s = (int) (limit(mix[i]) * 32000);
+                out[i * 2] = (byte) s;
+                out[i * 2 + 1] = (byte) (s >> 8);
+            }
+        }
+    }
+
+    /** Transparent at normal levels, rounds off peaks instead of clipping them. */
+    static double limit(double x) {
+        double a = Math.abs(x);
+        if (a <= 0.6) return x;
+        return Math.signum(x) * (0.6 + 0.4 * Math.tanh((a - 0.6) / 0.4));
+    }
+}

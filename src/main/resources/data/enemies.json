@@ -1,7 +1,8 @@
 // Enemies. hp is the base value before act/floor/ascension scaling. speed in tiles/second.
 // armor: flat reduction of PHYSICAL damage per hit (at least 25% always gets through).
 // resist: percentage reduction per damage type (negative = weakness).
-// abilities: data-driven behaviours, see battle/ability/AbilityFactory.java.
+// abilities: data-driven behaviours, see battle/ability/ (Abilities, Defences, Packs, Sabotage).
+// Bosses may turn into another boss through the "becomes" ability; chance is raised by omens and Ascension.
 [
   // ---------------- Act 1: The Greenwood ----------------
   { "id": "grunt", "name": "Goblin Grunt", "description": "Basic infantry.",
@@ -25,13 +26,93 @@
   { "id": "broodmother", "name": "Brood Mother", "description": "Bursts into spiderlings when killed.",
     "hp": 130, "speed": 0.8, "leak": 3, "mana": 10, "shape": "hexagon", "color": "#7a5a8a", "radius": 0.36,
     "abilities": [ { "type": "splitOnDeath", "enemy": "spiderling", "count": 4 } ] },
-  { "id": "warlord", "name": "Orc Warlord", "description": "Summons grunts, becomes invulnerable at 66% and 33% HP and enrages below 50%.",
-    "hp": 1300, "speed": 0.5, "armor": 6, "leak": 12, "mana": 60, "shape": "star", "color": "#c0392b",
+  { "id": "warlord", "name": "Orc Warlord", "description": "Summons grunts, calls brutes at 66% and 33% HP and runs when he starts losing. Has never won an argument quietly.",
+    "hp": 3000, "speed": 0.5, "armor": 6, "leak": 12, "mana": 60, "shape": "star", "color": "#c0392b",
     "radius": 0.48, "boss": true, "statusResist": { "freeze": 0.6, "slow": 0.3 },
     "abilities": [
       { "type": "summon", "enemy": "grunt", "count": 3, "interval": 7, "initialDelay": 4 },
       { "type": "enrage", "threshold": 0.5, "speedMult": 1.6 },
-      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "brute", "count": 2 }
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "brute", "count": 2 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "warlord_wraith" } ] }
+    ] },
+  { "id": "warlord_wraith", "name": "Warlord's Ghost", "description": "Too angry to stay dead. Blinks ahead, and physical damage goes through him while he fades. Use magic, fire or poison.",
+    "hp": 900, "speed": 0.62, "leak": 10, "mana": 40, "shape": "star", "color": "#9ab8c0",
+    "radius": 0.46, "boss": true, "resist": { "physical": 0.15, "arcane": -0.2 }, "statusResist": { "freeze": 0.6, "slow": 0.2 },
+    "abilities": [
+      { "type": "ethereal", "interval": 5, "duration": 3, "reduction": 0.7 },
+      { "type": "blink", "distance": 1.6, "interval": 7 },
+      { "type": "summon", "enemy": "runner", "count": 2, "interval": 7, "initialDelay": 3 }
+    ] },
+
+  // ---------------- Act 1: The Hollow ----------------
+  { "id": "sporeling", "name": "Sporeling", "description": "Pops into spores that slow nearby towers. Adorable until inhaled.",
+    "hp": 29, "speed": 1.2, "leak": 1, "mana": 3, "shape": "circle", "color": "#c98a6a", "radius": 0.24,
+    "abilities": [ { "type": "deathSlow", "radius": 1.5, "pct": 0.25, "duration": 2.5 } ] },
+  { "id": "shroomer", "name": "Shroomer", "description": "Explodes when killed and stuns the towers around it. Kill it far from anything you love.",
+    "hp": 125, "speed": 0.75, "leak": 3, "mana": 7, "shape": "square", "color": "#a8534a", "radius": 0.34,
+    "resist": { "poison": 0.4, "fire": -0.2 },
+    "abilities": [ { "type": "deathStun", "radius": 1.6, "duration": 1.8 } ] },
+  { "id": "moth", "name": "Gloom Moth", "description": "Flying. Dodges a third of all direct hits. Was promised a lamp.",
+    "hp": 24, "speed": 1.25, "leak": 1, "mana": 3, "shape": "triangle", "color": "#b0a284", "flying": true, "radius": 0.24,
+    "resist": { "fire": -0.3 },
+    "abilities": [ { "type": "dodge", "chance": 0.33 } ] },
+  { "id": "snail", "name": "Grudge Snail", "description": "Its slime slows towers by the road until it dies. Hides in its shell when hurt; burns and poison get in anyway.",
+    "hp": 110, "speed": 0.62, "armor": 3, "leak": 3, "mana": 8, "shape": "hexagon", "color": "#8a7a52", "radius": 0.32,
+    "statusResist": { "slow": 0.5 },
+    "abilities": [ { "type": "trail", "radius": 1.3, "pct": 0.25, "life": 5 },
+                   { "type": "shell", "interval": 5, "duration": 1.6, "reduction": 0.8 } ] },
+  { "id": "mushroom_king", "name": "Mushroom King", "description": "Towers near him choke on spores. Drops shroomers at 66% and 33% HP. Rules by decomposition.",
+    "hp": 3500, "speed": 0.5, "armor": 3, "leak": 12, "mana": 60, "shape": "star", "color": "#b0473c",
+    "radius": 0.5, "boss": true, "resist": { "poison": 0.5, "fire": -0.15 }, "statusResist": { "freeze": 0.6, "slow": 0.3 },
+    "abilities": [
+      { "type": "towerSlow", "radius": 2.0, "pct": 0.25 },
+      { "type": "summon", "enemy": "sporeling", "count": 3, "interval": 6.5, "initialDelay": 4 },
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "shroomer", "count": 2 },
+      { "type": "enrage", "threshold": 0.33, "speedMult": 1.4 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "rot_bloom" } ] }
+    ] },
+  { "id": "rot_bloom", "name": "Rot Bloom", "description": "What grew out of the king. Barely moves, but regrows unless poisoned and breeds moths. Smells like victory, badly stored.",
+    "hp": 900, "speed": 0.4, "leak": 10, "mana": 40, "shape": "star", "color": "#8f9a3e",
+    "radius": 0.52, "boss": true, "resist": { "poison": 0.2, "fire": -0.3 }, "statusResist": { "freeze": 0.6, "slow": 0.5 },
+    "abilities": [
+      { "type": "regen", "pct": 0.012 },
+      { "type": "summon", "enemy": "moth", "count": 2, "interval": 5, "initialDelay": 3 },
+      { "type": "trail", "radius": 1.6, "pct": 0.3, "life": 8 },
+      { "type": "deathStun", "radius": 3, "duration": 2 }
+    ] },
+
+  // ---------------- Act 1: The Old Cemetery ----------------
+  { "id": "skeleton", "name": "Skeleton", "description": "Falls apart, then gets back up once. Not if it dies while burning.",
+    "hp": 25, "speed": 1.1, "leak": 1, "mana": 3, "shape": "circle", "color": "#d8d0bc", "radius": 0.25,
+    "resist": { "poison": 0.5 },
+    "abilities": [ { "type": "reassemble", "pct": 0.5, "delay": 2 } ] },
+  { "id": "zombie", "name": "Zombie", "description": "Slow. When the meat gives up, the skeleton carries on alone.",
+    "hp": 95, "speed": 0.7, "leak": 3, "mana": 6, "shape": "square", "color": "#7a8f5e", "radius": 0.32,
+    "resist": { "poison": 0.4, "fire": -0.25 },
+    "abilities": [ { "type": "splitOnDeath", "enemy": "skeleton", "count": 1 } ] },
+  { "id": "ghoul", "name": "Ghoul", "description": "Heals and sprints whenever something dies next to it. Catering is provided by you.",
+    "hp": 62, "speed": 1.2, "leak": 2, "mana": 5, "shape": "diamond", "color": "#8a6a78", "radius": 0.28,
+    "abilities": [ { "type": "feast", "radius": 1.8, "heal": 0.3, "haste": 0.5 } ] },
+  { "id": "banshee", "name": "Banshee", "description": "Flying. Her wailing slows every tower around her. Still off key after 300 years.",
+    "hp": 34, "speed": 1.0, "leak": 1, "mana": 5, "shape": "triangle", "color": "#a9c4bd", "flying": true, "radius": 0.28,
+    "resist": { "physical": 0.15 },
+    "abilities": [ { "type": "towerSlow", "radius": 1.8, "pct": 0.3 } ] },
+  { "id": "gravekeeper", "name": "Gravekeeper", "description": "Raises whatever you kill as skeletons and throws shovels at towers. Paid per head.",
+    "hp": 3500, "speed": 0.52, "armor": 4, "leak": 12, "mana": 60, "shape": "star", "color": "#5d5a6e",
+    "radius": 0.48, "boss": true, "statusResist": { "freeze": 0.6, "slow": 0.3 },
+    "abilities": [
+      { "type": "resurrect", "enemy": "skeleton", "max": 4, "interval": 7 },
+      { "type": "gaze", "range": 3, "count": 1, "duration": 2.5, "interval": 6 },
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "zombie", "count": 2 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "bone_colossus" } ] }
+    ] },
+  { "id": "bone_colossus", "name": "Bone Colossus", "description": "The whole graveyard in one coat. Its first 20 hits only break plates off, so hit often. Falls apart once unless burning.",
+    "hp": 700, "speed": 0.45, "armor": 5, "leak": 11, "mana": 40, "shape": "star", "color": "#cfc4a4",
+    "radius": 0.56, "boss": true, "resist": { "poison": 0.5, "fire": -0.2 }, "statusResist": { "freeze": 0.6, "slow": 0.4 },
+    "abilities": [
+      { "type": "plating", "hits": 20 },
+      { "type": "reassemble", "pct": 0.4, "delay": 2.5 },
+      { "type": "disableTowers", "radius": 2.0, "duration": 1.8, "interval": 8, "initialDelay": 4 }
     ] },
 
   // ---------------- Act 2: The Frostmarch ----------------
@@ -49,14 +130,61 @@
   { "id": "ice_golem", "name": "Ice Golem", "description": "Heavily armored. Weak to fire, resists frost.",
     "hp": 260, "speed": 0.6, "armor": 8, "leak": 4, "mana": 12, "shape": "hexagon", "color": "#9fd0f0", "radius": 0.4,
     "resist": { "frost": 0.5, "fire": -0.3 }, "statusResist": { "slow": 0.4, "freeze": 0.5 } },
-  { "id": "frost_wyrm", "name": "Frost Wyrm", "description": "Flying boss. Freezes towers with its breath and calls drakes.",
-    "hp": 1800, "speed": 0.42, "leak": 14, "mana": 90, "shape": "star", "color": "#5fa8d3",
+  { "id": "frost_wyrm", "name": "Frost Wyrm", "description": "Flying. Freezes towers with its breath and calls drakes at half HP. Cold hands, colder everything else.",
+    "hp": 1950, "speed": 0.42, "leak": 14, "mana": 90, "shape": "star", "color": "#5fa8d3",
     "radius": 0.52, "boss": true, "flying": true,
     "resist": { "frost": 0.6 }, "statusResist": { "freeze": 0.8, "slow": 0.4 },
     "abilities": [
       { "type": "disableTowers", "radius": 2.2, "duration": 3, "interval": 9, "initialDelay": 5 },
       { "type": "phases", "thresholds": [0.5], "duration": 3, "summon": "frost_drake", "count": 3 },
-      { "type": "regen", "pct": 0.004 }
+      { "type": "regen", "pct": 0.004 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "wyrm_lich" } ] }
+    ] },
+  { "id": "wyrm_lich", "name": "Wyrm Lich", "description": "Wings gone, grudge intact. Walks now, raises the dead and shields them. Weak to fire.",
+    "hp": 800, "speed": 0.46, "armor": 5, "leak": 12, "mana": 60, "shape": "star", "color": "#7f9fc4",
+    "radius": 0.54, "boss": true,
+    "resist": { "frost": 0.6, "fire": -0.2 }, "statusResist": { "freeze": 0.8, "slow": 0.4 },
+    "abilities": [
+      { "type": "resurrect", "enemy": "skeleton", "max": 4, "interval": 6 },
+      { "type": "shieldAllies", "radius": 2.5, "pct": 0.5, "interval": 5 },
+      { "type": "disableTowers", "radius": 2.0, "duration": 2, "interval": 9, "initialDelay": 4 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "wraith", "count": 2 }
+    ] },
+
+  // ---------------- Act 2: The Sunken Ruins ----------------
+  { "id": "fishman", "name": "Fishman", "description": "Pockets 10 mana if he reaches your base. Smells like the rest of his day.",
+    "hp": 72, "speed": 1.3, "leak": 1, "mana": 4, "shape": "circle", "color": "#5f8f86", "radius": 0.27,
+    "resist": { "frost": 0.2 },
+    "abilities": [ { "type": "stealMana", "amount": 10 } ] },
+  { "id": "crab", "name": "Knight Crab", "description": "Its claws block 65% of hits from the front. Put towers where it has already been.",
+    "hp": 165, "speed": 0.85, "armor": 4, "leak": 3, "mana": 9, "shape": "hexagon", "color": "#b0604a", "radius": 0.36,
+    "abilities": [ { "type": "frontArmor", "reduction": 0.65 } ] },
+  { "id": "siren", "name": "Siren", "description": "Sings allies 30% faster and washes their burns, slows and poison off. Shoot the soloist first.",
+    "hp": 125, "speed": 0.95, "leak": 2, "mana": 9, "shape": "diamond", "color": "#7d8fc0", "radius": 0.28,
+    "resist": { "arcane": 0.2 },
+    "abilities": [ { "type": "hasteAura", "radius": 2, "amount": 0.3 },
+                   { "type": "cleanse", "radius": 2, "interval": 4.5 } ] },
+  { "id": "jelly", "name": "Sky Jelly", "description": "Flying. Towers that hit it may get zapped, so a few big hits beat many small ones.",
+    "hp": 92, "speed": 0.95, "leak": 2, "mana": 7, "shape": "circle", "color": "#b98fc9", "flying": true, "radius": 0.3,
+    "abilities": [ { "type": "sting", "chance": 0.14, "duration": 0.9 } ] },
+  { "id": "drowned_queen", "name": "Drowned Queen", "description": "Her tides wash minions forward and her guards sing at 66% and 33% HP. Never forgave the sea. Moved in anyway.",
+    "hp": 3100, "speed": 0.46, "armor": 3, "leak": 14, "mana": 90, "shape": "star", "color": "#4f7f8c",
+    "radius": 0.5, "boss": true,
+    "resist": { "frost": 0.3 }, "statusResist": { "freeze": 0.7, "slow": 0.4 },
+    "abilities": [
+      { "type": "summon", "enemy": "fishman", "count": 3, "interval": 7, "initialDelay": 3 },
+      { "type": "surge", "radius": 3, "distance": 2, "interval": 8 },
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "siren", "count": 1 },
+      { "type": "becomes", "chance": 0.35, "forms": [ { "enemy": "kraken" } ] }
+    ] },
+  { "id": "kraken", "name": "Kraken", "description": "Holds two towers at a time and dives under the road. The queen was only its hat.",
+    "hp": 880, "speed": 0.42, "leak": 12, "mana": 60, "shape": "star", "color": "#6a4a6e",
+    "radius": 0.58, "boss": true,
+    "resist": { "frost": 0.3, "fire": -0.1 }, "statusResist": { "freeze": 0.7, "slow": 0.4 },
+    "abilities": [
+      { "type": "gaze", "range": 3.2, "count": 2, "duration": 2.5, "interval": 5 },
+      { "type": "burrow", "interval": 7, "duration": 1.6, "speedMult": 1.5 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "tentacle", "count": 1 }
     ] },
 
   // ---------------- Act 3: The Ashen Wastes ----------------
@@ -76,14 +204,223 @@
     "hp": 160, "speed": 1.0, "leak": 2, "mana": 10, "shape": "star", "color": "#ffb13d", "flying": true, "radius": 0.32,
     "resist": { "fire": 0.9 },
     "abilities": [ { "type": "rebirth", "pct": 0.5 } ] },
-  { "id": "colossus", "name": "Ashen Colossus", "description": "Final boss. Stomps towers, summons imps, enrages and shields itself in phases.",
-    "hp": 5000, "speed": 0.38, "armor": 14, "leak": 16, "mana": 150, "shape": "star", "color": "#5a2a20",
+  { "id": "colossus", "name": "Ashen Colossus", "description": "Stomps towers silent, summons imps and calls a magma brute every quarter of its HP. Walks like rent is due.",
+    "hp": 5800, "speed": 0.38, "armor": 14, "leak": 16, "mana": 150, "shape": "star", "color": "#5a2a20",
     "radius": 0.6, "boss": true,
     "resist": { "fire": 0.4 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
       { "type": "disableTowers", "radius": 2.5, "duration": 2.5, "interval": 8, "initialDelay": 4 },
       { "type": "summon", "enemy": "imp", "count": 3, "interval": 6, "initialDelay": 3 },
       { "type": "enrage", "threshold": 0.3, "speedMult": 1.8 },
-      { "type": "phases", "thresholds": [0.75, 0.5, 0.25], "duration": 2, "summon": "magma_brute", "count": 1 }
+      { "type": "phases", "thresholds": [0.75, 0.5, 0.25], "duration": 2, "summon": "magma_brute", "count": 1 },
+      { "type": "becomes", "chance": 0.55, "forms": [ { "enemy": "colossus_core" } ] }
+    ] },
+  { "id": "colossus_core", "name": "Colossus Core", "description": "The heart got out. No armor, and it runs faster and faster until something slows or freezes it.",
+    "hp": 1400, "speed": 0.6, "leak": 12, "mana": 90, "shape": "star", "color": "#e0703a",
+    "radius": 0.42, "boss": true,
+    "resist": { "fire": 0.5, "frost": -0.25 }, "statusResist": { "slow": 0.3, "freeze": 0.6 },
+    "abilities": [
+      { "type": "accelerate", "perSecond": 0.06, "max": 0.9 },
+      { "type": "summon", "enemy": "imp", "count": 2, "interval": 6, "initialDelay": 3 },
+      { "type": "deathStun", "radius": 3, "duration": 2.5 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "cinder_god" } ] }
+    ] },
+  { "id": "cinder_god", "name": "Cinder God", "description": "Flying. Calls phoenixes and is reborn once. Somebody prayed to the furnace and it listened.",
+    "hp": 1250, "speed": 0.46, "leak": 14, "mana": 120, "shape": "star", "color": "#ffa24a",
+    "radius": 0.56, "boss": true, "flying": true,
+    "resist": { "fire": 0.6, "frost": -0.15 }, "statusResist": { "slow": 0.5, "freeze": 0.8 },
+    "abilities": [
+      { "type": "rebirth", "pct": 0.25 },
+      { "type": "disableTowers", "radius": 2.4, "duration": 2, "interval": 8, "initialDelay": 4 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "phoenix", "count": 2 }
+    ] },
+
+  // ---------------- Act 3: The Foundry ----------------
+  { "id": "cogling", "name": "Cogling", "description": "Winds itself up: keeps getting faster until slowed or frozen. Warranty void.",
+    "hp": 62, "speed": 1.35, "armor": 3, "leak": 1, "mana": 3, "shape": "circle", "color": "#b08a4a", "radius": 0.23,
+    "resist": { "poison": 0.3 },
+    "abilities": [ { "type": "accelerate", "perSecond": 0.12, "max": 0.9 } ] },
+  { "id": "steam_tank", "name": "Steam Tank", "description": "Its first 14 hits only knock plates off, however big. Send fast, small shots first.",
+    "hp": 330, "speed": 0.62, "armor": 10, "leak": 4, "mana": 14, "shape": "square", "color": "#6f7478", "radius": 0.42,
+    "resist": { "poison": 0.4, "arcane": -0.15 },
+    "abilities": [ { "type": "plating", "hits": 14 } ] },
+  { "id": "drone", "name": "Repair Drone", "description": "Flying. Shields everything below it. Unionized, so it never stops.",
+    "hp": 115, "speed": 1.1, "armor": 2, "leak": 2, "mana": 9, "shape": "triangle", "color": "#8fa3a0", "flying": true, "radius": 0.27,
+    "resist": { "poison": 0.3 },
+    "abilities": [ { "type": "shieldAllies", "radius": 2.2, "pct": 0.25, "interval": 4 } ] },
+  { "id": "saboteur", "name": "Saboteur", "description": "Throws a wrench into the nearest tower every few seconds and steals 15 mana if it gets through.",
+    "hp": 135, "speed": 1.2, "leak": 2, "mana": 9, "shape": "diamond", "color": "#54504a", "radius": 0.27,
+    "abilities": [ { "type": "gaze", "range": 2.2, "count": 1, "duration": 2, "interval": 4 },
+                   { "type": "stealMana", "amount": 15 } ] },
+  { "id": "forge_titan", "name": "Forge Titan", "description": "40 plates to knock off before anything hurts. Assembles coglings as it walks and steam tanks every third of its HP.",
+    "hp": 5200, "speed": 0.4, "armor": 12, "leak": 16, "mana": 150, "shape": "star", "color": "#7a5a44",
+    "radius": 0.6, "boss": true,
+    "resist": { "fire": 0.3, "poison": 0.2 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
+    "abilities": [
+      { "type": "plating", "hits": 40 },
+      { "type": "summon", "enemy": "cogling", "count": 3, "interval": 6, "initialDelay": 3 },
+      { "type": "disableTowers", "radius": 2.3, "duration": 2, "interval": 9, "initialDelay": 5 },
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2.5, "summon": "steam_tank", "count": 1 },
+      { "type": "becomes", "chance": 0.55, "forms": [ { "enemy": "titan_engine" } ] }
+    ] },
+  { "id": "titan_engine", "name": "Titan Engine", "description": "The part that was actually doing the work. Overheats towers around it and rebuilds its shield when left alone.",
+    "hp": 1200, "speed": 0.5, "armor": 4, "leak": 12, "mana": 90, "shape": "star", "color": "#c07a3a",
+    "radius": 0.46, "boss": true,
+    "resist": { "fire": 0.4, "frost": -0.2 }, "statusResist": { "slow": 0.4, "freeze": 0.7 },
+    "abilities": [
+      { "type": "shield", "pct": 0.3, "delay": 3, "rate": 0.15 },
+      { "type": "towerSlow", "radius": 2.4, "pct": 0.35 },
+      { "type": "summon", "enemy": "drone", "count": 1, "interval": 7, "initialDelay": 2 },
+      { "type": "enrage", "threshold": 0.4, "speedMult": 1.6 },
+      { "type": "becomes", "chance": 0.3, "forms": [ { "enemy": "cinder_god" } ] }
+    ] },
+
+  // ---------------- Act 4: The Abyss ----------------
+  { "id": "void_spawn", "name": "Void Spawn", "description": "Splits in two when killed, and each half splits once more. Please do not do the maths.",
+    "hp": 95, "speed": 1.2, "leak": 1, "mana": 2, "shape": "circle", "color": "#5a3f78", "radius": 0.28,
+    "resist": { "arcane": 0.3 },
+    "abilities": [ { "type": "mitosis", "count": 2, "hp": 0.4, "generations": 2 } ] },
+  { "id": "eyeball", "name": "Staring Eye", "description": "Flying. Stuns the nearest tower by looking at it. Will win the staring contest.",
+    "hp": 190, "speed": 0.95, "leak": 2, "mana": 11, "shape": "circle", "color": "#c9b0a8", "flying": true, "radius": 0.32,
+    "abilities": [ { "type": "gaze", "range": 2.8, "count": 1, "duration": 2, "interval": 5 } ] },
+  { "id": "tentacle", "name": "Tentacle", "description": "Dives underground where nothing can hit it. Nobody has asked what it is attached to.",
+    "hp": 340, "speed": 0.8, "leak": 4, "mana": 13, "shape": "square", "color": "#6e3f5c", "radius": 0.38,
+    "statusResist": { "slow": 0.3 },
+    "abilities": [ { "type": "burrow", "interval": 4, "duration": 1.8, "speedMult": 1.5 } ] },
+  { "id": "shade", "name": "Shade", "description": "Fades out: physical damage barely touches it half of the time. Your shadow, but motivated.",
+    "hp": 165, "speed": 1.4, "leak": 2, "mana": 8, "shape": "diamond", "color": "#3f3a55", "radius": 0.28,
+    "resist": { "arcane": -0.2 },
+    "abilities": [ { "type": "ethereal", "interval": 2.5, "duration": 2.5, "reduction": 0.75 } ] },
+  { "id": "abyss_maw", "name": "Abyss Maw", "description": "Breeds void spawn and eats them to heal. Kill its snacks and it starves.",
+    "hp": 8000, "speed": 0.38, "armor": 8, "leak": 16, "mana": 180, "shape": "star", "color": "#4a2f5e",
+    "radius": 0.62, "boss": true,
+    "resist": { "arcane": 0.25 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
+    "abilities": [
+      { "type": "summon", "enemy": "void_spawn", "count": 3, "interval": 7, "initialDelay": 3 },
+      { "type": "devour", "radius": 1.8, "heal": 0.03, "interval": 5 },
+      { "type": "disableTowers", "radius": 2.4, "duration": 2, "interval": 9, "initialDelay": 5 },
+      { "type": "phases", "thresholds": [0.7, 0.4], "duration": 2, "summon": "tentacle", "count": 1 },
+      { "type": "becomes", "chance": 0.7, "forms": [ { "enemy": "maw_unbound" } ] }
+    ] },
+  { "id": "maw_unbound", "name": "Maw Unbound", "description": "Turned itself inside out. Burrows, splits in two at half HP and is somehow still hungry.",
+    "hp": 1750, "speed": 0.55, "leak": 13, "mana": 100, "shape": "star", "color": "#8a3f6e",
+    "radius": 0.5, "boss": true,
+    "resist": { "arcane": 0.2, "fire": -0.15 }, "statusResist": { "slow": 0.4, "freeze": 0.7 },
+    "abilities": [
+      { "type": "burrow", "interval": 6, "duration": 1.6, "speedMult": 1.4 },
+      { "type": "mirror", "threshold": 0.5, "hp": 0.3 },
+      { "type": "feast", "radius": 2, "heal": 0.015, "haste": 0.4 },
+      { "type": "becomes", "chance": 0.35, "forms": [ { "enemy": "void_king" } ] }
+    ] },
+  { "id": "void_king", "name": "Void King", "description": "Gets used to whatever hurts it most, so mix your damage. Drinks mana from nearby towers. Wears the crown ironically.",
+    "hp": 1700, "speed": 0.48, "leak": 15, "mana": 140, "shape": "star", "color": "#2f2a4a",
+    "radius": 0.54, "boss": true,
+    "statusResist": { "slow": 0.5, "freeze": 0.8 },
+    "abilities": [
+      { "type": "adapt", "gain": 4, "max": 0.7 },
+      { "type": "manaDrain", "radius": 3, "amount": 3, "interval": 1 },
+      { "type": "blink", "distance": 1.5, "interval": 8 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "shade", "count": 3 }
+    ] },
+
+  // ---------------- Act 4: The Cathedral ----------------
+  { "id": "zealot", "name": "Zealot", "description": "His death heals and hurries everyone around him. He has been looking forward to it.",
+    "hp": 120, "speed": 1.3, "leak": 1, "mana": 4, "shape": "circle", "color": "#a8483c", "radius": 0.26,
+    "abilities": [ { "type": "martyr", "radius": 1.8, "heal": 0.12, "haste": 0.35, "duration": 2.5 } ] },
+  { "id": "acolyte", "name": "Acolyte", "description": "Prays a shield onto everyone nearby, never onto herself. Aim accordingly.",
+    "hp": 175, "speed": 0.95, "leak": 2, "mana": 10, "shape": "diamond", "color": "#d0c090", "radius": 0.28,
+    "resist": { "arcane": 0.3 },
+    "abilities": [ { "type": "shieldAllies", "radius": 2, "pct": 0.35, "interval": 4 } ] },
+  { "id": "gargoyle", "name": "Gargoyle", "description": "Flying. Turns to stone when hurt and hangs there, rudely defying physics. Burns and poison ignore it.",
+    "hp": 220, "speed": 1.0, "armor": 5, "leak": 2, "mana": 12, "shape": "triangle", "color": "#8a8a86", "flying": true, "radius": 0.34,
+    "abilities": [ { "type": "shell", "interval": 4, "duration": 1.8, "reduction": 0.85 } ] },
+  { "id": "paladin", "name": "Fallen Paladin", "description": "Shield blocks half of the hits from the front; allies around him borrow 5 armor. Fell, got up, sent an invoice.",
+    "hp": 400, "speed": 0.7, "armor": 10, "leak": 4, "mana": 16, "shape": "hexagon", "color": "#c9a75a", "radius": 0.4,
+    "resist": { "frost": 0.1, "arcane": -0.15 },
+    "abilities": [ { "type": "frontArmor", "reduction": 0.5 },
+                   { "type": "armorAura", "radius": 2, "armor": 5 } ] },
+  { "id": "archbishop", "name": "Archbishop", "description": "Takes 55% less damage while any minion stands close. Silence the choir first, then him.",
+    "hp": 5000, "speed": 0.38, "armor": 6, "leak": 16, "mana": 180, "shape": "star", "color": "#b89a4a",
+    "radius": 0.56, "boss": true,
+    "resist": { "arcane": 0.2 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
+    "abilities": [
+      { "type": "guarded", "radius": 2.5, "reduction": 0.55 },
+      { "type": "summon", "enemy": "zealot", "count": 2, "interval": 9, "initialDelay": 4 },
+      { "type": "cleanse", "radius": 2.5, "interval": 8 },
+      { "type": "gaze", "range": 3, "count": 2, "duration": 2, "interval": 7 },
+      { "type": "phases", "thresholds": [0.7, 0.4], "duration": 2, "summon": "acolyte", "count": 2 },
+      { "type": "becomes", "chance": 0.7, "forms": [ { "enemy": "seraph" } ] }
+    ] },
+  { "id": "seraph", "name": "Seraph", "description": "Flying. Shielded whenever you stop hitting it, and it smites two towers at once. Six wings, no mercy, poor parking.",
+    "hp": 1450, "speed": 0.46, "leak": 13, "mana": 100, "shape": "star", "color": "#f0e2b0",
+    "radius": 0.54, "boss": true, "flying": true,
+    "resist": { "arcane": 0.2, "poison": -0.15 }, "statusResist": { "slow": 0.5, "freeze": 0.8 },
+    "abilities": [
+      { "type": "shield", "pct": 0.25, "delay": 2.5, "rate": 0.2 },
+      { "type": "gaze", "range": 3, "count": 2, "duration": 2, "interval": 6 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "gargoyle", "count": 2 },
+      { "type": "becomes", "chance": 0.35, "forms": [ { "enemy": "void_king" } ] }
+    ] },
+
+  // ---------------- Act 5: The Heart ----------------
+  { "id": "nightmare", "name": "Nightmare", "description": "Faster every second until slowed, and it skips ahead. You were about to wake up anyway.",
+    "hp": 150, "speed": 1.2, "leak": 2, "mana": 5, "shape": "diamond", "color": "#3a2a4a", "radius": 0.28,
+    "abilities": [ { "type": "accelerate", "perSecond": 0.1, "max": 0.8 },
+                   { "type": "blink", "distance": 1.4, "interval": 5 } ] },
+  { "id": "weeper", "name": "Weeper", "description": "Her tears heal everyone and wash off slows, burns and poison. It is not about you. It is a bit about you.",
+    "hp": 260, "speed": 0.9, "leak": 2, "mana": 11, "shape": "circle", "color": "#8fa8b8", "radius": 0.31,
+    "resist": { "frost": 0.3 },
+    "abilities": [ { "type": "healAura", "radius": 2.2, "pct": 0.07, "interval": 2.5 },
+                   { "type": "cleanse", "radius": 2.2, "interval": 5 } ] },
+  { "id": "clot", "name": "Clot", "description": "No single hit takes more than 8% of its HP. Many small hits; nobody ever sneezed a clot to death.",
+    "hp": 480, "speed": 0.7, "leak": 4, "mana": 15, "shape": "hexagon", "color": "#7a1f28", "radius": 0.42,
+    "resist": { "poison": 0.2 },
+    "abilities": [ { "type": "hitCap", "pct": 0.08 } ] },
+  { "id": "parasite", "name": "Parasite", "description": "Flying. Sips your mana while it is near a tower and takes 15 more if it gets home.",
+    "hp": 125, "speed": 1.3, "leak": 1, "mana": 7, "shape": "triangle", "color": "#b05a5a", "flying": true, "radius": 0.24,
+    "abilities": [ { "type": "manaDrain", "radius": 2, "amount": 1, "interval": 0.8 },
+                   { "type": "stealMana", "amount": 15 } ] },
+  { "id": "heart_of_dread", "name": "Heart of Dread", "description": "Its beat drives everything forward and its blood clots. Beats for you. Against you, mostly.",
+    "hp": 7800, "speed": 0.34, "armor": 6, "leak": 16, "mana": 200, "shape": "star", "color": "#9a2433",
+    "radius": 0.62, "boss": true,
+    "resist": { "poison": 0.2 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
+    "abilities": [
+      { "type": "hasteAura", "radius": 4, "amount": 0.25 },
+      { "type": "summon", "enemy": "parasite", "count": 2, "interval": 8, "initialDelay": 4 },
+      { "type": "disableTowers", "radius": 2.4, "duration": 1.8, "interval": 8, "initialDelay": 5 },
+      { "type": "phases", "thresholds": [0.75, 0.5, 0.25], "duration": 2, "summon": "clot", "count": 1 },
+      { "type": "becomes", "chance": 1, "forms": [ { "enemy": "dread_twin" } ] }
+    ] },
+  { "id": "dread_twin", "name": "Dread Twin", "description": "Splits in two at 70% HP. Only the older one counts, and neither will tell you who that is.",
+    "hp": 1500, "speed": 0.55, "leak": 12, "mana": 100, "shape": "star", "color": "#6a2a4e",
+    "radius": 0.46, "boss": true,
+    "statusResist": { "slow": 0.4, "freeze": 0.7 },
+    "abilities": [
+      { "type": "mirror", "threshold": 0.7, "hp": 0.45 },
+      { "type": "blink", "distance": 1.4, "interval": 7 },
+      { "type": "summon", "enemy": "nightmare", "count": 1, "interval": 6, "initialDelay": 3 },
+      { "type": "becomes", "chance": 0.5, "forms": [ { "enemy": "dread_true" } ] }
+    ] },
+  { "id": "dread_true", "name": "Dread, Actually", "description": "Flying. Learns to resist what hurts it most and stares down two towers at a time. The other ones were rehearsals.",
+    "hp": 1400, "speed": 0.48, "leak": 14, "mana": 140, "shape": "star", "color": "#2a1a2e",
+    "radius": 0.58, "boss": true, "flying": true,
+    "statusResist": { "slow": 0.5, "freeze": 0.8 },
+    "abilities": [
+      { "type": "adapt", "gain": 4, "max": 0.65 },
+      { "type": "gaze", "range": 3, "count": 2, "duration": 2, "interval": 6 },
+      { "type": "phases", "thresholds": [0.5], "duration": 2, "summon": "weeper", "count": 2 },
+      { "type": "becomes", "chance": 0.12, "forms": [ { "enemy": "the_author" } ] }
+    ] },
+  { "id": "the_author", "name": "The Author", "description": "Writes new enemies into the story, crosses out towers and edits away your effects. Was going to let you win in the next draft.",
+    "hp": 1600, "speed": 0.45, "leak": 15, "mana": 250, "shape": "star", "color": "#e8e0d0",
+    "radius": 0.5, "boss": true,
+    "statusResist": { "slow": 0.5, "freeze": 0.8 },
+    "abilities": [
+      { "type": "summonAny", "count": 2, "interval": 5,
+        "pool": ["grunt", "shroomer", "skeleton", "crab", "wraith", "cogling", "phoenix", "shade", "zealot", "nightmare", "clot"] },
+      { "type": "gaze", "range": 3.5, "count": 1, "duration": 4, "interval": 6 },
+      { "type": "cleanse", "radius": 2.5, "interval": 6 },
+      { "type": "blink", "distance": 1.2, "interval": 9 },
+      { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2, "summon": "paladin", "count": 1 }
     ] }
 ]

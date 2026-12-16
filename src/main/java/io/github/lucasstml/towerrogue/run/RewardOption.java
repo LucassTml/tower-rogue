@@ -7,7 +7,7 @@ import io.github.lucasstml.towerrogue.content.Rarity;
  * ("pick 1 of 3"); taking one resolves the whole group.
  */
 public final class RewardOption {
-    public enum Kind { NEW_TOWER, UPGRADE_TOWER, RELIC, GOLD }
+    public enum Kind { NEW_TOWER, UPGRADE_TOWER, RELIC, GOLD, POWER }
 
     public static final int GROUP_DRAFT = 0;
     public static final int GROUP_RELIC = 1;

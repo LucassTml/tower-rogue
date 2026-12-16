@@ -2,6 +2,8 @@ package io.github.lucasstml.towerrogue.run;
 
 /** Top-level state machine of a run. Each phase maps to one screen. */
 public enum RunPhase {
+    /** Pre-run summoning of random towers, relics and powers. */
+    LOADOUT,
     MAP, BATTLE, REWARD, SHOP, EVENT, REST, VICTORY, DEFEAT;
 
     public boolean finished() {

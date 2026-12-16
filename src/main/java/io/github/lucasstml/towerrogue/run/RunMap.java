@@ -31,8 +31,10 @@ public final class RunMap {
     private final int floors;
     private final int width;
     private final int bossId;
+    private final String title;
 
-    RunMap(List<Node> nodes, int floors, int width, int bossId) {
+    RunMap(List<Node> nodes, int floors, int width, int bossId, String title) {
+        this.title = title;
         this.nodes = nodes;
         this.floors = floors;
         this.width = width;
@@ -45,6 +47,11 @@ public final class RunMap {
 
     public List<Node> nodes() {
         return Collections.unmodifiableList(nodes);
+    }
+
+    /** Flavour name of the layout, e.g. "The Crossroads". */
+    public String title() {
+        return title;
     }
 
     public int floors() {

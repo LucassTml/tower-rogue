@@ -3,14 +3,21 @@ package io.github.lucasstml.towerrogue.content;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One act of a run (biome). Instead of hand-authoring every wave, an act declares an
  * enemy pool with threat costs and a budget curve; {@code battle.WaveDirector} spends the
  * budget procedurally. Designers tune difficulty by editing numbers, not code.
+ *
+ * <p>{@code maps} weights the {@code battle.MapStyle}s of this biome ({@code {"snake": 3}}; missing
+ * styles weigh 1) and {@code rocks} multiplies how much of the terrain is blocked.
  */
 public record ActDef(
+        String id,
         int act,
         String name,
         String subtitle,
@@ -25,12 +32,15 @@ public record ActDef(
         double hpPerFloor,
         double manaMult,
         double twoLaneChance,
+        Map<String, Double> maps,
+        double rocks,
         int startMana,
         List<PoolEntry> pool,
         List<String> elites,
-        String boss,
+        List<String> bosses,
         List<String> bossEscorts,
-        Theme theme) {
+        Theme theme,
+        boolean locked) {
 
     /** An enemy that can appear in this act's waves. {@code cost} is its threat value. */
     public record PoolEntry(String enemy, double cost, double weight, int minWave, int minFloor) {
@@ -63,7 +73,11 @@ public record ActDef(
                 ContentLoader.parseColor(t.getString("pathEdge")),
                 ContentLoader.parseColor(t.getString("rock")),
                 ContentLoader.parseColor(t.getString("accent")));
+        Map<String, Double> maps = new LinkedHashMap<>();
+        JsonObject m = o.optObject("maps");
+        for (String k : m.keys()) maps.put(k, m.getDouble(k));
         return new ActDef(
+                o.getString("id"),
                 o.getInt("act"),
                 o.getString("name"),
                 o.getString("subtitle", ""),
@@ -78,11 +92,14 @@ public record ActDef(
                 o.getDouble("hpPerFloor", 0.05),
                 o.getDouble("manaMult", 1),
                 o.getDouble("twoLaneChance", 0),
+                Collections.unmodifiableMap(maps),
+                o.getDouble("rocks", 1),
                 o.getInt("startMana"),
                 List.copyOf(pool),
                 List.copyOf(o.getArray("elites").strings()),
-                o.getString("boss"),
+                List.copyOf(o.getArray("bosses").strings()),
                 List.copyOf(o.optArray("bossEscorts").strings()),
-                theme);
+                theme,
+                o.getBool("locked", false));
     }
 }

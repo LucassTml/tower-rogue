@@ -29,6 +29,10 @@ public final class StatusEffects {
     double shredPer, shredTime;
     int shredStacks;
     double vulnMag, vulnTime;
+    /** Time stop: movement halts without counting as frozen (no shatter, no immunity). */
+    double holdTime;
+    /** Tiles this enemy has been moved back so far; makes every further push weaker. */
+    double displaced;
     private double dotTimer;
 
     public boolean has(StatusType t) {
@@ -46,6 +50,10 @@ public final class StatusEffects {
         return freezeTime > 0;
     }
 
+    public boolean held() {
+        return holdTime > 0;
+    }
+
     public int burnStacks() {
         return burnTime > 0 ? burnStacks : 0;
     }
@@ -60,7 +68,7 @@ public final class StatusEffects {
 
     /** Multiplier applied to movement speed. */
     public double speedFactor() {
-        if (freezeTime > 0) return 0;
+        if (freezeTime > 0 || holdTime > 0) return 0;
         return 1 - (slowTime > 0 ? slowMag : 0);
     }
 
@@ -127,6 +135,7 @@ public final class StatusEffects {
     }
 
     void tick(Battle battle, Enemy e, double dt) {
+        holdTime = Math.max(0, holdTime - dt);
         slowTime = Math.max(0, slowTime - dt);
         if (freezeTime > 0) {
             freezeTime -= dt;
