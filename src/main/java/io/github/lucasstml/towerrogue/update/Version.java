@@ -39,6 +39,11 @@ public record Version(int major, int minor, int patch) implements Comparable<Ver
     }
 
     /** Short form for the player: 3.2 instead of 3.2.0. */
+    /** Major and minor only, for the "Alpha v3.2" line players see. */
+    public String shortLabel() {
+        return major + "." + minor;
+    }
+
     public String label() {
         return major + "." + minor + (patch == 0 ? "" : "." + patch);
     }

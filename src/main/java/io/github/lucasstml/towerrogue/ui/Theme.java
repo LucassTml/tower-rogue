@@ -69,6 +69,12 @@ public final class Theme {
 
     // Requested sizes are the old sans sizes; each maps to the pixel design and whole multiple closest in height and width.
 
+    /** Bold and title faces are already heavy; only the regular faces get thickened at in-between scales. */
+    public static boolean heavyFont(Font f) {
+        String n = f.getFontName().toLowerCase(java.util.Locale.ROOT);
+        return f.isBold() || n.contains("bold") || n.contains("title");
+    }
+
     public static Font font(int size) {
         Font f = size <= 11 ? SMALL : size <= 18 ? BODY : size <= 22 ? SMALL : size <= 31 ? BODY : SMALL;
         int k = size <= 18 ? 1 : size <= 31 ? 2 : Math.max(3, Math.round(size * 0.714f / 7));

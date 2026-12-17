@@ -270,16 +270,10 @@ public final class Draw {
         Font use = f;
         double whole = Math.floor(px + 0.02);
         if (px - whole > 0.02 && whole / px < 0.86) {
-            // Far between two whole sizes (a 1.46x window): crisp pixels would come out 1 or 2 screen pixels wide
-            // and look ragged, so smooth the edges instead. Even strokes read better than sharp uneven ones.
-            Object oldAa = g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
-            Object oldFm = g.getRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS);
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-            g.setFont(f);
-            g.drawString(s, (float) x, (float) y);
-            if (oldAa != null) g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
-            if (oldFm != null) g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, oldFm);
+            // Far between two whole sizes (a 1.46x window): plain pixels would come out 1 or 2 screen pixels
+            // wide and look ragged, smoothing alone looks blurry. Render smoothly at screen resolution, then
+            // push the edges back to solid or empty, so strokes stay even and the text stays sharp.
+            sharpText(g, s, x, y, f, c, t, sc);
             return;
         }
         if (px - whole > 0.02 && whole >= 1 && whole / px >= 0.86) {
@@ -293,6 +287,75 @@ public final class Draw {
         g.setFont(use);
         g.drawString(s, sx, sy);
         if (old != null) g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, old);
+    }
+
+    private static final Map<String, java.awt.image.BufferedImage> SHARP = new java.util.LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, java.awt.image.BufferedImage> e) {
+            return size() > 1500;
+        }
+    };
+
+    private static final double HEAVY = Double.parseDouble(System.getProperty("font.heavy", "0.25"));
+    private static final boolean SHADOW = Boolean.parseBoolean(System.getProperty("font.shadow", "true"));
+
+    /** Adds a one-pixel dark shadow below and to the right of light text, like hand-made pixel UIs do. */
+    private static java.awt.image.BufferedImage shadowed(java.awt.image.BufferedImage src, Color c) {
+        int lum = (c.getRed() * 3 + c.getGreen() * 6 + c.getBlue()) / 10;
+        if (lum < 110) return src;
+        int w = src.getWidth() + 1, h = src.getHeight() + 1;
+        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        java.awt.image.BufferedImage dark = new java.awt.image.BufferedImage(src.getWidth(), src.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int[] p = src.getRGB(0, 0, src.getWidth(), src.getHeight(), null, 0, src.getWidth());
+        for (int i = 0; i < p.length; i++) p[i] = ((p[i] >>> 24) * 190 / 255) << 24 | 0x120A0E;
+        dark.setRGB(0, 0, src.getWidth(), src.getHeight(), p, 0, src.getWidth());
+        g.drawImage(dark, 1, 1, null);
+        g.drawImage(src, 0, 0, null);
+        g.dispose();
+        return out;
+    }
+
+    /** Text drawn at screen resolution with near-binary edges; images are cached per text, font, colour and scale. */
+    private static void sharpText(Graphics2D g, String s, double x, double y, Font f, Color c, AffineTransform t, double sc) {
+        String key = s + '\u0000' + f.getName() + f.getSize2D() + '|' + c.getRGB() + '|' + Math.round(sc * 1000);
+        java.awt.image.BufferedImage img = SHARP.get(key);
+        Font dev = f.deriveFont((float) (f.getSize2D() * sc));
+        int ascent;
+        java.awt.image.BufferedImage probe = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pg = probe.createGraphics();
+        pg.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        FontMetrics fm = pg.getFontMetrics(dev);
+        ascent = fm.getAscent();
+        if (img == null) {
+            int w = Math.max(1, (int) Math.ceil(fm.getStringBounds(s, pg).getWidth()) + 4), h = Math.max(1, fm.getAscent() + fm.getDescent() + 2);
+            img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D ig = img.createGraphics();
+            ig.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            ig.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            ig.setFont(dev);
+            ig.setColor(Color.WHITE);
+            ig.drawString(s, 1f, (float) ascent);
+            if (HEAVY > 0 && !Theme.heavyFont(f)) ig.drawString(s, 1f + (float) (HEAVY * sc), (float) ascent);
+            ig.dispose();
+            int rgb = c.getRGB() & 0xFFFFFF, ca = c.getAlpha();
+            int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+            for (int i = 0; i < px.length; i++) {
+                int a = px[i] >>> 24;
+                // steep curve: faint fringe goes, the core is solid, only a thin half-step stays
+                int v = a < 70 ? 0 : a > 150 ? 255 : (a - 70) * 255 / 80;
+                px[i] = v == 0 ? 0 : ((v * ca / 255) << 24) | rgb;
+            }
+            img.setRGB(0, 0, w, h, px, 0, w);
+            if (SHADOW) img = shadowed(img, c);
+            SHARP.put(key, img);
+        }
+        pg.dispose();
+        int dx = (int) Math.round(t.getTranslateX() + x * sc) - 1, dy = (int) Math.round(t.getTranslateY() + y * sc) - ascent;
+        AffineTransform keep = g.getTransform();
+        g.setTransform(new AffineTransform());
+        g.drawImage(img, dx, dy, null);
+        g.setTransform(keep);
     }
 
     public static void shadowText(Graphics2D g, String s, double cx, double cy, Font f, Color c) {

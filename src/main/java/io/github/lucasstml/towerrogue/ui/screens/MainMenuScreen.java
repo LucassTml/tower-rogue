@@ -82,7 +82,7 @@ public final class MainMenuScreen implements Screen {
             Draw.text(g, "Best: " + p.bestFloor + " floors", 24, 86, Theme.font(13), Theme.TEXT_DIM);
             if (p.maxAscension > 0) Draw.text(g, "Ascension " + p.maxAscension + " open", 24, 106, Theme.font(13), Theme.TEXT_DIM);
         }
-        Draw.textRight(g, "Alpha v" + Version.current().label(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
+        Draw.textRight(g, "Alpha v" + Version.current().shortLabel(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
         update(g, ui);
     }
 

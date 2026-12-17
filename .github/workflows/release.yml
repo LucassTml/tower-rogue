@@ -114,4 +114,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" TwiceCursed-*.zip SHA256SUMS.txt --title "Twice Cursed ${GITHUB_REF_NAME#v}" --notes-file packaging/RELEASE.md
+          gh release create "$GITHUB_REF_NAME" TwiceCursed-*.zip SHA256SUMS.txt --title "Twice Cursed alpha $(echo "${GITHUB_REF_NAME#v}" | cut -d. -f1-2) (build ${GITHUB_REF_NAME#v})" --notes-file packaging/RELEASE.md
