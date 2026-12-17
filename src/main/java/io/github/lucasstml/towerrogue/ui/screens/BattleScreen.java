@@ -8,18 +8,15 @@ import io.github.lucasstml.towerrogue.battle.Enemy;
 import io.github.lucasstml.towerrogue.battle.Fx;
 import io.github.lucasstml.towerrogue.battle.Synergies;
 import io.github.lucasstml.towerrogue.battle.Tower;
-import io.github.lucasstml.towerrogue.battle.WavePlan;
 import io.github.lucasstml.towerrogue.content.AffixDef;
 import io.github.lucasstml.towerrogue.content.DamageType;
 import io.github.lucasstml.towerrogue.content.EncounterKind;
-import io.github.lucasstml.towerrogue.content.EnemyDef;
 import io.github.lucasstml.towerrogue.content.PowerDef;
 import io.github.lucasstml.towerrogue.content.StatusType;
 import io.github.lucasstml.towerrogue.content.SynergyDef;
 import io.github.lucasstml.towerrogue.content.TowerDef;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.ui.App;
-import io.github.lucasstml.towerrogue.ui.Art;
 import io.github.lucasstml.towerrogue.ui.Draw;
 import io.github.lucasstml.towerrogue.ui.GameApp;
 import io.github.lucasstml.towerrogue.ui.Icons;
@@ -158,7 +155,6 @@ public final class BattleScreen implements Screen {
         drawBoard(g, ui);
         drawSidePanel(g, ui, frameDt);
         drawSynergies(g, ui);
-        drawNextWave(g, ui);
 
         if (toastTime > 0 && toast != null) {
             double a = Math.min(1, toastTime * 2);
@@ -272,6 +268,20 @@ public final class BattleScreen implements Screen {
         }
     }
 
+    /** Dev panel: a logged command like any other, so replays stay exact. */
+    public boolean devSubmit(BattleCommand c) {
+        return submit(c);
+    }
+
+    /** Dev panel: any simulation speed (5x, 10x), not remembered for the next battle. */
+    public void devSpeed(int s) {
+        speed = Math.max(1, s);
+    }
+
+    public int devSpeedNow() {
+        return speed;
+    }
+
     /** Commands are executed immediately (also while paused) so the UI reacts at once. */
     private boolean submit(BattleCommand c) {
         int before = battle.commandLog().size();
@@ -327,6 +337,8 @@ public final class BattleScreen implements Screen {
         var oldClip = g.getClip();
         g.clipRect(BX, BY - Battlefield.HEAD, BW, BH + Battlefield.HEAD);
         field.render(g, BX + effects.shakeX(), BY + effects.shakeY(), focus, effects::paintBelow, effects::paintAbove);
+        drawWards(g);
+        drawBossWarning(g, ui);
         boolean near = focus.inside && focus.my < 70 && (focus.placing != null || focus.aiming != null || focus.hovered != null);
         bosses.renderBars(g, ui, BX, BY, BW, near ? 0.35 : 1, time);
         g.setClip(oldClip);
@@ -341,6 +353,10 @@ public final class BattleScreen implements Screen {
                     "Kills " + t.kills() + " · Damage dealt " + Math.round(t.damageDealt()), "Click to select"));
         } else if (focus.placing != null && focus.inside && BattleMap.inBounds(focus.tx, focus.ty) && battle.map().tile(focus.tx, focus.ty) == BattleMap.Tile.RUNE) {
             ui.tooltip("Rune tile", List.of("+ 20% range and +15% damage for the tower built here."));
+        } else if (idle && focus.inside && BattleMap.inBounds(focus.tx, focus.ty) && battle.map().tile(focus.tx, focus.ty) == BattleMap.Tile.ROCK) {
+            boolean can = battle.clearProblem(focus.tx, focus.ty) == null;
+            ui.tooltip("Rock", can ? Theme.MANA : Theme.TEXT, List.of("Clear for " + battle.clearCost() + " mana",
+                    can ? (focus.selected == null ? "Click to clear it and build here" : "Click again to clear it") : "Not enough mana"));
         }
         if (focus.inside && ui.in.clicked()) clickBoard(ui);
     }
@@ -351,6 +367,8 @@ public final class BattleScreen implements Screen {
             if (submit(new BattleCommand.CastPower(aiming, focus.mx / TILE, focus.my / TILE))) cancel();
         } else if (focus.placing != null) {
             if (BattleMap.inBounds(focus.tx, focus.ty) && submit(new BattleCommand.Place(focus.placing.id(), focus.tx, focus.ty)) && !ui.in.shift) focus.placing = null;
+        } else if (focus.selected == null && BattleMap.inBounds(focus.tx, focus.ty) && battle.map().tile(focus.tx, focus.ty) == BattleMap.Tile.ROCK) {
+            submit(new BattleCommand.ClearObstacle(focus.tx, focus.ty));
         } else {
             focus.selected = battle.towerAt(focus.tx, focus.ty);
         }
@@ -367,6 +385,11 @@ public final class BattleScreen implements Screen {
             if (r != 0) res.append(t.label).append(r > 0 ? " -" : " +").append(Math.round(Math.abs(r) * 100)).append("%  ");
         }
         if (!res.isEmpty()) lines.add("Damage taken: " + res.toString().trim());
+        if (e.ward() != null) {
+            List<String> can = battle.arsenal().namesFor(e.ward());
+            lines.add(e.ward().describe() + "." + (can.isEmpty() ? "" : " Yours: " + String.join(", ", can)));
+        }
+        if (e.boss()) lines.add("If it reaches your castle, the run is over.");
         if (!e.def.description().isEmpty()) lines.add(e.def.description());
         for (AffixDef a : e.affixes) lines.add("Elite affix · " + a.name() + ": " + a.description());
         List<String> st = new ArrayList<>();
@@ -374,6 +397,33 @@ public final class BattleScreen implements Screen {
         if (!st.isEmpty()) lines.add("Status: " + String.join(", ", st));
         String name = (e.elite() ? "Elite " : "") + e.def.name();
         ui.tooltip(name, e.boss() ? Theme.BOSS : e.elite() ? Theme.ELITE : Theme.TEXT, lines);
+    }
+
+    /** The one weakness of warded enemies, above their health bar. */
+    private void drawWards(Graphics2D g) {
+        for (Enemy e : battle.enemies()) {
+            if (!e.alive || e.ward() == null || e.boss()) continue;
+            String icon = switch (e.ward().icon()) {
+                case EXPLOSION -> "ward_explosion";
+                case FIRE -> "ward_fire";
+                case FROST, FROZEN -> "ward_frost";
+                case POISON -> "ward_poison";
+                default -> "ward_arcane";
+            };
+            Icons.sprite(g, icon, BX + Battlefield.bodyX(e), BY + Battlefield.bodyY(e) - 38, 16);
+        }
+    }
+
+    /** A boss in the last quarter of its road: if it gets in, the run ends. */
+    private void drawBossWarning(Graphics2D g, Ui ui) {
+        Enemy near = null;
+        for (Enemy e : battle.enemies()) if (e.alive && e.boss() && e.progress() > battle.bossWarning() && (near == null || e.progress() > near.progress())) near = e;
+        if (near == null) return;
+        double a = 0.6 + 0.4 * Math.sin(time * 8), cx = BX + (battle.map().baseX() + 0.5) * TILE, cy = BY + battle.map().baseY() * TILE - 30;
+        cx = Math.max(BX + 150, Math.min(BX + BW - 150, cx));
+        cy = Math.max(BY + 30, cy);
+        Icons.sprite(g, "skull_warning", cx, cy, 30, a);
+        Draw.shadowText(g, near.def.name() + " is at the gate: if it gets in, the run is over!", cx, cy + 28, Theme.bold(14), Theme.alpha(Theme.HP, a));
     }
 
     // ================================================================== side panel
@@ -386,8 +436,10 @@ public final class BattleScreen implements Screen {
             ui.tooltip("Mana", Theme.MANA, List.of("Spent to build and upgrade towers in this battle.",
                     "Earned from kills, cleared waves and early calls.", "Resets every battle."));
         }
-        String wave = battle.wavesStarted() == 0 ? battle.totalWaves() + " waves" : "Wave " + battle.wavesStarted() + " / " + battle.totalWaves();
-        Draw.textRight(g, wave, SX + SW - 16, SY + 34, Theme.bold(17), Theme.TEXT);
+        boolean finalWave = battle.wavesStarted() >= battle.totalWaves();
+        String wave = battle.state() == Battle.State.WON ? "All waves cleared!" : finalWave ? "Final wave!"
+                : battle.wavesStarted() == 0 ? battle.totalWaves() + " waves" : "Wave " + battle.wavesStarted() + " / " + battle.totalWaves();
+        Draw.textRight(g, wave, SX + SW - 16, SY + 34, Theme.bold(17), finalWave ? Theme.GOLD : Theme.TEXT);
 
         double by = SY + 50;
         if (ui.button(paused ? ">" : "II", x, by, 46, 28, true, paused ? Ui.Style.PRIMARY : Ui.Style.NORMAL)) paused = !paused;
@@ -409,7 +461,7 @@ public final class BattleScreen implements Screen {
         String label;
         boolean can = battle.canStartWave();
         if (battle.state() == Battle.State.PREP) {
-            label = "Start Wave " + (battle.wavesStarted() + 1) + "   [Space]";
+            label = (battle.wavesStarted() + 1 == battle.totalWaves() ? "Start Final Wave" : "Start Wave " + (battle.wavesStarted() + 1)) + "   [Space]";
         } else if (battle.wavesStarted() >= battle.totalWaves()) {
             label = "Final wave in progress";
         } else if (can) {
@@ -430,7 +482,7 @@ public final class BattleScreen implements Screen {
         List<Synergies.Status> list = new ArrayList<>();
         for (Synergies.Status st : battle.synergies().statuses()) if (st.count() > 0) list.add(st);
         list.sort((a, b) -> a.active() != b.active() ? (a.active() ? -1 : 1) : Double.compare(b.count() / (double) b.needed(), a.count() / (double) a.needed()));
-        double y = 671, h = 22;
+        double y = 680, h = 28;
         if (list.isEmpty()) {
             Draw.textLeftMid(g, "Synergies appear as you build towers that share a tag.", BX, y + h / 2, Theme.font(13), Theme.TEXT_FAINT);
             return;
@@ -483,37 +535,6 @@ public final class BattleScreen implements Screen {
             lines.add((i <= st.tier() ? "+ " : "   ") + (d.requiresAll().isEmpty() ? "(" + tier.count() + ") " : "") + tier.description());
         }
         ui.tooltip(d.name(), Theme.GOLD, lines);
-    }
-
-    private void drawNextWave(Graphics2D g, Ui ui) {
-        double y = 695, h = 24, x = BX;
-        List<WavePlan.Group> next = battle.nextWavePreview();
-        if (next.isEmpty()) {
-            Draw.textLeftMid(g, battle.state() == Battle.State.WON ? "All waves cleared!" : "Final wave!", x, y + h / 2, Theme.bold(14), Theme.GOLD);
-            return;
-        }
-        Draw.textLeftMid(g, "Next:", x, y + h / 2, Theme.bold(13), Theme.TEXT_DIM);
-        x += Draw.width(g, "Next:", Theme.bold(13)) + 10;
-        for (int i = 0; i < next.size(); i++) {
-            WavePlan.Group grp = next.get(i);
-            EnemyDef d = app.content.enemy(grp.enemyId());
-            String count = "x" + grp.count();
-            double w = 34 + Draw.width(g, count, Theme.bold(13));
-            if (x + w > BX + BW - (i < next.size() - 1 ? 36 : 0)) {
-                Draw.textLeftMid(g, "+" + (next.size() - i), x + 4, y + h / 2, Theme.bold(13), Theme.TEXT_DIM);
-                break;
-            }
-            Art.enemyIcon(g, d, x + 13, y + h / 2, 11, grp.elite());
-            Draw.textLeftMid(g, count, x + 28, y + h / 2, Theme.bold(13), d.boss() ? Theme.BOSS : grp.elite() ? Theme.ELITE : Theme.TEXT);
-            if (ui.hover(x, y, w, h)) {
-                List<String> lines = new ArrayList<>();
-                lines.add(Math.round(d.hp()) + " base HP · speed " + Widgets.fmt(d.speed()) + (d.flying() ? " · FLYING" : ""));
-                if (!d.description().isEmpty()) lines.add(d.description());
-                if (grp.elite()) lines.add("Elite: has random affixes and gives double mana.");
-                ui.tooltip((grp.elite() ? "Elite " : "") + d.name(), grp.elite() ? Theme.ELITE : Theme.TEXT, lines);
-            }
-            x += w + 10;
-        }
     }
 
     // ================================================================== overlays

@@ -14,7 +14,9 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Stateless drawing helpers on top of Java2D. All coordinates are virtual pixels (1280×720). */
 public final class Draw {
@@ -216,34 +218,81 @@ public final class Draw {
     }
 
     public static void text(Graphics2D g, String s, double x, double y, Font f, Color c) {
-        s = Lang.t(s);
-        g.setFont(f);
-        g.setColor(c);
-        g.drawString(s, (float) x, (float) y);
+        put(g, Lang.t(s), x, y, f, c, 0);
     }
 
     /** Draws text with its baseline adjusted so the glyphs are vertically centered on cy. */
     public static void textCentered(Graphics2D g, String s, double cx, double cy, Font f, Color c) {
         s = Lang.t(s);
-        g.setFont(f);
-        FontMetrics fm = g.getFontMetrics();
-        g.setColor(c);
-        g.drawString(s, (float) (cx - fm.stringWidth(s) / 2.0), (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
+        FontMetrics fm = g.getFontMetrics(f);
+        put(g, s, cx - measure(g, s, f) / 2.0, cy + (fm.getAscent() - fm.getDescent()) / 2.0, f, c, 0.5);
     }
 
     public static void textLeftMid(Graphics2D g, String s, double x, double cy, Font f, Color c) {
         s = Lang.t(s);
-        g.setFont(f);
-        FontMetrics fm = g.getFontMetrics();
-        g.setColor(c);
-        g.drawString(s, (float) x, (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
+        FontMetrics fm = g.getFontMetrics(f);
+        put(g, s, x, cy + (fm.getAscent() - fm.getDescent()) / 2.0, f, c, 0);
     }
 
     public static void textRight(Graphics2D g, String s, double right, double y, Font f, Color c) {
         s = Lang.t(s);
-        g.setFont(f);
+        put(g, s, right - measure(g, s, f), y, f, c, 1);
+    }
+
+    // Pixel fonts are drawn with anti-aliasing off from an origin on a whole screen pixel, so every font pixel
+    // covers whole screen pixels at any window scale. When the scale leaves font pixels slightly fractional
+    // (1366×768 is 1.07×) the text is drawn up to 14% smaller so they land on exactly n screen pixels; `anchor`
+    // (0 left, 0.5 centre, 1 right) keeps the box it was measured for.
+
+    private static final Map<Font, Map<String, Integer>> WIDTHS = new HashMap<>();
+
+    /** Cached advance of an already translated string (kerned fonts measure through a text layout). */
+    private static int measure(Graphics2D g, String s, Font f) {
+        Map<String, Integer> m = WIDTHS.computeIfAbsent(f, k -> new HashMap<>());
+        Integer w = m.get(s);
+        if (w == null) {
+            if (m.size() > 6000) m.clear();
+            w = g.getFontMetrics(f).stringWidth(s);
+            m.put(s, w);
+        }
+        return w;
+    }
+
+    private static void put(Graphics2D g, String s, double x, double y, Font f, Color c, double anchor) {
         g.setColor(c);
-        g.drawString(s, (float) (right - g.getFontMetrics().stringWidth(s)), (float) y);
+        AffineTransform t = g.getTransform();
+        double sc = t.getScaleX(), px = sc * f.getSize2D() / 16;
+        if (!Theme.pixel(f) || t.getShearX() != 0 || t.getShearY() != 0 || t.getScaleY() != sc || px < 0.95) {
+            g.setFont(f);
+            g.drawString(s, (float) x, (float) y);
+            return;
+        }
+        Font use = f;
+        double whole = Math.floor(px + 0.02);
+        if (px - whole > 0.02 && whole / px < 0.86) {
+            // Far between two whole sizes (a 1.46x window): crisp pixels would come out 1 or 2 screen pixels wide
+            // and look ragged, so smooth the edges instead. Even strokes read better than sharp uneven ones.
+            Object oldAa = g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+            Object oldFm = g.getRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            g.setFont(f);
+            g.drawString(s, (float) x, (float) y);
+            if (oldAa != null) g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
+            if (oldFm != null) g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, oldFm);
+            return;
+        }
+        if (px - whole > 0.02 && whole >= 1 && whole / px >= 0.86) {
+            use = Theme.resized(f, (float) (f.getSize2D() * whole / px));
+            if (anchor > 0) x += (measure(g, s, f) - measure(g, s, use)) * anchor;
+        }
+        double ox = t.getTranslateX(), oy = t.getTranslateY();
+        float sx = (float) ((Math.round(ox + x * sc) - ox) / sc), sy = (float) ((Math.round(oy + y * sc) - oy) / sc);
+        Object old = g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        g.setFont(use);
+        g.drawString(s, sx, sy);
+        if (old != null) g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, old);
     }
 
     public static void shadowText(Graphics2D g, String s, double cx, double cy, Font f, Color c) {
@@ -254,27 +303,25 @@ public final class Draw {
     }
 
     public static double width(Graphics2D g, String s, Font f) {
-        return g.getFontMetrics(f).stringWidth(Lang.t(s));
+        return measure(g, Lang.t(s), f);
     }
 
     public static String ellipsize(Graphics2D g, String s, Font f, double maxW) {
-        FontMetrics fm = g.getFontMetrics(f);
         String full = Lang.t(s), t = full;
-        if (fm.stringWidth(t) <= maxW) return s;
-        while (t.length() > 1 && fm.stringWidth(t + "…") > maxW) t = t.substring(0, t.length() - 1);
+        if (measure(g, t, f) <= maxW) return s;
+        while (t.length() > 1 && measure(g, t + "…", f) > maxW) t = t.substring(0, t.length() - 1);
         Lang.done(s, full, t + "…");
         return t + "…";
     }
 
     public static List<String> wrap(Graphics2D g, String text, Font f, double maxW) {
-        FontMetrics fm = g.getFontMetrics(f);
         List<String> lines = new ArrayList<>();
         String full = Lang.t(text);
         for (String para : full.split("\n")) {
             StringBuilder line = new StringBuilder();
             for (String word : para.split(" ")) {
                 String candidate = line.isEmpty() ? word : line + " " + word;
-                if (fm.stringWidth(candidate) > maxW && !line.isEmpty()) {
+                if (measure(g, candidate, f) > maxW && !line.isEmpty()) {
                     lines.add(line.toString());
                     line = new StringBuilder(word);
                 } else {

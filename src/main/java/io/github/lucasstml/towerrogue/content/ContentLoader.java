@@ -34,6 +34,15 @@ public final class ContentLoader {
         loadList("omens.json", OmenDef::parse, c::addOmen);
         loadList("characters.json", CharacterDef::parse, c::addCharacter);
         loadList("achievements.json", AchievementDef::parse, c::addAchievement);
+        if (ContentLoader.class.getResource("/data/paths.json") != null) {
+            try {
+                c.setPaths(PathDef.parse(readObject("paths.json")));
+            } catch (RuntimeException e) {
+                throw new ContentException("paths.json: " + e.getMessage(), e);
+            }
+        }
+        // Cosmetic only, so the game also runs without it.
+        if (ContentLoader.class.getResource("/data/skins.json") != null) loadList("skins.json", SkinDef::parse, c::addSkins);
         validate(c);
         return c;
     }
@@ -56,9 +65,32 @@ public final class ContentLoader {
         return o;
     }
 
+    /** Folder whose files replace the classpath copies while {@link #loadFrom} runs; null = classpath only. */
+    private static java.nio.file.Path override;
+
+    /**
+     * Loads like {@link #loadDefault()}, but files present in {@code dir} win over the classpath
+     * (the dev panel's "Reload data" after editing src/main/resources/data). Throws on any problem.
+     */
+    public static synchronized Content loadFrom(java.nio.file.Path dir) {
+        override = dir;
+        try {
+            return loadDefault();
+        } finally {
+            override = null;
+        }
+    }
+
+    private static InputStream open(String file) throws IOException {
+        if (override != null && java.nio.file.Files.isRegularFile(override.resolve(file))) {
+            return java.nio.file.Files.newInputStream(override.resolve(file));
+        }
+        return ContentLoader.class.getResourceAsStream("/data/" + file);
+    }
+
     private static Object readJson(String file) {
         String path = "/data/" + file;
-        try (InputStream in = ContentLoader.class.getResourceAsStream(path)) {
+        try (InputStream in = open(file)) {
             if (in == null) throw new ContentException("missing resource " + path);
             return JsonParser.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -88,6 +120,7 @@ public final class ContentLoader {
         }
         for (EnemyDef e : c.enemies()) {
             for (EffectDef ab : e.abilities()) {
+                for (JsonObject crew : ab.params().optArray("crew").objects()) c.enemy(crew.getString("enemy"));
                 String ref = ab.params().getString("enemy", null);
                 if (ref != null && !ref.equals(e.id())) {
                     try {
@@ -119,11 +152,12 @@ public final class ContentLoader {
             if (h.variantOf() != null) c.character(h.variantOf());
         }
         for (RelicSetDef s : c.sets()) s.relics().forEach(c::relic);
+        for (SkinDef s : c.skins()) c.tower(s.tower());
         for (AchievementDef a : c.achievements()) {
             if (a.character() != null) c.character(a.character());
             for (String u : a.unlocks()) {
                 if (!(c.hasTower(u) || c.hasRelic(u) || c.hasPower(u) || c.hasCharacter(u) || c.hasBiome(u)
-                        || u.equals("act4") || u.equals("act5"))) {
+                        || u.equals("act4") || u.equals("act5") || c.paths().unlocks().contains(u))) {
                     throw new ContentException("achievements.json '" + a.id() + "': unknown unlock '" + u + "'");
                 }
             }

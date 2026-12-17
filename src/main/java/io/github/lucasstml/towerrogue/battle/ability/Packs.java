@@ -26,7 +26,7 @@ final class Packs {
         r.put("feast", p -> new Feast(p.getDouble("radius"), p.getDouble("heal"), p.getDouble("haste")));
         r.put("resurrect", p -> new Resurrect(p.getString("enemy"), p.getInt("max"), p.getDouble("interval")));
         r.put("devour", p -> new Devour(p.getDouble("radius"), p.getDouble("heal"), p.getDouble("interval")));
-        r.put("guarded", p -> new Guarded(p.getDouble("radius"), p.getDouble("reduction")));
+        r.put("guarded", p -> new Guarded(p.getDouble("radius"), p.getDouble("reduction"), p.getBool("others", false)));
         r.put("surge", p -> new Surge(p.getDouble("radius"), p.getDouble("distance"), p.getDouble("interval")));
         r.put("summonAny", p -> new SummonAny(p.getArray("pool").strings(), p.getInt("count", 1), p.getDouble("interval")));
     }
@@ -233,15 +233,17 @@ final class Packs {
         }
     }
 
-    /** Takes much less damage while any minion stands close. Clear the choir first. */
+    /** Takes much less damage while any minion ({@code others}: of another kind) stands close. Clear the choir first. */
     static final class Guarded implements EnemyAbility {
         private final double radius, reduction;
+        private final boolean others;
         private double timer;
         private boolean guarded;
 
-        Guarded(double radius, double reduction) {
+        Guarded(double radius, double reduction, boolean others) {
             this.radius = radius;
             this.reduction = reduction;
+            this.others = others;
         }
 
         @Override
@@ -251,7 +253,7 @@ final class Packs {
             timer += 0.25;
             boolean before = guarded;
             guarded = false;
-            for (Enemy o : near(b, e, radius)) if (!o.boss()) guarded = true;
+            for (Enemy o : near(b, e, radius)) if (!o.boss() && (!others || o.def != e.def)) guarded = true;
             if (guarded != before) b.emit(Fx.text(e.x, e.y - 0.8, guarded ? "GUARDED" : "EXPOSED", 0xF2C14E));
         }
 

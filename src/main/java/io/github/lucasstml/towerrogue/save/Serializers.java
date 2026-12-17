@@ -18,6 +18,7 @@ import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.run.ShopStock;
 
 import java.util.Collection;
+import java.util.Map;
 
 /**
  * Hand-written JSON mapping for saves. Explicit mapping (instead of reflection) keeps the
@@ -25,7 +26,7 @@ import java.util.Collection;
  * {@code version} and branching.
  */
 final class Serializers {
-    static final int RUN_VERSION = 3;
+    static final int RUN_VERSION = 4;
     static final int PROFILE_VERSION = 3;
 
     /** Floors per act of every map saved before version 3. */
@@ -70,6 +71,8 @@ final class Serializers {
                 .put("rarePity", r.rarePity)
                 .put("forgeUses", r.forgeUses)
                 .put("battleCounter", r.battleCounter)
+                .put("battlesBanked", r.battlesBanked)
+                .put("towerXp", longs(r.towerXp))
                 .put("towerPool", strings(r.towerPool))
                 .put("relicPool", strings(r.relicPool))
                 .put("relics", strings(r.relics))
@@ -79,7 +82,14 @@ final class Serializers {
                 .put("eventId", r.eventId)
                 .put("eventResolved", r.eventResolved)
                 .put("eventBattlePending", r.eventBattlePending)
-                .put("eventLog", strings(r.eventLog));
+                .put("eventLog", strings(r.eventLog))
+                .put("pathUnlocks", strings(r.pathUnlocks))
+                .put("route", strings(r.route))
+                .put("doors", strings(r.doors))
+                .put("keys", strings(r.keys))
+                .put("gatekeeperNode", r.gatekeeperNode)
+                .put("lockedDoorNode", r.lockedDoorNode)
+                .put("ending", r.ending);
         JsonObject perks = new JsonObject();
         r.perks.forEach(perks::put);
         o.put("perks", perks);
@@ -178,6 +188,8 @@ final class Serializers {
         r.rarePity = o.getDouble("rarePity", 0);
         r.forgeUses = o.getInt("forgeUses", 0);
         r.battleCounter = o.getInt("battleCounter", 0);
+        r.battlesBanked = o.getInt("battlesBanked", r.battleCounter);
+        readLongs(o.optObject("towerXp"), r.towerXp);
         for (String id : o.getArray("towerPool").strings()) if (content.hasTower(id)) r.towerPool.add(id);
         for (String id : o.getArray("relicPool").strings()) if (content.hasRelic(id)) r.relicPool.add(id);
         for (String id : o.getArray("relics").strings()) {
@@ -192,6 +204,20 @@ final class Serializers {
         r.eventResolved = o.getBool("eventResolved", false);
         r.eventBattlePending = o.getBool("eventBattlePending", false);
         r.eventLog.addAll(o.optArray("eventLog").strings());
+        // Version 4 added the route beyond act 4; older runs have none and keep their act count.
+        r.pathUnlocks.addAll(o.optArray("pathUnlocks").strings());
+        for (String d : o.optArray("route").strings()) {
+            content.paths().door(d);
+            r.route.add(d);
+        }
+        for (String d : o.optArray("doors").strings()) {
+            content.paths().door(d);
+            r.doors.add(d);
+        }
+        r.keys.addAll(o.optArray("keys").strings());
+        r.gatekeeperNode = o.getInt("gatekeeperNode", -1);
+        r.lockedDoorNode = o.getInt("lockedDoorNode", -1);
+        r.ending = o.getString("ending", null);
         JsonObject perks = o.optObject("perks");
         for (String k : perks.keys()) if (content.hasPerk(k)) r.perks.put(k, perks.getInt(k));
 
@@ -254,11 +280,14 @@ final class Serializers {
         p.perks.forEach(perks::put);
         JsonObject mastery = new JsonObject();
         p.mastery.forEach(mastery::put);
+        JsonObject skins = new JsonObject();
+        p.skins.forEach(skins::put);
         JsonArray history = new JsonArray();
         for (Profile.HistoryEntry h : p.history) {
             history.add(new JsonObject().put("seed", h.seed()).put("ascension", h.ascension()).put("won", h.won())
                     .put("act", h.act()).put("floors", h.floors()).put("essence", h.essence()).put("date", h.date()).put("character", h.character())
                     .put("kills", h.kills()).put("damage", h.damage()).put("seconds", h.seconds()));
+            if (h.dev()) history.getObject(history.size() - 1).put("dev", true);
         }
         return new JsonObject()
                 .put("version", PROFILE_VERSION)
@@ -267,6 +296,8 @@ final class Serializers {
                 .put("unlocked", strings(p.unlocked))
                 .put("perks", perks)
                 .put("mastery", mastery)
+                .put("towerXp", longs(p.towerXp))
+                .put("skins", skins)
                 .put("achievements", strings(p.achievements))
                 .put("counters", stats(p.stats))
                 .put("lastCharacter", p.lastCharacter)
@@ -288,6 +319,9 @@ final class Serializers {
         for (String k : perks.keys()) p.perks.put(k, perks.getInt(k));
         JsonObject mastery = o.optObject("mastery");
         for (String k : mastery.keys()) p.mastery.put(k, mastery.getInt(k));
+        readLongs(o.optObject("towerXp"), p.towerXp);
+        JsonObject skins = o.optObject("skins");
+        for (String k : skins.keys()) p.skins.put(k, skins.getInt(k));
         p.achievements.addAll(o.optArray("achievements").strings());
         readStats(o.optObject("counters"), p.stats);
         p.lastCharacter = o.getString("lastCharacter", "warden");
@@ -301,7 +335,8 @@ final class Serializers {
         for (JsonObject h : o.optArray("history").objects()) {
             p.history.add(new Profile.HistoryEntry(h.getString("seed"), h.getInt("ascension"), h.getBool("won", false),
                     h.getInt("act"), h.getInt("floors"), h.getInt("essence"), h.getString("date", ""),
-                    h.getString("character", "warden"), h.getLong("kills", 0), h.getLong("damage", 0), h.getLong("seconds", 0)));
+                    h.getString("character", "warden"), h.getLong("kills", 0), h.getLong("damage", 0), h.getLong("seconds", 0),
+                    h.getBool("dev", false)));
         }
         return p;
     }
@@ -320,6 +355,16 @@ final class Serializers {
         s.max("floors", p.bestFloor);
         // Winning at level N unlocked level N + 1.
         if (p.maxAscension > 0) s.max("ascension.won", p.maxAscension - 1);
+    }
+
+    private static JsonObject longs(Map<String, Long> values) {
+        JsonObject o = new JsonObject();
+        values.forEach(o::put);
+        return o;
+    }
+
+    private static void readLongs(JsonObject o, Map<String, Long> into) {
+        for (String k : o.keys()) into.put(k, o.getLong(k));
     }
 
     private static JsonObject stats(Stats s) {

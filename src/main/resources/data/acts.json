@@ -1,13 +1,15 @@
 // Acts (biomes). A run picks one unlocked biome per act number. Waves are generated procedurally by
 // spending a threat budget: budget = base + perWave * waveIndex + perFloor * floor. Each pool entry has a threat cost.
+// Warded enemies (ability "ward") in a pool are planned separately: see battle/WaveDirector.
 // maps: weights of the road styles (battle/MapStyle; missing = 1). rocks: multiplier for blocked terrain.
+// path: "heaven", "hell" or "true" marks a biome only reached by that route; the random biome roll never picks it.
 [
   {
     "id": "greenwood", "act": 1, "name": "The Greenwood", "subtitle": "Goblins stir beneath the old oaks. The oaks want no part of it.",
-    "floors": 7, "startMana": 160, "hpMult": 1, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
+    "floors": 7, "startMana": 160, "hpMult": 1.35, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
     "maps": { "winding": 3, "straight": 0.6 }, "rocks": 1,
-    "waves": { "normal": 4, "elite": 5, "boss": 6 },
-    "budget": { "base": 9, "perWave": 5, "perFloor": 1.6 },
+    "waves": { "normal": 6, "elite": 7, "boss": 9 },
+    "budget": { "base": 8, "perWave": 3.6, "perFloor": 1.5 },
     "pool": [
       { "enemy": "grunt", "cost": 1, "weight": 10 },
       { "enemy": "runner", "cost": 0.8, "weight": 5, "minWave": 1 },
@@ -15,7 +17,9 @@
       { "enemy": "brute", "cost": 3, "weight": 4, "minWave": 2 },
       { "enemy": "shaman", "cost": 2.5, "weight": 3, "minWave": 2, "minFloor": 2 },
       { "enemy": "shieldbearer", "cost": 2.5, "weight": 3, "minWave": 1, "minFloor": 3 },
-      { "enemy": "broodmother", "cost": 4, "weight": 2, "minWave": 3, "minFloor": 4 }
+      { "enemy": "broodmother", "cost": 4, "weight": 2, "minWave": 3, "minFloor": 4 },
+      { "enemy": "nest_mid", "cost": 2.8, "weight": 3, "minWave": 3, "minFloor": 4 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1, "minWave": 2, "minFloor": 4 }
     ],
     "elites": ["brute", "shieldbearer", "broodmother"],
     "bosses": ["warlord"], "bossEscorts": ["grunt", "runner", "brute"],
@@ -24,10 +28,10 @@
   },
   {
     "id": "hollow", "act": 1, "name": "The Hollow", "subtitle": "Damp, dark and breathing. Wipe your feet on the way out.",
-    "floors": 7, "startMana": 160, "hpMult": 1, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
+    "floors": 7, "startMana": 160, "hpMult": 1.35, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
     "maps": { "snake": 2, "spiral": 1.5, "straight": 0.6 }, "rocks": 1.2,
-    "waves": { "normal": 4, "elite": 5, "boss": 6 },
-    "budget": { "base": 9, "perWave": 5, "perFloor": 1.6 },
+    "waves": { "normal": 6, "elite": 7, "boss": 9 },
+    "budget": { "base": 8, "perWave": 3.6, "perFloor": 1.5 },
     "pool": [
       { "enemy": "sporeling", "cost": 1, "weight": 10 },
       { "enemy": "grunt", "cost": 1, "weight": 3 },
@@ -35,7 +39,10 @@
       { "enemy": "shroomer", "cost": 3, "weight": 4, "minWave": 2 },
       { "enemy": "snail", "cost": 3, "weight": 3, "minWave": 1, "minFloor": 2 },
       { "enemy": "spiderling", "cost": 0.4, "weight": 3, "minWave": 1 },
-      { "enemy": "broodmother", "cost": 4, "weight": 2, "minWave": 3, "minFloor": 4 }
+      { "enemy": "broodmother", "cost": 4, "weight": 2, "minWave": 3, "minFloor": 4 },
+      { "enemy": "nest_mid", "cost": 2.8, "weight": 3, "minWave": 3, "minFloor": 4 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1, "minWave": 2, "minFloor": 4 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1, "minWave": 2, "minFloor": 4 }
     ],
     "elites": ["shroomer", "snail", "broodmother"],
     "bosses": ["mushroom_king"], "bossEscorts": ["sporeling", "moth", "shroomer"],
@@ -44,10 +51,10 @@
   },
   {
     "id": "cemetery", "act": 1, "name": "The Old Cemetery", "subtitle": "Population: rising.", "locked": true,
-    "floors": 7, "startMana": 160, "hpMult": 1, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
+    "floors": 7, "startMana": 160, "hpMult": 1.35, "manaMult": 1, "hpPerFloor": 0.07, "twoLaneChance": 0,
     "maps": { "winding": 1.5, "knot": 1.5, "straight": 0.6 }, "rocks": 1.2,
-    "waves": { "normal": 4, "elite": 5, "boss": 6 },
-    "budget": { "base": 9, "perWave": 5, "perFloor": 1.6 },
+    "waves": { "normal": 6, "elite": 7, "boss": 9 },
+    "budget": { "base": 8, "perWave": 3.6, "perFloor": 1.5 },
     "pool": [
       { "enemy": "skeleton", "cost": 1.2, "weight": 10 },
       { "enemy": "ghoul", "cost": 1.9, "weight": 4, "minWave": 1 },
@@ -55,7 +62,10 @@
       { "enemy": "zombie", "cost": 3, "weight": 5, "minWave": 2 },
       { "enemy": "bat", "cost": 1.5, "weight": 2, "minWave": 1 },
       { "enemy": "runner", "cost": 0.8, "weight": 2, "minWave": 1 },
-      { "enemy": "shaman", "cost": 2.5, "weight": 2, "minWave": 2, "minFloor": 3 }
+      { "enemy": "shaman", "cost": 2.5, "weight": 2, "minWave": 2, "minFloor": 3 },
+      { "enemy": "coffin", "cost": 5.2, "weight": 2.5, "minWave": 4, "minFloor": 4 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1, "minWave": 2, "minFloor": 4 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1, "minWave": 2, "minFloor": 4 }
     ],
     "elites": ["zombie", "ghoul", "shieldbearer"],
     "bosses": ["gravekeeper"], "bossEscorts": ["skeleton", "zombie", "ghoul"],
@@ -64,10 +74,10 @@
   },
   {
     "id": "frostmarch", "act": 2, "name": "The Frostmarch", "subtitle": "Wind, ice, and things that fly.",
-    "floors": 7, "startMana": 230, "hpMult": 1.4, "manaMult": 1.6, "hpPerFloor": 0.07, "twoLaneChance": 0.45,
+    "floors": 7, "startMana": 230, "hpMult": 1.94, "manaMult": 1.6, "hpPerFloor": 0.07, "twoLaneChance": 0.45,
     "maps": { "winding": 2, "merge": 2 }, "rocks": 1,
-    "waves": { "normal": 5, "elite": 5, "boss": 6 },
-    "budget": { "base": 11, "perWave": 5.5, "perFloor": 1.8 },
+    "waves": { "normal": 7, "elite": 8, "boss": 9 },
+    "budget": { "base": 10, "perWave": 4, "perFloor": 1.7 },
     "pool": [
       { "enemy": "grunt", "cost": 1, "weight": 4 },
       { "enemy": "runner", "cost": 0.8, "weight": 5 },
@@ -76,7 +86,12 @@
       { "enemy": "yeti", "cost": 3.2, "weight": 5, "minWave": 1 },
       { "enemy": "frost_drake", "cost": 3, "weight": 4, "minWave": 2 },
       { "enemy": "shieldbearer", "cost": 2.5, "weight": 3 },
-      { "enemy": "ice_golem", "cost": 5, "weight": 3, "minWave": 3, "minFloor": 2 }
+      { "enemy": "ice_golem", "cost": 5, "weight": 3, "minWave": 3, "minFloor": 2 },
+      { "enemy": "nest_big", "cost": 7, "weight": 3.5, "minWave": 3 },
+      { "enemy": "war_wagon", "cost": 6, "weight": 3.5, "minWave": 2, "minFloor": 1 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["yeti", "wraith", "ice_golem"],
     "bosses": ["frost_wyrm"], "bossEscorts": ["wraith", "yeti", "frost_drake"],
@@ -85,10 +100,10 @@
   },
   {
     "id": "ruins", "act": 2, "name": "The Sunken Ruins", "subtitle": "The tide took the city. The city is taking it out on you.", "locked": true,
-    "floors": 7, "startMana": 230, "hpMult": 1.62, "manaMult": 1.6, "hpPerFloor": 0.07, "twoLaneChance": 0.45,
+    "floors": 7, "startMana": 230, "hpMult": 2.24, "manaMult": 1.6, "hpPerFloor": 0.07, "twoLaneChance": 0.45,
     "maps": { "crossroads": 2, "spiral": 1.5 }, "rocks": 1.3,
-    "waves": { "normal": 5, "elite": 5, "boss": 6 },
-    "budget": { "base": 11, "perWave": 5.5, "perFloor": 1.8 },
+    "waves": { "normal": 7, "elite": 8, "boss": 9 },
+    "budget": { "base": 10, "perWave": 4, "perFloor": 1.7 },
     "pool": [
       { "enemy": "fishman", "cost": 1.5, "weight": 9 },
       { "enemy": "spiderling", "cost": 0.4, "weight": 2 },
@@ -97,7 +112,12 @@
       { "enemy": "siren", "cost": 2.9, "weight": 3, "minWave": 1, "minFloor": 1 },
       { "enemy": "bat", "cost": 1.5, "weight": 2 },
       { "enemy": "wraith", "cost": 2.2, "weight": 3, "minWave": 1 },
-      { "enemy": "shieldbearer", "cost": 2.5, "weight": 2 }
+      { "enemy": "shieldbearer", "cost": 2.5, "weight": 2 },
+      { "enemy": "bloat_toad", "cost": 6.5, "weight": 4, "minWave": 2 },
+      { "enemy": "nest_mid", "cost": 2.8, "weight": 2, "minWave": 1 },
+      { "enemy": "rust_idol", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["crab", "siren", "jelly"],
     "bosses": ["drowned_queen"], "bossEscorts": ["fishman", "crab", "jelly"],
@@ -105,11 +125,34 @@
                "rock": "#6f7a78", "accent": "#86c0b0" }
   },
   {
+    "id": "mire", "act": 2, "name": "The Mire", "subtitle": "Every step sinks a little. So does morale.",
+    "floors": 7, "startMana": 230, "hpMult": 2.1, "manaMult": 1.6, "hpPerFloor": 0.07, "twoLaneChance": 0.35,
+    "maps": { "winding": 2, "snake": 1.5, "straight": 0.6 }, "rocks": 1.25,
+    "waves": { "normal": 7, "elite": 8, "boss": 9 },
+    "budget": { "base": 10, "perWave": 4, "perFloor": 1.7 },
+    "pool": [
+      { "enemy": "leech", "cost": 1.8, "weight": 8 },
+      { "enemy": "bog_frog", "cost": 1.6, "weight": 6 },
+      { "enemy": "mosquito", "cost": 1, "weight": 4, "minWave": 1 },
+      { "enemy": "bog_lurker", "cost": 4, "weight": 4, "minWave": 2 },
+      { "enemy": "sporeling", "cost": 1, "weight": 3 },
+      { "enemy": "snail", "cost": 2.8, "weight": 2, "minWave": 1 },
+      { "enemy": "bloat_toad", "cost": 6.5, "weight": 3, "minWave": 2 },
+      { "enemy": "nest_mid", "cost": 2.8, "weight": 2, "minWave": 1 },
+      { "enemy": "rust_idol", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1.5, "minWave": 1 }
+    ],
+    "elites": ["bog_lurker", "leech", "bog_frog"],
+    "bosses": ["bog_hag"], "bossEscorts": ["leech", "bog_frog", "mosquito"],
+    "theme": { "grass": "#4f5a3c", "grassAlt": "#566140", "path": "#6e5f45", "pathEdge": "#4c4130",
+               "rock": "#3f4632", "accent": "#9ab45a" }
+  },
+  {
     "id": "ashen_wastes", "act": 3, "name": "The Ashen Wastes", "subtitle": "The ground itself burns. The locals call it a mild spring.",
-    "floors": 7, "startMana": 340, "hpMult": 2.2, "manaMult": 2.2, "hpPerFloor": 0.07, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 340, "hpMult": 3.15, "manaMult": 2.2, "hpPerFloor": 0.07, "twoLaneChance": 0.6,
     "maps": { "winding": 2, "straight": 0.8 }, "rocks": 1,
-    "waves": { "normal": 5, "elite": 6, "boss": 7 },
-    "budget": { "base": 12, "perWave": 6, "perFloor": 2 },
+    "waves": { "normal": 7, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 4.4, "perFloor": 1.9 },
     "pool": [
       { "enemy": "imp", "cost": 1, "weight": 8 },
       { "enemy": "runner", "cost": 0.8, "weight": 3 },
@@ -117,7 +160,13 @@
       { "enemy": "warlock", "cost": 3.7, "weight": 4, "minWave": 1 },
       { "enemy": "phoenix", "cost": 4.3, "weight": 4, "minWave": 1 },
       { "enemy": "magma_brute", "cost": 5, "weight": 4, "minWave": 2 },
-      { "enemy": "broodmother", "cost": 4, "weight": 2 }
+      { "enemy": "broodmother", "cost": 4, "weight": 2 },
+      { "enemy": "war_wagon", "cost": 6, "weight": 3, "minWave": 1 },
+      { "enemy": "coffin", "cost": 5.2, "weight": 2.5, "minWave": 1 },
+      { "enemy": "nest_big", "cost": 7, "weight": 2, "minWave": 3 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["magma_brute", "warlock", "phoenix"],
     "bosses": ["colossus"], "bossEscorts": ["imp", "warlock", "phoenix"],
@@ -126,10 +175,10 @@
   },
   {
     "id": "foundry", "act": 3, "name": "The Foundry", "subtitle": "Production never stopped. Nobody remembers what it produces.", "locked": true,
-    "floors": 7, "startMana": 340, "hpMult": 2.45, "manaMult": 2.2, "hpPerFloor": 0.07, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 340, "hpMult": 3.49, "manaMult": 2.2, "hpPerFloor": 0.07, "twoLaneChance": 0.6,
     "maps": { "snake": 1.5, "knot": 1.5, "crossroads": 1.5 }, "rocks": 1.2,
-    "waves": { "normal": 5, "elite": 6, "boss": 7 },
-    "budget": { "base": 12, "perWave": 6, "perFloor": 2 },
+    "waves": { "normal": 7, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 4.4, "perFloor": 1.9 },
     "pool": [
       { "enemy": "cogling", "cost": 1.1, "weight": 9 },
       { "enemy": "drone", "cost": 3.2, "weight": 4, "minWave": 1 },
@@ -137,7 +186,13 @@
       { "enemy": "steam_tank", "cost": 4.6, "weight": 5, "minWave": 2 },
       { "enemy": "imp", "cost": 1, "weight": 3 },
       { "enemy": "shieldbearer", "cost": 2.5, "weight": 2 },
-      { "enemy": "warlock", "cost": 3.7, "weight": 2, "minWave": 1 }
+      { "enemy": "warlock", "cost": 3.7, "weight": 2, "minWave": 1 },
+      { "enemy": "hive_golem", "cost": 7, "weight": 3.5, "minWave": 2 },
+      { "enemy": "war_wagon", "cost": 6, "weight": 3, "minWave": 1 },
+      { "enemy": "nest_big", "cost": 7, "weight": 2, "minWave": 3 },
+      { "enemy": "rust_idol", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["steam_tank", "saboteur", "drone"],
     "bosses": ["forge_titan"], "bossEscorts": ["cogling", "drone", "saboteur"],
@@ -145,18 +200,46 @@
                "rock": "#5f6264", "accent": "#d8a04a" }
   },
   {
+    "id": "carnival", "act": 3, "name": "The Carnival", "subtitle": "Admission is free. Leaving costs extra.",
+    "floors": 7, "startMana": 340, "hpMult": 3.9, "manaMult": 2.2, "hpPerFloor": 0.07, "twoLaneChance": 0.55,
+    "maps": { "knot": 2, "spiral": 1.5, "merge": 1.2 }, "rocks": 1,
+    "waves": { "normal": 7, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 4.4, "perFloor": 1.9 },
+    "pool": [
+      { "enemy": "clown", "cost": 2.2, "weight": 7 },
+      { "enemy": "balloon", "cost": 2.6, "weight": 5 },
+      { "enemy": "imp", "cost": 1, "weight": 4 },
+      { "enemy": "mime", "cost": 2.8, "weight": 4, "minWave": 1 },
+      { "enemy": "strongman", "cost": 4.6, "weight": 4, "minWave": 2 },
+      { "enemy": "cogling", "cost": 1.1, "weight": 3 },
+      { "enemy": "war_wagon", "cost": 6, "weight": 3, "minWave": 1 },
+      { "enemy": "nest_big", "cost": 7, "weight": 2, "minWave": 3 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 1.5, "minWave": 1 }
+    ],
+    "elites": ["strongman", "clown", "mime"],
+    "bosses": ["ringmaster"], "bossEscorts": ["clown", "balloon", "mime"],
+    "theme": { "grass": "#5a4848", "grassAlt": "#634f4d", "path": "#8a6a52", "pathEdge": "#5e4636",
+               "rock": "#4a3a40", "accent": "#e0b040" }
+  },
+  {
     "id": "abyss", "act": 4, "name": "The Abyss", "subtitle": "You looked into it. Now it has opinions.",
-    "floors": 7, "startMana": 580, "hpMult": 4.9, "manaMult": 2.8, "hpPerFloor": 0.055, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 580, "hpMult": 11.69, "manaMult": 2.8, "hpPerFloor": 0.055, "twoLaneChance": 0.6,
     "maps": { "spiral": 2, "crossroads": 1.5 }, "rocks": 1.1,
-    "waves": { "normal": 5, "elite": 6, "boss": 7 },
-    "budget": { "base": 11, "perWave": 7.2, "perFloor": 1.8 },
+    "waves": { "normal": 7, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 5, "perFloor": 1.8 },
     "pool": [
       { "enemy": "void_spawn", "cost": 1.8, "weight": 9 },
       { "enemy": "shade", "cost": 2.4, "weight": 5, "minWave": 1 },
       { "enemy": "eyeball", "cost": 3.8, "weight": 4, "minWave": 1 },
       { "enemy": "tentacle", "cost": 4.6, "weight": 5, "minWave": 2 },
       { "enemy": "wraith", "cost": 2.2, "weight": 3 },
-      { "enemy": "warlock", "cost": 3.7, "weight": 2, "minWave": 1 }
+      { "enemy": "warlock", "cost": 3.7, "weight": 2, "minWave": 1 },
+      { "enemy": "void_womb", "cost": 7.5, "weight": 4, "minWave": 2 },
+      { "enemy": "bloat_toad", "cost": 6.5, "weight": 2, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["tentacle", "shade", "eyeball"],
     "bosses": ["abyss_maw"], "bossEscorts": ["void_spawn", "shade", "eyeball"],
@@ -165,10 +248,10 @@
   },
   {
     "id": "cathedral", "act": 4, "name": "The Cathedral", "subtitle": "Service is at dawn. You are the offering.", "locked": true,
-    "floors": 7, "startMana": 580, "hpMult": 4.7, "manaMult": 2.8, "hpPerFloor": 0.055, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 580, "hpMult": 11.23, "manaMult": 2.8, "hpPerFloor": 0.055, "twoLaneChance": 0.6,
     "maps": { "straight": 0.6, "snake": 1.5, "merge": 1.5 }, "rocks": 0.9,
-    "waves": { "normal": 5, "elite": 6, "boss": 7 },
-    "budget": { "base": 11, "perWave": 7.2, "perFloor": 1.8 },
+    "waves": { "normal": 7, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 5, "perFloor": 1.8 },
     "pool": [
       { "enemy": "zealot", "cost": 1.6, "weight": 9 },
       { "enemy": "acolyte", "cost": 3.5, "weight": 4, "minWave": 1 },
@@ -176,7 +259,13 @@
       { "enemy": "paladin", "cost": 5.2, "weight": 5, "minWave": 2 },
       { "enemy": "skeleton", "cost": 1.2, "weight": 2 },
       { "enemy": "shieldbearer", "cost": 2.5, "weight": 2 },
-      { "enemy": "ghoul", "cost": 1.9, "weight": 2 }
+      { "enemy": "ghoul", "cost": 1.9, "weight": 2 },
+      { "enemy": "coffin", "cost": 5.2, "weight": 4, "minWave": 1 },
+      { "enemy": "hive_golem", "cost": 7, "weight": 2.5, "minWave": 2 },
+      { "enemy": "nest_big", "cost": 7, "weight": 2.5, "minWave": 3 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["paladin", "gargoyle", "acolyte"],
     "bosses": ["archbishop"], "bossEscorts": ["zealot", "gargoyle", "paladin"],
@@ -185,10 +274,10 @@
   },
   {
     "id": "heart", "act": 5, "name": "The Heart", "subtitle": "Warm, wet and beating. It knew you would come; it left the light off.",
-    "floors": 7, "startMana": 800, "hpMult": 6.4, "manaMult": 3.4, "hpPerFloor": 0.05, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 800, "hpMult": 22.81, "manaMult": 3.4, "hpPerFloor": 0.05, "twoLaneChance": 0.6,
     "maps": { "spiral": 1.5, "knot": 1.5, "crossroads": 1.5 }, "rocks": 1,
-    "waves": { "normal": 6, "elite": 6, "boss": 7 },
-    "budget": { "base": 11, "perWave": 8.2, "perFloor": 1.7 },
+    "waves": { "normal": 8, "elite": 8, "boss": 10 },
+    "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.7 },
     "pool": [
       { "enemy": "nightmare", "cost": 2, "weight": 9 },
       { "enemy": "parasite", "cost": 2.2, "weight": 4, "minWave": 1 },
@@ -196,11 +285,87 @@
       { "enemy": "clot", "cost": 5, "weight": 5, "minWave": 3 },
       { "enemy": "shade", "cost": 2.4, "weight": 3 },
       { "enemy": "void_spawn", "cost": 1.8, "weight": 3 },
-      { "enemy": "eyeball", "cost": 3.8, "weight": 2, "minWave": 1 }
+      { "enemy": "eyeball", "cost": 3.8, "weight": 2, "minWave": 1 },
+      { "enemy": "void_womb", "cost": 7.5, "weight": 4, "minWave": 2 },
+      { "enemy": "nest_big", "cost": 7, "weight": 2.5, "minWave": 3 },
+      { "enemy": "coffin", "cost": 5.2, "weight": 2, "minWave": 1 },
+      { "enemy": "rust_idol", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 1, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1, "minWave": 1 }
     ],
     "elites": ["clot", "weeper", "nightmare"],
     "bosses": ["heart_of_dread"], "bossEscorts": ["nightmare", "parasite", "clot"],
     "theme": { "grass": "#523237", "grassAlt": "#5a383c", "path": "#7d4a48", "pathEdge": "#55292c",
                "rock": "#3a2226", "accent": "#d0605a" }
+  },
+  {
+    "id": "spire", "act": 5, "name": "The Spire", "subtitle": "The stairs go up forever. Someone up there is counting them.", "path": "heaven",
+    "floors": 7, "startMana": 820, "hpMult": 21, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
+    "maps": { "straight": 0.8, "snake": 1.5, "merge": 1.5 }, "rocks": 0.9,
+    "waves": { "normal": 8, "elite": 9, "boss": 10 },
+    "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.3 },
+    "pool": [
+      { "enemy": "chorister", "cost": 2.8, "weight": 6 },
+      { "enemy": "angel", "cost": 4.2, "weight": 6 },
+      { "enemy": "cherub", "cost": 3, "weight": 4, "minWave": 1 },
+      { "enemy": "virtue", "cost": 5.5, "weight": 4, "minWave": 2 },
+      { "enemy": "zealot", "cost": 1.6, "weight": 4 },
+      { "enemy": "gargoyle", "cost": 3.8, "weight": 2, "minWave": 1 },
+      { "enemy": "paladin", "cost": 5.2, "weight": 2, "minWave": 2 },
+      { "enemy": "hive_golem", "cost": 7, "weight": 2.5, "minWave": 2 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 }
+    ],
+    "elites": ["virtue", "angel", "chorister"],
+    "bosses": ["archon"], "bossEscorts": ["angel", "chorister", "cherub"],
+    "theme": { "grass": "#8a8478", "grassAlt": "#938c7f", "path": "#c8b88e", "pathEdge": "#9a8a64",
+               "rock": "#b0a894", "accent": "#f0d878" }
+  },
+  {
+    "id": "pit", "act": 5, "name": "The Pit", "subtitle": "Down is the only direction left. It was always going to be.", "path": "hell",
+    "floors": 7, "startMana": 820, "hpMult": 23, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
+    "maps": { "spiral": 1.5, "knot": 1.5, "crossroads": 1.5 }, "rocks": 1.1,
+    "waves": { "normal": 8, "elite": 9, "boss": 10 },
+    "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.3 },
+    "pool": [
+      { "enemy": "chain_devil", "cost": 3.4, "weight": 6 },
+      { "enemy": "hellhound", "cost": 3.4, "weight": 5 },
+      { "enemy": "snatcher", "cost": 2.6, "weight": 3, "minWave": 1 },
+      { "enemy": "cinder_bat", "cost": 3.2, "weight": 4, "minWave": 1 },
+      { "enemy": "magma_brute", "cost": 4.5, "weight": 3, "minWave": 2 },
+      { "enemy": "war_wagon", "cost": 6, "weight": 2.5, "minWave": 2 },
+      { "enemy": "wax_widow", "cost": 3.5, "weight": 2, "minWave": 1 },
+      { "enemy": "rubble_knight", "cost": 3.5, "weight": 1.5, "minWave": 1 }
+    ],
+    "elites": ["chain_devil", "hellhound", "snatcher"],
+    "bosses": ["jailer"], "bossEscorts": ["chain_devil", "hellhound", "cinder_bat"],
+    "theme": { "grass": "#4a2a26", "grassAlt": "#522f2a", "path": "#7a3a2a", "pathEdge": "#4e2218",
+               "rock": "#2e1a18", "accent": "#f07030" }
+  },
+  {
+    "id": "margin", "act": 6, "name": "The Margin", "subtitle": "Past the last page, where the notes are kept. Something is still writing.", "path": "true",
+    "floors": 7, "startMana": 1000, "hpMult": 46, "manaMult": 3.8, "hpPerFloor": 0.05, "twoLaneChance": 0.7,
+    "maps": { "winding": 1.5, "knot": 1.5, "crossroads": 1.5, "merge": 1.5 }, "rocks": 1,
+    "waves": { "normal": 8, "elite": 9, "boss": 11 },
+    "budget": { "base": 13, "perWave": 6, "perFloor": 1.9 },
+    "pool": [
+      { "enemy": "ink_blot", "cost": 3, "weight": 6 },
+      { "enemy": "crossed_out", "cost": 3.2, "weight": 6 },
+      { "enemy": "footnote", "cost": 1.4, "weight": 4 },
+      { "enemy": "erratum", "cost": 3, "weight": 4, "minWave": 1 },
+      { "enemy": "paragraph", "cost": 7, "weight": 4, "minWave": 2 },
+      { "enemy": "nightmare", "cost": 2, "weight": 2 },
+      { "enemy": "clot", "cost": 5, "weight": 2, "minWave": 3 },
+      { "enemy": "chain_devil", "cost": 3.4, "weight": 1.5, "minWave": 1 },
+      { "enemy": "chorister", "cost": 2.4, "weight": 1.5, "minWave": 1 },
+      { "enemy": "rust_idol", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "hollow_saint", "cost": 3.5, "weight": 1.5, "minWave": 1 },
+      { "enemy": "glass_knight", "cost": 3.5, "weight": 1, "minWave": 1 }
+    ],
+    "elites": ["paragraph", "crossed_out", "ink_blot"],
+    "bosses": ["the_draft"], "bossEscorts": ["ink_blot", "crossed_out", "erratum"],
+    "theme": { "grass": "#d8d0bc", "grassAlt": "#ded6c2", "path": "#a89c84", "pathEdge": "#857a64",
+               "rock": "#3a3440", "accent": "#c03a3a" }
   }
 ]

@@ -46,6 +46,13 @@ final class Pix {
     }
 
     static void tower(Graphics2D g, TowerDef d, double cx, double cy, double box, double time, boolean dark) {
+        // what is still locked shows the shape it has in the shop, never a skin
+        tower(g, d, dark ? 0 : Art.skin(d), cx, cy, box, time, dark);
+    }
+
+    /** A tower in a given skin (0 = original); a missing skin file shows the original. */
+    static void tower(Graphics2D g, TowerDef d, int skin, double cx, double cy, double box, double time, boolean dark) {
+        if (skin > 0 && sprite(g, "skins/" + d.id() + "_" + skin, 32, cx, cy, box, time, dark, false)) return;
         if (sprite(g, "towers/" + d.id(), 32, cx, cy, box, time, dark, false)) return;
         if (dark) unknown(g, cx, cy, box);
         else Art.tower(g, d, cx, cy, box, -Math.PI / 4, 0, false, time, false);
@@ -139,6 +146,8 @@ final class Pix {
             return a.name() + " (act " + a.act() + " area)";
         }
         if (id.matches("act\\d+")) return "Act " + id.substring(3);
+        java.util.List<String> doors = c.paths().doors().stream().filter(d -> d.requires().equals(id)).map(d -> d.name()).toList();
+        if (!doors.isEmpty()) return String.join(", ", doors) + (doors.size() > 1 ? " (doors)" : " (door)");
         return id;
     }
 

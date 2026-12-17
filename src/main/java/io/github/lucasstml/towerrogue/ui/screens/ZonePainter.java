@@ -18,6 +18,7 @@ final class ZonePainter {
 
     static void paint(PixelBuffer b, Zone z, int tile, double time) {
         if (z.radius <= 0) return; // a timer, not an area
+        if (BattleFx.puddle(b, z, tile, time)) return;
         double x = z.x * tile, y = z.y * tile, r = z.radius * tile * Math.min(1, 0.3 + z.age() * 5);
         double left = z.remainingFraction(), fade = Math.min(1, left * 4);
         int a = (int) (256 * fade);

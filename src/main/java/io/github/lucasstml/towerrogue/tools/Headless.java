@@ -79,7 +79,7 @@ public final class Headless {
                 double hpLost = 0, leaks = 0, minutes = 0;
                 for (int i = 0; i < perConfig; i++) {
                     long seed = Rng.deriveSeed(0xBA1A_CE00L + i, act + ":" + kind);
-                    BattleConfig cfg = sampleConfig(content, seed, act, kind, floor, act + 1);
+                    BattleConfig cfg = sampleConfig(content, seed, act, kind, floor, sampleTowers(act));
                     Battle b = new Battle(content, cfg);
                     run(b, new AutoPlayer(b), null);
                     BattleResult r = b.result();
@@ -88,7 +88,7 @@ public final class Headless {
                     leaks += r.leaks();
                     minutes += r.ticks() * Battle.DT / 60.0;
                 }
-                System.out.printf(Locale.ROOT, "%-3d %-7s %-11d %5.0f%%  %9.1f  %8.1f  %10.1f%n", act, kind, 3 + act,
+                System.out.printf(Locale.ROOT, "%-3d %-7s %-11d %5.0f%%  %9.1f  %8.1f  %10.1f%n", act, kind, 3 + sampleTowers(act),
                         100.0 * wins / perConfig, hpLost / perConfig, leaks / perConfig, minutes / perConfig);
             }
         }
@@ -97,28 +97,42 @@ public final class Headless {
 
     /**
      * A plausible mid-run loadout: the starters plus {@code extraTowers} random unlocked towers,
-     * blueprint tiers rising with the act, random powers and a couple of random common relics.
+     * blueprint tiers rising with the act, random powers and common or uncommon relics. The numbers follow
+     * what bot runs own at their act bosses (about 9 blueprints and 3 relics in act 1, 18 and 9 in act 3).
      */
     static BattleConfig sampleConfig(Content content, long seed, int act, EncounterKind kind, int floor, int extraTowers) {
         Rng rng = Rng.derive(seed, "loadout");
         ActDef biome = Rng.derive(seed, "biome").pick(content.biomes(act));
         Map<String, Integer> bp = new LinkedHashMap<>();
-        for (String id : content.balance().starterTowers) bp.put(id, Math.min(2, act - 1));
+        for (String id : content.balance().starterTowers) bp.put(id, 0);
         List<String> pool = new ArrayList<>();
         for (TowerDef t : content.towers()) if (!bp.containsKey(t.id()) && !t.locked()) pool.add(t.id());
         rng.shuffle(pool);
-        for (int i = 0; i < Math.min(extraTowers, pool.size()); i++) bp.put(pool.get(i), Math.min(2, Math.max(0, act - 2)));
+        for (int i = 0; i < Math.min(extraTowers, pool.size()); i++) bp.put(pool.get(i), 0);
+        List<String> owned = new ArrayList<>(bp.keySet());
+        for (int points = (int) Math.round(2.8 * act), guard = 0; points > 0 && guard < 200; guard++) {
+            String id = rng.pick(owned);
+            if (bp.get(id) < 2) {
+                bp.put(id, bp.get(id) + 1);
+                points--;
+            }
+        }
         List<String> relics = new ArrayList<>();
         List<String> commons = new ArrayList<>();
         content.relics().forEach(r -> {
-            if (r.rarity() == Rarity.COMMON && !r.locked()) commons.add(r.id());
+            if ((r.rarity() == Rarity.COMMON || r.rarity() == Rarity.UNCOMMON) && !r.locked()) commons.add(r.id());
         });
         rng.shuffle(commons);
-        for (int i = 0; i < Math.min(act, commons.size()); i++) relics.add(commons.get(i));
+        for (int i = 0; i < Math.min(3 * act, commons.size()); i++) relics.add(commons.get(i));
         Modifiers mods = new Modifiers();
         RelicEffects.contributeAll(content, relics, mods);
         return new BattleConfig(seed, act, biome.id(), kind, floor, Rng.derive(seed, "boss").pick(biome.bosses()), bp,
                 samplePowers(content, seed, act), mods, RelicEffects.hooksFor(content, relics), 50, 50);
+    }
+
+    /** Blueprints beyond the starters at an act's boss. */
+    static int sampleTowers(int act) {
+        return 6 + (int) Math.round(4.5 * (act - 1));
     }
 
     /** One random unlocked power, two from act 3 on. */

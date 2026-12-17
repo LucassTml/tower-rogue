@@ -18,6 +18,7 @@ public final class Zone {
     private final Consumer<Battle> onEnd;
     private double age;
     private double next;
+    private boolean ended;
 
     public Zone(String id, double x, double y, double radius, int color, double duration, double interval,
                 Consumer<Battle> onTick, Consumer<Battle> onEnd) {
@@ -32,17 +33,27 @@ public final class Zone {
         this.onEnd = onEnd;
     }
 
+    /** Removes the zone at the next update, without its end effect. */
+    public void end() {
+        ended = true;
+    }
+
+    public boolean ended() {
+        return ended || age >= duration;
+    }
+
     public double age() {
         return age;
     }
 
     /** 1 when fresh, 0 when it is about to vanish. */
     public double remainingFraction() {
-        return Math.max(0, 1 - age / duration);
+        return duration <= 0 ? 0 : Math.max(0, 1 - age / duration);
     }
 
     /** Returns false once the zone has expired. */
     boolean update(Battle b, double dt) {
+        if (ended) return false;
         while (next <= age + 1e-9 && next < duration - 1e-9) {
             next += interval;
             onTick.accept(b);

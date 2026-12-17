@@ -239,7 +239,9 @@ final class BattleActions {
                 if (to.equals("random") || to.equals("first")) {
                     b.emit(Fx.line(Fx.Type.CHAIN, c.x(), c.y(), e.x, e.y, type.color));
                 }
-                b.damage(new Hit(null, e, type, dmg + ownPct * e.maxHp * (e.boss() ? 0.25 : 1)));
+                Hit h = new Hit(null, e, type, dmg + ownPct * e.maxHp * (e.boss() ? 0.25 : 1));
+                h.explosive = to.equals("area");
+                b.damage(h);
             }
         };
     }

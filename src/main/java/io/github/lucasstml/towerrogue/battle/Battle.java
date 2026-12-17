@@ -46,6 +46,8 @@ import java.util.function.Consumer;
  */
 public final class Battle {
     public static final double DT = 1.0 / 60.0;
+    /** Towers of one type that can stand at the same time (default of balance.json battle.maxPerType). */
+    public static final int MAX_PER_TYPE = 2;
 
     public enum State { PREP, WAVE, WON, LOST }
 
@@ -75,8 +77,14 @@ public final class Battle {
     private final Targeting targeting = new Targeting();
     private final Synergies synergies;
     private final BattleMap map;
+    private final Arsenal arsenal;
     private final List<WavePlan> waves;
     private final StatusEffects.Caps caps;
+    private final int maxPerType;
+    private final Tuning field;
+    private final double flightSpeed;
+    private final double summonGateGap;
+    private final double bossWarning;
 
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Tower> towers = new ArrayList<>();
@@ -120,6 +128,7 @@ public final class Battle {
     private int bountyMana;
     private double bountyTime;
     private double healCarry;
+    private boolean devInvulnerable;
 
     public Battle(Content content, BattleConfig cfg) {
         this.content = content;
@@ -130,8 +139,15 @@ public final class Battle {
         Rng mapRng = Rng.derive(cfg.seed(), "map");
         Rng waveRng = Rng.derive(cfg.seed(), "waves");
         this.combatRng = Rng.derive(cfg.seed(), "combat");
-        this.map = BattleMap.generate(mapRng, act);
-        this.waves = List.copyOf(WaveDirector.plan(content, act, cfg.kind(), cfg.floor(), cfg.boss(), mods, waveRng, map));
+        this.map = BattleMap.generate(mapRng, act, balance);
+        Tuning tune = Tuning.of(balance, "battle");
+        this.maxPerType = Math.max(1, tune.i("maxPerType", MAX_PER_TYPE));
+        this.summonGateGap = tune.d("summonGateGap", 1.0);
+        this.bossWarning = tune.d("bossWarning", 0.72);
+        this.field = Tuning.of(balance, "battlefield");
+        this.flightSpeed = Tuning.of(balance, "flight").d("speedMult", 1.15);
+        this.arsenal = new Arsenal(content, cfg);
+        this.waves = List.copyOf(WaveDirector.plan(content, act, cfg.kind(), cfg.floor(), cfg.boss(), mods, waveRng, map, arsenal));
         this.aliveByWave = new int[waves.size()];
         this.cleared = new boolean[waves.size()];
         this.synergies = new Synergies(content.synergies());
@@ -145,6 +161,7 @@ public final class Battle {
         for (String p : cfg.powers()) powers.add(content.power(p));
         this.powerCooldown = new double[powers.size()];
         this.tracker = new StatTracker(this, stats);
+        Tower.attachRules(this);
         for (BattleHook hook : cfg.hooks()) hook.attach(this);
     }
 
@@ -182,8 +199,53 @@ public final class Battle {
             }
             case BattleCommand.CastPower p -> castPower(p.slot(), p.x(), p.y());
             case BattleCommand.StartWave w -> startWave();
+            case BattleCommand.ClearObstacle o -> clearObstacle(o.x(), o.y());
+            case BattleCommand.Dev d -> dev(d);
         };
     }
+
+    /** Developer actions; the battle is marked "dev" in its stats. */
+    private boolean dev(BattleCommand.Dev d) {
+        stats.set("dev", 1);
+        switch (d.action()) {
+            case "mana" -> mana = Math.max(0, mana + d.amount());
+            case "hp" -> hp = Math.max(1, Math.min(maxHp, hp + d.amount()));
+            case "invulnerable" -> devInvulnerable = !devInvulnerable;
+            case "spawn" -> {
+                if (!content.hasEnemy(d.arg())) return reject("Unknown enemy");
+                int wave = Math.max(0, Math.min(waves.size() - 1, wavesStarted - 1));
+                List<WavePlan.Spawn> plan = waves.get(wave).spawns();
+                double scale = plan.isEmpty() ? 1 : plan.get(0).hpScale();
+                if (content.enemy(d.arg()).boss()) for (WavePlan.Spawn s : plan) if (content.enemy(s.enemyId()).boss()) scale = s.hpScale();
+                spawn(content.enemy(d.arg()), Math.max(0, d.amount()), 0, List.of(), scale, wave);
+            }
+            case "clear", "win" -> {
+                for (Enemy e : enemies) {
+                    if (!e.alive) continue;
+                    e.alive = false;
+                    aliveByWave[e.wave]--;
+                }
+                for (ActiveWave aw : activeWaves) aw.next = aw.plan.spawns().size();
+                if (d.action().equals("win")) {
+                    for (int i = wavesStarted; i < waves.size(); i++) activeWaves.add(new ActiveWave(i, waves.get(i)));
+                    for (ActiveWave aw : activeWaves) aw.next = aw.plan.spawns().size();
+                    wavesStarted = waves.size();
+                    state = State.WAVE;
+                }
+                checkWaves();
+            }
+            case "lose" -> {
+                hp = 0;
+                state = State.LOST;
+            }
+            default -> {
+                return reject("Unknown dev action");
+            }
+        }
+        return true;
+    }
+
+    public boolean devInvulnerable() { return devInvulnerable; }
 
     private boolean reject(String reason) {
         lastRejection = reason;
@@ -264,6 +326,19 @@ public final class Battle {
         return true;
     }
 
+    private boolean clearObstacle(int x, int y) {
+        String problem = clearProblem(x, y);
+        if (problem != null) return reject(problem);
+        int cost = clearCost();
+        mana -= cost;
+        map.clearRock(x, y);
+        stats.add("rocks.cleared", 1);
+        emit(Fx.at(Fx.Type.DEATH, x + 0.5, y + 0.6, 0.7, act.theme().rock()));
+        emit(Fx.at(Fx.Type.SHOCKWAVE, x + 0.5, y + 0.6, 0.6, act.theme().rock()));
+        emit(Fx.text(x + 0.5, y + 0.2, "-" + cost, 0x5AB0FF));
+        return true;
+    }
+
     private boolean startWave() {
         if (!canStartWave()) return reject("Wave still spawning");
         boolean early = state == State.WAVE;
@@ -284,8 +359,43 @@ public final class Battle {
     public String placementProblem(TowerDef def, int x, int y) {
         if (!map.buildable(x, y)) return "Can't build there";
         if (grid[x][y] != null) return "Tile occupied";
+        if (typeFull(def)) return "Only " + maxPerType + " of each tower";
         if (mana < buildCost(def)) return "Not enough mana";
         return null;
+    }
+
+    /** How many towers of this type are standing. */
+    public int countOf(TowerDef def) {
+        int n = 0;
+        for (Tower t : towers) if (t.def == def) n++;
+        return n;
+    }
+
+    public boolean typeFull(TowerDef def) {
+        return countOf(def) >= maxPerType;
+    }
+
+    /** Towers of one type that can stand at the same time. */
+    public int maxPerType() {
+        return maxPerType;
+    }
+
+    /** Share of its road a boss has walked when the screen starts warning about it. */
+    public double bossWarning() {
+        return bossWarning;
+    }
+
+    /** Why the rock at (x, y) cannot be cleared now, or null if it can. Runes and roads never can. */
+    public String clearProblem(int x, int y) {
+        if (!BattleMap.inBounds(x, y) || map.tile(x, y) != BattleMap.Tile.ROCK) return "Nothing to clear";
+        if (mana < clearCost()) return "Not enough mana";
+        return null;
+    }
+
+    /** Mana the next rock costs: more in later acts and for every rock already cleared in this battle. */
+    public int clearCost() {
+        double base = field.d("clearCost", 25) + field.d("clearCostPerAct", 15) * Math.max(0, act.act() - 1);
+        return (int) Math.round(base * (1 + field.d("clearCostPerCleared", 0.25) * map.obstaclesCleared()) * mods.towerCostMult());
     }
 
     public int buildCost(TowerDef def) {
@@ -333,6 +443,12 @@ public final class Battle {
     /** Stats a tower of this type would have if built now (for tooltips). */
     public StatSheet previewStats(TowerDef def, boolean onRune) {
         return StatSheet.compute(def.base(), collectMods(def, 1, null, onRune));
+    }
+
+    /** Stats a standing tower would have one level higher, or with a branch when {@code branch} is not null. */
+    public StatSheet previewUpgrade(Tower t, TowerDef.Branch branch) {
+        int level = branch == null ? Math.min(t.level + 1, t.def.maxLevel()) : t.level;
+        return StatSheet.compute(t.def.base(), collectMods(t.def, level, branch, t.onRune));
     }
 
     // =================================================================== simulation
@@ -436,20 +552,35 @@ public final class Battle {
         }
     }
 
+    /** For flyers {@code dist} is measured along the straight flight line and mapped onto the enemy's own route. */
     Enemy spawn(EnemyDef def, int lane, double dist, List<AffixDef> affixes, double hpScale, int wave) {
+        return spawn(def, lane, null, dist, affixes, hpScale, wave);
+    }
+
+    /** @param route a flight route to share (a flyer born from a flyer), or null for the lane's road or a route of its own */
+    private Enemy spawn(EnemyDef def, int lane, Lane route, double dist, List<AffixDef> affixes, double hpScale, int wave) {
         Enemy e = new Enemy(nextEnemyId++, def, affixes, wave, hpScale);
-        int li = Math.min(lane, map.laneCount() - 1);
+        int li = Math.max(0, Math.min(lane, map.laneCount() - 1));
         e.laneIndex = li;
-        e.lane = def.flying() ? map.airLanes().get(li) : map.groundLanes().get(li);
+        if (!def.flying()) {
+            e.lane = map.groundLanes().get(li);
+        } else if (route != null) {
+            e.lane = route;
+        } else {
+            // Every flyer wavers along a route of its own, seeded by the battle seed and its id.
+            e.lane = map.flightRoute(li, Rng.derive(cfg.seed(), "flight:" + e.id));
+            dist *= e.lane.length() / map.airLanes().get(li).length();
+        }
         double hpMult = 1, speedMult = 1, armorAdd = 0;
         for (AffixDef a : affixes) {
             hpMult *= a.hpMult();
             speedMult *= a.speedMult();
             armorAdd += a.armorAdd();
         }
-        e.maxHp = e.hp = def.hp() * hpScale * hpMult;
+        // Never zero: a form or copy with no HP would be immortal until hit and breaks HP fractions.
+        e.maxHp = e.hp = Math.max(1, def.hp() * hpScale * hpMult);
         e.armor = def.armor() + armorAdd;
-        e.baseSpeed = def.speed() * speedMult * Math.max(0.2, 1 + mods.enemySpeedPct);
+        e.baseSpeed = def.speed() * speedMult * Math.max(0.2, 1 + mods.enemySpeedPct) * (def.flying() ? flightSpeed : 1);
         e.currentSpeed = e.baseSpeed;
         e.setDist(dist);
         e.lane.positionAt(e.dist, scratch);
@@ -466,17 +597,28 @@ public final class Battle {
 
     /** Spawns minions at the parent's position; they belong to the parent's wave. */
     public void summon(Enemy parent, String enemyId, int count) {
+        summon(parent, enemyId, count, 0);
+    }
+
+    /** @param ahead tiles in front of the parent where the first one lands (never right at the gate) */
+    public void summon(Enemy parent, String enemyId, int count, double ahead) {
         EnemyDef def = content.enemy(enemyId);
+        // A flyer born from a flyer keeps to the parent's route; distances are then measured along it.
+        Lane shared = def.flying() && parent.flying() ? parent.lane : null;
+        Lane line = shared != null ? shared : (def.flying() ? map.airLanes() : map.groundLanes()).get(parent.laneIndex);
         for (int i = 0; i < count; i++) {
             double d;
             if (def.flying() == parent.flying()) {
                 d = parent.dist - 0.25 * i;
             } else if (def.flying()) {
-                d = parent.progress() * map.airLanes().get(parent.laneIndex).length();
+                d = parent.progress() * line.length();
             } else {
-                d = map.groundLanes().get(parent.laneIndex).closestDistance(parent.x, parent.y) - 0.25 * i;
+                d = line.closestDistance(parent.x, parent.y) - 0.25 * i;
             }
-            spawn(def, parent.laneIndex, Math.max(0, d), List.of(), parent.scale, parent.wave);
+            if (ahead > 0) d = Math.max(d, Math.min(d + ahead, line.length() - 3));
+            // Released at the gate (a carrier killed on the doorstep): land a little before it, so it can still be stopped.
+            d = Math.min(d, line.length() - summonGateGap);
+            spawn(def, parent.laneIndex, shared, Math.max(0, d), List.of(), parent.scale, parent.wave);
         }
         emit(Fx.at(Fx.Type.SPAWN, parent.x, parent.y, 0.8, def.color()));
     }
@@ -487,9 +629,10 @@ public final class Battle {
      */
     public Enemy transformBoss(Enemy from, String enemyId, double hpScale) {
         EnemyDef def = content.enemy(enemyId);
-        Lane lane = def.flying() ? map.airLanes().get(from.laneIndex) : map.groundLanes().get(from.laneIndex);
-        double d = def.flying() ? from.progress() * lane.length() : lane.closestDistance(from.x, from.y);
-        Enemy into = spawn(def, from.laneIndex, Math.max(0, d), from.affixes, from.scale * hpScale, from.wave);
+        Lane shared = def.flying() && from.flying() ? from.lane : null;
+        Lane lane = shared != null ? shared : def.flying() ? map.airLanes().get(from.laneIndex) : map.groundLanes().get(from.laneIndex);
+        double d = shared != null ? from.dist : def.flying() ? from.progress() * lane.length() : lane.closestDistance(from.x, from.y);
+        Enemy into = spawn(def, from.laneIndex, shared, Math.max(0, d), from.affixes, from.scale * hpScale, from.wave);
         into.invulnerable = 2.5;
         into.form = from.form + 1;
         emit(new Fx(Fx.Type.TRANSFORM, into.x, into.y, into.x, into.y, 2, def.color(), def.name()));
@@ -561,13 +704,20 @@ public final class Battle {
     }
 
     void strike(Tower src, Enemy e, double dmg, boolean crit, List<OnHitDef> onHit) {
+        strike(src, e, dmg, crit, onHit, src.stats.flag(Stat.EXPLOSIVE));
+    }
+
+    void strike(Tower src, Enemy e, double dmg, boolean crit, List<OnHitDef> onHit, boolean explosive) {
         if (!e.alive) return;
+        dmg = src.beforeStrike(e, dmg);
         double hpPct = src.stats.get(Stat.HP_PCT);
         if (hpPct > 0) dmg += hpPct * e.maxHp * (e.boss() ? 0.2 : 1);
         Hit h = new Hit(src, e, src.def.damageType(), dmg);
         h.crit = crit;
+        h.explosive = explosive;
         h.armorPen = src.stats.get(Stat.ARMOR_PEN);
-        damage(h);
+        boolean landed = damage(h) > 0;
+        if (landed) src.afterStrike(this, e, dmg, explosive);
         if (!e.alive) return;
         for (OnHitDef o : onHit) {
             if (o.chance() >= 1 || combatRng.chance(o.chance())) {
@@ -575,7 +725,8 @@ public final class Battle {
             }
         }
         pushBack(e, src.stats.get(Stat.KNOCKBACK));
-        if (e.hpFraction() < src.stats.get(Stat.EXECUTE)) execute(e, src);
+        // Only a hit that got through executes: a ward that lets this tower's burns in still stops its blows.
+        if (landed && e.hpFraction() < src.stats.get(Stat.EXECUTE)) execute(e, src);
     }
 
     /**
@@ -592,6 +743,13 @@ public final class Battle {
             return 0;
         }
         if (e.hidden > 0 && !h.dot) return 0;
+        if (e.ward != null && !e.ward.lets(h)) {
+            if (!h.dot && tick >= e.immuneShownUntil) {
+                e.immuneShownUntil = tick + 45;
+                emit(Fx.text(e.x, e.y - 0.5, "IMMUNE", 0xBBBBBB));
+            }
+            return 0;
+        }
         for (EnemyAbility ab : e.abilities) ab.onHit(this, e, h);
         bus.publish(h);
         if (!e.alive) return 0; // a hook reacting to this hit already killed it
@@ -679,30 +837,32 @@ public final class Battle {
         if (blast <= 0) return;
         emit(Fx.at(Fx.Type.EXPLOSION, e.x, e.y, 1.2, killer.def.color()));
         for (Enemy o : targeting.inRadius(e.x, e.y, 1.2, killer.hitsAir() ? 2 : 0, enemies)) {
-            damage(new Hit(killer, o, killer.def.damageType(), blast * e.maxHp));
+            damage(Hit.explosion(killer, o, killer.def.damageType(), blast * e.maxHp));
         }
     }
 
     /**
-     * An enemy reached the base. Bosses are not removed: they deal heavy damage and start
-     * another lap, so a boss fight is lost by attrition rather than by a single mistake.
+     * An enemy reached the base. A boss ends the run on the spot: shields and damage caps do not
+     * stop it. Only effects that outlive a fatal leak do, and then the boss starts another lap.
      */
     void leak(Enemy e) {
         if (!e.alive) return;
         leaks++;
         int dmg = Math.max(1, e.def.leak() + (e.elite() ? 1 : 0) + mods.leakDamage);
-        BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, dmg);
+        BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, e.boss() ? Math.max(dmg, hp) : dmg, e.boss());
         bus.publish(ev);
-        if (baseShield > 0 && ev.damage > 0) {
+        if (baseShield > 0 && ev.damage > 0 && !ev.fatal) {
             baseShield--;
-            ev.damage = e.boss() ? ev.damage / 2 : 0;
+            ev.damage = 0;
             emit(Fx.text(e.x, e.y - 0.5, "SHIELDED", 0x8FC8FF));
         }
         bus.publish(new BattleEvents.LeakResolved(ev));
+        if (ev.fatal && !ev.survived()) ev.damage = hp;
+        if (devInvulnerable) ev.damage = 0;
         hp = Math.max(0, hp - ev.damage);
         emit(Fx.at(Fx.Type.LEAK, e.x, e.y, ev.damage, 0xE05561));
         for (EnemyAbility ab : e.abilities) ab.onLeak(this, e);
-        if (e.boss()) {
+        if (e.boss() && hp > 0) {
             e.dist = 0;
             e.lane.positionAt(0, scratch);
             e.x = scratch[0];
@@ -761,9 +921,10 @@ public final class Battle {
         if (e.alive) e.status.holdTime = Math.max(e.status.holdTime, seconds * (e.boss() ? 0.35 : 1));
     }
 
-    /** Kills a non-boss enemy outright (death abilities still work). Returns false if it is immune. */
+    /** Kills a non-boss enemy outright (death abilities still work). Returns false if it is immune or warded. */
     public boolean execute(Enemy e, Tower source) {
         if (!e.alive || e.boss() || e.invulnerable > 0 || e.hidden > 0 || e.hpFloor > 0) return false;
+        if (e.ward != null && (source == null || !e.canBeHurtBy(source))) return false;
         double dealt = e.hp + e.shield;
         totalDamage += dealt;
         if (source != null) source.damageDealt += dealt;
@@ -773,7 +934,7 @@ public final class Battle {
         return true;
     }
 
-    /** The next {@code charges} leaks deal no damage (half damage from bosses). */
+    /** The next {@code charges} leaks deal no damage (bosses walk right through). */
     public void addBaseShield(int charges) {
         baseShield += Math.max(0, charges);
     }
@@ -887,6 +1048,9 @@ public final class Battle {
     public ActDef act() { return act; }
     public EncounterKind kind() { return cfg.kind(); }
     public BattleMap map() { return map; }
+    public Arsenal arsenal() { return arsenal; }
+    /** Kinds of damage the standing towers deal. */
+    public List<Ward.Source> standingSources() { return Arsenal.standing(towers); }
     public State state() { return state; }
     public long tick() { return tick; }
     public double time() { return tick * DT; }

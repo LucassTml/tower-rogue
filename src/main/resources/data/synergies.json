@@ -22,7 +22,7 @@
   { "id": "permafrost", "name": "Permafrost", "tag": "frost",
     "tiers": [
       { "count": 2, "description": "Frost effects +20% stronger.", "mods": [ { "stat": "status_power", "pct": 0.2 } ] },
-      { "count": 4, "description": "Frost effects +20% stronger, last 40% longer; frost damage +40%.",
+      { "count": 3, "description": "Frost effects +20% stronger, last 40% longer; frost damage +40%.",
         "mods": [ { "stat": "status_power", "pct": 0.2 }, { "stat": "status_duration", "pct": 0.4 }, { "stat": "damage", "pct": 0.4 } ] }
     ] },
   { "id": "wildfire", "name": "Wildfire", "tag": "fire",
@@ -34,7 +34,7 @@
   { "id": "blight", "name": "Blight", "tag": "poison",
     "tiers": [
       { "count": 2, "description": "Poison +30% stronger.", "mods": [ { "stat": "status_power", "pct": 0.3 } ] },
-      { "count": 4, "description": "Poison +30% stronger, lasts 50% longer and splashes.",
+      { "count": 3, "description": "Poison +30% stronger, lasts 50% longer and splashes.",
         "mods": [ { "stat": "status_power", "pct": 0.3 }, { "stat": "status_duration", "pct": 0.5 }, { "stat": "splash", "add": 0.5 } ] }
     ] },
   { "id": "conduction", "name": "Conduction", "tag": "arcane",

@@ -16,6 +16,7 @@ import io.github.lucasstml.towerrogue.core.Stats;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 import io.github.lucasstml.towerrogue.meta.MetaProgression;
 import io.github.lucasstml.towerrogue.meta.Profile;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.ui.App;
 import io.github.lucasstml.towerrogue.ui.Draw;
 import io.github.lucasstml.towerrogue.ui.Screen;
@@ -51,6 +52,8 @@ public final class CollectionScreen implements Screen {
     private int tab;
     private double time;
     private double penY;
+    /** Open wardrobe of one tower, or null while the wall of icons shows. */
+    private TowerSkinsView skins;
 
     public CollectionScreen(App app) {
         this.app = app;
@@ -106,7 +109,16 @@ public final class CollectionScreen implements Screen {
         }
         int old = tab;
         tab = MetaUi.tabs(g, ui, labels, tab, LX, 64, 1220);
-        if (tab != old) scroll.reset();
+        if (tab != old) {
+            scroll.reset();
+            skins = null;
+        }
+        if (skins != null) {
+            skins.render(g, ui, LX, Y, 1220, H);
+            for (Item it : pages.get(tab)) if (it.def() == skins.tower()) selected[tab] = it;
+            if (leave || skins.closed()) skins = null;
+            return;
+        }
 
         if (tab == 1) {
             sets(g, ui);
@@ -141,13 +153,23 @@ public final class CollectionScreen implements Screen {
                 if (!scroll.visible(cy, CELL)) continue;
                 boolean hover = ui.hover(x, cy, CELL, CELL), sel = selected[tab] == it;
                 if (hover) selected[tab] = it;
+                if (it.known() && it.def() instanceof TowerDef d && ui.clicked(x, cy, CELL, CELL)) openSkins(d);
                 Draw.fillRound(g, x, cy, s, s, 8, it.known() ? new Color(0, 0, 0, hover || sel ? 60 : 120) : MetaUi.LOCKED);
                 picture(g, it, x + s / 2, cy + s / 2, it.def() instanceof CharacterDef ? 64 : 52, sel);
+                if (it.known() && it.def() instanceof TowerDef d && TowerMastery.level(profile, d.id()) > 1) {
+                    TowerSkinsView.badge(g, TowerMastery.level(profile, d.id()), x + s - 12, cy + s - 12, 11);
+                }
                 Draw.strokeRound(g, x + 1, cy + 1, s - 2, s - 2, 8, sel ? Theme.TEXT : Theme.alpha(it.rim(), it.known() ? 0.75 : 0.35), 2);
             }
             y += (e.getValue().size() + perRow - 1) / perRow * CELL;
         }
         scroll.end(g, ui, blocked);
+    }
+
+    private void openSkins(TowerDef d) {
+        List<TowerDef> known = new ArrayList<>();
+        for (Item it : pages.get(tab)) if (it.known()) known.add((TowerDef) it.def());
+        skins = new TowerSkinsView(app, known, d);
     }
 
     private void picture(Graphics2D g, Item it, double cx, double cy, double box, boolean moving) {
@@ -263,6 +285,12 @@ public final class CollectionScreen implements Screen {
     }
 
     private void tower(Graphics2D g, double x, TowerDef d) {
+        long xp = TowerMastery.xp(profile, d.id());
+        int level = TowerMastery.level(xp);
+        Draw.text(g, "Mastery level " + level, x, penY, Theme.bold(14), Theme.TEXT);
+        Draw.textRight(g, "Click for skins", RX + RW - 20, penY, Theme.font(13), Theme.GOLD);
+        TowerSkinsView.bar(g, x, penY + 9, RW - 40, 12, xp, 0);
+        penY += 44;
         body(g, x, d.description());
         penY += 6;
         for (String l : Widgets.statLines(content, d, 0)) {

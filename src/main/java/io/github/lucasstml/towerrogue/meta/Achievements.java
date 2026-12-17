@@ -110,6 +110,8 @@ public final class Achievements {
                 yield n;
             }
             case "ascension" -> run.ascension;
+            case "keys" -> run.keys.size();
+            case "door" -> run.route.contains(id) ? 1 : 0;
             case "act" -> run.act;
             case "hp" -> run.hp;
             case "gold" -> run.gold;
@@ -143,6 +145,11 @@ public final class Achievements {
                 yield n;
             }
             case "achievements" -> p.achievements.size();
+            case "endings" -> {
+                long n = 0;
+                for (var e : content.paths().endings()) if (p.stats.get("ending." + e.id()) > 0) n++;
+                yield n;
+            }
             case "essence" -> p.totalEssence;
             default -> throw new IllegalArgumentException("unknown meta stat '" + stat + "'");
         };

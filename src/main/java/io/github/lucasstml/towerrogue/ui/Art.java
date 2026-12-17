@@ -28,13 +28,31 @@ import java.util.Map;
 public final class Art {
     private static final Map<String, Strip> TOWERS = new HashMap<>(), ENEMIES = new HashMap<>(), SHOTS = new HashMap<>();
 
+    /** Equipped skin per tower id; the live map of the profile, so a change shows at once. */
+    private static Map<String, Integer> skins = Map.of();
+
     private Art() {
+    }
+
+    public static void useSkins(Map<String, Integer> equipped) {
+        skins = equipped;
+    }
+
+    public static int skin(TowerDef def) {
+        return skins.getOrDefault(def.id(), 0);
     }
 
     // ================================================================== sprites
 
-    /** 32x40, base at the bottom of the frame. */
+    /** 32x40, base at the bottom of the frame, in the equipped skin. */
     public static Strip towerStrip(TowerDef def) {
+        return towerStrip(def, skin(def));
+    }
+
+    /** @param skin 0 for the original look; a skin without a file also shows the original */
+    public static Strip towerStrip(TowerDef def, int skin) {
+        Strip look = skinStrip(def, skin, "");
+        if (look != null) return look;
         return TOWERS.computeIfAbsent(def.id(), id -> {
             Strip s = Strip.load("towers/" + id, 32);
             return s != null ? s : Strip.paint("tower/" + id, 32, 40, 4, (g, f) -> {
@@ -46,7 +64,17 @@ public final class Art {
 
     /** Frames shown right after a shot, or null. */
     public static Strip towerFireStrip(TowerDef def) {
+        return towerFireStrip(def, skin(def));
+    }
+
+    public static Strip towerFireStrip(TowerDef def, int skin) {
+        // A skin without its own fire frames keeps still rather than flashing the original look.
+        if (skinStrip(def, skin, "") != null) return skinStrip(def, skin, "_fire");
         return Strip.load("towers/" + def.id() + "_fire", 32);
+    }
+
+    private static Strip skinStrip(TowerDef def, int skin, String suffix) {
+        return skin <= 0 ? null : Strip.load("skins/" + def.id() + "_" + skin + suffix, 32);
     }
 
     /** 24x24 (48x48 for bosses), facing right. */

@@ -141,8 +141,8 @@ final class BossMoments {
         int left = x + 54, inner = (int) w - 62;
         String name = e.def.name();
         int pips = e.form + 1, pipW = e.form > 0 ? pips * 12 + 8 : 0;
-        boolean immune = e.invulnerable > 0;
-        String state = immune ? "IMMUNE" : w > 300 ? Widgets.big(e.hp) + " / " + Widgets.big(e.maxHp) : Math.round(e.hpFraction() * 100) + "%";
+        boolean immune = e.invulnerable > 0 || e.ward() != null;
+        String state = e.invulnerable > 0 ? "IMMUNE" : e.ward() != null ? e.ward().describe().toUpperCase(java.util.Locale.ROOT) : e.progress() > 0.72 ? "AT THE GATE!" : w > 300 ? Widgets.big(e.hp) + " / " + Widgets.big(e.maxHp) : Math.round(e.hpFraction() * 100) + "%";
         double sw = Draw.width(g, state, Theme.bold(12));
         Draw.textLeftMid(g, Draw.ellipsize(g, name, Theme.bold(14), inner - pipW - sw - 10), left, y + 14, Theme.bold(14), new Color(0xF4E4D0));
         double nw = Math.min(inner - pipW - sw - 10, Draw.width(g, name, Theme.bold(14)));
@@ -158,7 +158,8 @@ final class BossMoments {
         for (int k = 1; k < 4; k++) rect(g, left + inner * k / 4, ty, 2, th, 0x1B1018);
         if (e.maxShield > 0 && e.shield > 0) rect(g, left, ty, (int) (inner * Math.min(1, e.shield / e.maxShield)), 4, 0x6AC0FF);
         g.setComposite(old);
-        if (e.form > 0 && ui.hover(x, y, w, h)) ui.tooltip(name, Theme.BOSS, List.of("Form " + pips + " of this boss."));
+        if (ui.hover(x, y, w, h)) ui.tooltip(name, Theme.BOSS, e.form > 0 ? List.of("Form " + pips + " of this boss.", "If it reaches your castle, the run is over.")
+                : List.of("If it reaches your castle, the run is over."));
     }
 
     private static void pip(Graphics2D g, int x, int y) {

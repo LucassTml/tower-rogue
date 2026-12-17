@@ -1,12 +1,13 @@
 // Active abilities. Effect types live in battle/power/Powers.java.
 // Effects use the power's radius unless they set "radius" (or "global": true). Amounts grow by "perAct" each act and
 // with power strength. "zone" repeats its "effects" every "interval" seconds and plays "end" once; "strikes" hits
-// "count" random enemies, one every "interval". Cooldowns only recharge while a wave is running.
+// "count" random enemies, one every "interval". "explosive": true marks blasts, the only thing some warded enemies feel.
+// Cooldowns only recharge while a wave is running.
 [
   // ---------------- common ----------------
   { "id": "meteor", "name": "Meteor", "rarity": "common", "color": "#ff8a3d", "targeted": true, "radius": 1.5, "cooldown": 35,
     "description": "Drops a meteor: heavy fire damage and burning survivors.",
-    "effects": [ { "type": "damage", "damageType": "fire", "amount": 60, "perAct": 60 },
+    "effects": [ { "type": "damage", "explosive": true, "damageType": "fire", "amount": 60, "perAct": 60 },
                  { "type": "status", "status": "burn", "magnitude": 4, "perAct": 4, "duration": 3, "stacks": 2 } ] },
   { "id": "frostnova", "name": "Frost Nova", "rarity": "common", "color": "#7fd4ff", "targeted": true, "radius": 1.9, "cooldown": 40,
     "description": "Freezes enemies for 1.5s, then slows them by half. Physical hits SHATTER the frozen.",
@@ -77,14 +78,14 @@
     "effects": [ { "type": "zone", "seconds": 4, "interval": 0.1,
                    "effects": [ { "type": "pull", "tiles": 0.3 },
                                 { "type": "damage", "damageType": "arcane", "amount": 3, "perAct": 3 } ],
-                   "end": [ { "type": "damage", "radius": 1.7, "damageType": "arcane", "amount": 160, "perAct": 160 } ] } ] },
+                   "end": [ { "type": "damage", "explosive": true, "radius": 1.7, "damageType": "arcane", "amount": 160, "perAct": 160 } ] } ] },
   { "id": "aegisdome", "name": "Aegis Dome", "rarity": "epic", "color": "#8fc8ff", "targeted": false, "cooldown": 90,
-    "description": "Shields the base: the next 4 leaks deal no damage (bosses: halved). Repairs 2 HP.",
+    "description": "Shields the base: the next 4 leaks deal no damage. Bosses walk right through it. Repairs 2 HP.",
     "effects": [ { "type": "shield", "charges": 4 }, { "type": "heal", "amount": 2 } ] },
   { "id": "starfall", "name": "Starfall", "rarity": "epic", "color": "#ffe9a0", "targeted": false, "cooldown": 75, "locked": true, "unlockCost": 100,
     "description": "16 stars crash down on random enemies.",
     "effects": [ { "type": "strikes", "count": 16, "interval": 0.22,
-                   "effects": [ { "type": "damage", "radius": 1.0, "damageType": "arcane", "amount": 42, "perAct": 45 } ] } ] },
+                   "effects": [ { "type": "damage", "explosive": true, "radius": 1.0, "damageType": "arcane", "amount": 42, "perAct": 45 } ] } ] },
 
   // ---------------- legendary ----------------
   { "id": "armageddon", "name": "Armageddon", "rarity": "legendary", "color": "#ff3b1f", "targeted": false, "cooldown": 110, "locked": true,
@@ -92,7 +93,7 @@
     "effects": [ { "type": "damage", "global": true, "damageType": "fire", "amount": 30, "perAct": 30, "hpPct": 0.25 },
                  { "type": "status", "global": true, "status": "burn", "magnitude": 6, "perAct": 6, "duration": 5, "stacks": 3 },
                  { "type": "strikes", "count": 12, "interval": 0.3,
-                   "effects": [ { "type": "damage", "radius": 1.6, "damageType": "fire", "amount": 70, "perAct": 70 } ] } ] },
+                   "effects": [ { "type": "damage", "explosive": true, "radius": 1.6, "damageType": "fire", "amount": 70, "perAct": 70 } ] } ] },
   { "id": "wish", "name": "Wish", "rarity": "legendary", "color": "#ffc8f0", "targeted": false, "cooldown": 100, "locked": true,
     "description": "Something wonderful happens. You do not get to choose what.",
     "effects": [ { "type": "wish", "options": [
@@ -100,7 +101,7 @@
       { "weight": 3, "text": "A WISH FOR MERCY", "effects": [ { "type": "heal", "amount": 12, "perAct": 2 }, { "type": "shield", "charges": 2 } ] },
       { "weight": 3, "text": "A WISH FOR FURY", "effects": [ { "type": "boost", "global": true, "damage": 1.0, "speed": 1.0, "seconds": 12 } ] },
       { "weight": 3, "text": "A WISH FOR RUIN", "effects": [ { "type": "strikes", "count": 24, "interval": 0.18,
-          "effects": [ { "type": "damage", "radius": 1.3, "damageType": "arcane", "amount": 60, "perAct": 60 } ] } ] },
+          "effects": [ { "type": "damage", "explosive": true, "radius": 1.3, "damageType": "arcane", "amount": 60, "perAct": 60 } ] } ] },
       { "weight": 2, "text": "A WISH FOR TIME", "effects": [ { "type": "hold", "global": true, "seconds": 6 }, { "type": "push", "global": true, "tiles": 4 } ] },
       { "weight": 2, "text": "A WISH FOR SILENCE", "effects": [ { "type": "execute", "global": true, "below": 0.6 },
           { "type": "damage", "global": true, "damageType": "arcane", "amount": 40, "perAct": 40, "hpPct": 0.35 } ] } ] } ] }

@@ -1,4 +1,4 @@
-# Documentação Técnica — Tower Rogue
+# Documentação Técnica — Twice Cursed
 
 Este documento explica **o que** o jogo faz, **como** cada sistema foi implementado e, principalmente, **por que** cada decisão foi tomada. Ele acompanha o código: os nomes de classes citados existem em `src/main/java/io/github/lucasstml/towerrogue/`.
 
@@ -30,7 +30,7 @@ Este documento explica **o que** o jogo faz, **como** cada sistema foi implement
 | Dependências | nenhuma — só a biblioteca padrão (Swing/AWT/Java2D) |
 | Tamanho | ~10,4 mil linhas de Java em 98 arquivos + ~730 linhas de conteúdo JSON |
 | Build | `build.ps1` / `build.sh` (javac + jar) |
-| Execução | `java -jar build/TowerRogue.jar` ou `java -cp build/classes ...Main` |
+| Execução | `java -jar build/TwiceCursed.jar` ou `java -cp build/classes ...Main` |
 
 Objetivos do projeto, em ordem de prioridade:
 

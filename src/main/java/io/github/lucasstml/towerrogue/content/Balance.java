@@ -52,6 +52,8 @@ public final class Balance {
     public final int essenceWin;
     public final double essenceAscensionBonus;
     public final List<AscensionLevel> ascension;
+    /** The whole file: systems read their own sections from it with defaults ({@link #section}). */
+    public final JsonObject raw;
 
     public record AscensionLevel(int level, String text, JsonObject effects) {
     }
@@ -122,6 +124,12 @@ public final class Balance {
             asc.add(new AscensionLevel(a.getInt("level"), a.getString("text"), a.getObject("effects")));
         }
         ascension = List.copyOf(asc);
+        raw = o;
+    }
+
+    /** A tuning section of balance.json, or an empty object when it is absent (every key then keeps its default). */
+    public JsonObject section(String name) {
+        return raw.optObject(name);
     }
 
     /** Sum of one ascension effect over levels 1..level. */

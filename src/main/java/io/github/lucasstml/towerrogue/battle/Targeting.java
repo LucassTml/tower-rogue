@@ -43,8 +43,16 @@ public final class Targeting {
             case WEAKEST -> Comparator.comparingDouble((Enemy e) -> e.hp + e.shield);
             case CLOSEST -> Comparator.comparingDouble((Enemy e) -> (e.x - t.x()) * (e.x - t.x()) + (e.y - t.y()) * (e.y - t.y()));
         };
-        // Invulnerable enemies go last so towers don't waste shots on a phasing boss.
-        return Comparator.comparing((Enemy e) -> e.invulnerable > 0).thenComparing(c).thenComparingInt(e -> e.id);
+        // Whatever it cannot hurt goes last, so towers don't waste shots on a phasing boss or a warded enemy.
+        return Comparator.comparing((Enemy e) -> !e.canBeHurtBy(t)).thenComparing(c).thenComparingInt(e -> e.id);
+    }
+
+    /** The closest enemy a tower can hurt, or simply the closest one if there is none. */
+    Enemy nearestFor(Tower t, double x, double y, double range, List<Enemy> exclude, List<Enemy> enemies) {
+        List<Enemy> skip = new ArrayList<>(exclude);
+        for (Enemy e : enemies) if (e.ward != null && !e.canBeHurtBy(t)) skip.add(e);
+        Enemy best = nearestExcept(x, y, range, t.hitsAir(), skip, enemies);
+        return best != null || skip.size() == exclude.size() ? best : nearestExcept(x, y, range, t.hitsAir(), exclude, enemies);
     }
 
     public Enemy nearestExcept(double x, double y, double range, boolean hitAir, List<Enemy> exclude, List<Enemy> enemies) {

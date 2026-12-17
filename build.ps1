@@ -1,24 +1,27 @@
-# Builds build\TowerRogue.jar with nothing but a JDK (21 or newer).
+# Builds TwiceCursed.jar with nothing but a JDK (21 or newer).
+# Usage: .\build.ps1 [-Out output-dir]   (default: build)
+param([string]$Out = 'build')
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+Set-Location -LiteralPath $PSScriptRoot
 
-if (Test-Path build) { Remove-Item -Recurse -Force build }
-New-Item -ItemType Directory -Force build\classes | Out-Null
+if (Test-Path -LiteralPath "$Out\classes") { Remove-Item -Recurse -Force -LiteralPath "$Out\classes" }
+New-Item -ItemType Directory -Force "$Out\classes" | Out-Null
+# Relative names keep accents in the path of this folder out of the list, which javac would misread.
 Get-ChildItem -Recurse src\main\java -Filter *.java |
-    ForEach-Object { '"' + ($_.FullName -replace '\\', '/') + '"' } |
-    Set-Content -Encoding ascii build\sources.txt
-javac --release 21 -encoding UTF-8 -d build\classes '@build\sources.txt'
+    ForEach-Object { '"' + ((Resolve-Path -Relative -LiteralPath $_.FullName) -replace '\\', '/') + '"' } |
+    Set-Content -Encoding ascii -LiteralPath "$Out\sources.txt"
+javac --release 21 -encoding UTF-8 -d "$Out\classes" "@$Out\sources.txt"
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
-Copy-Item -Recurse src\main\resources\* build\classes\
+Copy-Item -Recurse src\main\resources\* "$Out\classes\"
 if (-not (Get-Command jar -ErrorAction SilentlyContinue)) {
-    Write-Host "Compiled to build\classes ('jar' tool not on PATH, skipping the jar)."
-    Write-Host "Play: java -cp build\classes io.github.lucasstml.towerrogue.Main"
+    Write-Host "Compiled to $Out\classes ('jar' tool not on PATH, skipping the jar)."
+    Write-Host "Play: java -cp $Out\classes io.github.lucasstml.towerrogue.Main"
     exit 0
 }
-jar --create --file build\TowerRogue.jar --main-class io.github.lucasstml.towerrogue.Main -C build\classes .
+jar --create --file "$Out\TwiceCursed.jar" --main-class io.github.lucasstml.towerrogue.Main -C "$Out\classes" .
 if ($LASTEXITCODE -ne 0) { throw "jar failed" }
 
-Write-Host "Built build\TowerRogue.jar"
-Write-Host "Play:                java -jar build\TowerRogue.jar"
-Write-Host "Determinism check:   java -jar build\TowerRogue.jar --verify-determinism"
-Write-Host "Balance report:      java -jar build\TowerRogue.jar --balance-report 20"
+Write-Host "Built $Out\TwiceCursed.jar"
+Write-Host "Play:                java -jar $Out\TwiceCursed.jar"
+Write-Host "Determinism check:   java -jar $Out\TwiceCursed.jar --verify-determinism"
+Write-Host "Balance report:      java -jar $Out\TwiceCursed.jar --balance-report 20"

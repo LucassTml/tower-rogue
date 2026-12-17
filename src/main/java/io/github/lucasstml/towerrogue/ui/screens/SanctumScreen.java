@@ -308,6 +308,7 @@ public final class SanctumScreen implements Screen {
                 Draw.textLeftMid(g, e.won() ? "Victory" : "Act " + e.act(), x + 290, cy, Theme.bold(14), e.won() ? Theme.GOLD : Theme.TEXT_DIM);
                 Draw.textLeftMid(g, e.floors() + " floors", x + 370, cy, Theme.font(13), Theme.TEXT_DIM);
                 Draw.textLeftMid(g, e.ascension() > 0 ? "Asc. " + e.ascension() : "", x + 450, cy, Theme.font(13), Theme.BOSS);
+                if (e.dev()) Draw.textLeftMid(g, "dev", x + 490, cy, Theme.bold(12), Theme.BAD);
                 Draw.textLeftMid(g, "+" + e.essence(), x + 520, cy, Theme.font(13), MetaUi.ESSENCE);
                 Draw.textLeftMid(g, e.date(), x + 580, cy, Theme.font(13), Theme.TEXT_FAINT);
                 Draw.textRight(g, e.seed(), x + w - 42, cy + 5, Theme.font(12), Theme.TEXT_FAINT);

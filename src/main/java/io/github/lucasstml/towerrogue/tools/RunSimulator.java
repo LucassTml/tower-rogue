@@ -10,6 +10,7 @@ import io.github.lucasstml.towerrogue.meta.Achievements;
 import io.github.lucasstml.towerrogue.meta.MetaProgression;
 import io.github.lucasstml.towerrogue.meta.Profile;
 import io.github.lucasstml.towerrogue.meta.Reachability;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.run.RewardOption;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunMap;
@@ -36,7 +37,7 @@ import java.util.TreeMap;
  *
  * <p>Options as system properties: {@code -Dsim.acts=3} caps the run length, {@code -Dsim.ascension=n}
  * fixes the Ascension level (default 0; "climb" lets each hero climb as it wins) and
- * {@code -Dsim.mastery=n} gives every hero that mastery level.
+ * {@code -Dsim.mastery=n} gives every hero that mastery level. {@code -Dsim.towers=true} prints tower XP per run.
  */
 public final class RunSimulator {
     private RunSimulator() {
@@ -63,9 +64,11 @@ public final class RunSimulator {
                 if (acts < 4) p.unlocked.remove("act4");
                 if (!ascension.equals("climb")) p.maxAscension = Integer.parseInt(ascension);
                 RunState s = play(content, p, Rng.deriveSeed(i, "sim:" + hero.id()), hero.id(), saves);
+                if (Boolean.getBoolean("sim.towers")) printMastery(p, s, i + 1);
                 if (s.phase == RunPhase.VICTORY) wins++;
                 else deaths.add("act " + s.act + " " + s.battleKind, 1);
                 for (int a = 1; a <= 5; a++) if (s.stats.get("boss.act" + a) > 0) cleared[a]++;
+                if (s.ending != null) deaths.add("ending " + s.ending, 1);
                 floors += s.floorsCleared;
                 minutes += s.stats.get("seconds") / 60.0;
                 essence += MetaProgression.essenceFor(content.balance(), s);
@@ -78,6 +81,17 @@ public final class RunSimulator {
         }
         System.out.println("deaths: " + deaths.view());
         return 0;
+    }
+
+    /** Tower XP of a run and how far its regulars (standing in most waves) have come in the profile. */
+    private static void printMastery(Profile p, RunState s, int runNo) {
+        StringBuilder b = new StringBuilder();
+        long waves = s.stats.get("waves.cleared");
+        s.towerXp.forEach((id, xp) -> {
+            boolean regular = s.stats.get("waves.tower." + id) >= waves * 0.5;
+            b.append(regular ? "  *" : "  ").append(id).append(" +").append(xp).append(" lv").append(TowerMastery.level(p, id));
+        });
+        System.out.println("  run " + runNo + " act " + s.act + ", " + waves + " waves:" + b);
     }
 
     /** {@code --check-progression}: unlock reachability and the guarantees of the map generator. */
@@ -138,6 +152,7 @@ public final class RunSimulator {
         c.acts().forEach(t -> p.unlocked.add(t.id()));
         p.unlocked.add("act4");
         p.unlocked.add("act5");
+        p.unlocked.addAll(c.paths().unlocks());
     }
 
     /** Plays one run to the end, saving and reloading at every step to prove saves are complete. */
@@ -154,6 +169,7 @@ public final class RunSimulator {
             if (!before.equals(Files.readString(file))) throw new IllegalStateException("run save changed on reload (seed " + seed + ")");
             run = new RunController(content, back);
             step(content, run, rng);
+            TowerMastery.bank(content, p, run.state());
             if (!run.state().phase.finished()) Achievements.check(content, p, run.state(), false);
         }
         MetaProgression.recordRun(content, p, run.state());
@@ -172,7 +188,7 @@ public final class RunSimulator {
             }
             case MAP -> {
                 List<RunMap.Node> next = run.reachableNodes();
-                run.chooseNode(rng.pick(next).id);
+                run.chooseNode(rng.pick(io.github.lucasstml.towerrogue.run.Paths.towardSecrets(run, next)).id);
             }
             case BATTLE -> {
                 Battle b = new Battle(content, run.battleConfig());
@@ -202,6 +218,10 @@ public final class RunSimulator {
                     if (!run.choiceAvailable(choices.get(c))) c = choices.size() - 1;
                     run.chooseEvent(c);
                 }
+            }
+            case CROSSROADS -> { // the bot takes a random open door, so simulations cover the paths
+                List<String> open = run.openDoors();
+                run.chooseDoor(open.isEmpty() ? io.github.lucasstml.towerrogue.run.Paths.LEAVE : rng.pick(open));
             }
             default -> { }
         }

@@ -13,7 +13,67 @@
     "poisonMaxStacks": 10,
     "shredMaxStacks": 5,
     // Rune tiles are rare glowing tiles that empower the tower built on them.
-    "runeTileMods": [ { "stat": "range", "pct": 0.2 }, { "stat": "damage", "pct": 0.15 } ]
+    "runeTileMods": [ { "stat": "range", "pct": 0.2 }, { "stat": "damage", "pct": 0.15 } ],
+    // Towers of one type that can stand at the same time.
+    "maxPerType": 2,
+    // Minions released at the gate land at least this many tiles before it, so they can still be stopped.
+    "summonGateGap": 1.0,
+    // The boss warning shows once a boss has walked this share of its road.
+    "bossWarning": 0.72
+  },
+
+  // The battlefield: rocks, runes and the price of clearing a rock with mana.
+  "battlefield": {
+    // Chance that a free tile becomes a rock (next to the road / farther away), times the biome's "rocks",
+    // a per-map roll in densityRoll and the style factor. Never above rockChanceMax.
+    "rockNear": 0.055, "rockFar": 0.165, "rockChanceMax": 0.45, "densityRoll": [0.4, 1.9],
+    "styleRocks": { "winding": 1, "snake": 0.9, "straight": 1.5, "spiral": 1.1, "knot": 1.05, "merge": 1, "crossroads": 0.95 },
+    // Chance that a rock grows a neighbour (boulder fields instead of lone pebbles).
+    "styleClumps": { "winding": 0.12, "snake": 0.04, "straight": 0.25, "spiral": 0.1, "knot": 0.12, "merge": 0.12, "crossroads": 0.08 },
+    // Free tiles next to the road that always stay: rocks there are removed until there are this many.
+    "minBuildableNearRoad": 30,
+    "runes": [1, 4], "straightExtraRunes": 2,
+    // Clearing a rock: (clearCost + clearCostPerAct * (act - 1)) * (1 + clearCostPerCleared * rocks already cleared this battle).
+    "clearCost": 25, "clearCostPerAct": 15, "clearCostPerCleared": 0.25
+  },
+
+  // Flyers take a smooth wavering route to the castle, different for each one.
+  "flight": {
+    // Route length / straight line, and how many gentle bends.
+    "lengthRatio": [1.3, 1.6], "bends": [2, 4],
+    // Speed of flyers (makes up for the longer route).
+    "speedMult": 1.15
+  },
+
+  // How waves are put together (see WaveDirector).
+  "waves": {
+    "firstSpawn": 0.5, "hpPerWave": 0.025,
+    // Budget multipliers: elite fights, waves that also bring elites, and the waves before the boss per act.
+    "eliteBudget": 1.1, "eliteWaveBudget": 0.6, "bossPrewaves": [0.68, 0.7, 0.65, 0.84, 1.0],
+    // Boss wave: escorts before (share of the budget), the boss this many seconds later, escorts after.
+    "bossEscortsBefore": 0.3, "bossDelay": 2, "bossEscortsAfter": 0.25, "bossEscortsAfterDelay": 7,
+    // Elites in the last wave of an elite fight, plus one more from this floor on.
+    "lastWaveElites": 1, "extraEliteFloor": 4,
+    // Group sizes by enemy cost (5+, 3+, cheaper), spacing 0.6 / speed seconds clamped to spacingRange, and the pause between groups.
+    "groupBig": [1, 2], "groupMedium": [1, 3], "groupSmall": [3, 7],
+    "spacing": 0.6, "spacingRange": [0.28, 1.1], "groupGap": [0.3, 0.9],
+    // Seconds after a warded enemy (longer for the first one of the battle).
+    "wardGapFirst": 4, "wardGap": 1.8
+  },
+
+  // Tower mastery (meta): total XP at which levels 1..10 begin, and the XP a battle pays per tower type for
+  // each wave it stood (support/economy towers more), its damage share of cleared waves, kills, levels and branches.
+  "mastery": {
+    "levels": [0, 260, 650, 1050, 1500, 2000, 2700, 3500, 4300, 5200],
+    "perWave": 1.5, "perWaveSupport": 2.2, "perWaveOfDamage": 2, "perKill": 0.05, "perLevel": 1, "perBranch": 3
+  },
+
+  // Warded enemies are planned only when the towers owned can answer them.
+  "wards": {
+    // Chance that a battle has warded enemies, per act (the last value for later acts).
+    "chance": [0.35, 0.55, 0.65, 0.7, 0.7],
+    // Least answer strength needed, and how many come: 1 + strength * perStrength (perStrengthAct1 in act 1).
+    "minStrength": 0.5, "perStrength": 1.3, "perStrengthAct1": 0.6
   },
 
   // Blueprint tiers are permanent (for the run) upgrades of a tower type: Mk II, Mk III.
@@ -26,7 +86,7 @@
   "run": {
     "restHealPct": 0.3,
     // Healing (fraction of missing HP) when moving to the next act.
-    "actHealPct": 0.5,
+    "actHealPct": 0.7,
     // Chance that an act starts under a random omen (curse or blessing).
     "omenChance": 0.6
   },

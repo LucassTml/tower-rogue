@@ -2,6 +2,8 @@ package io.github.lucasstml.towerrogue.ui.screens;
 
 import io.github.lucasstml.towerrogue.content.AchievementDef;
 import io.github.lucasstml.towerrogue.content.Content;
+import io.github.lucasstml.towerrogue.content.TowerDef;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.ui.Draw;
 import io.github.lucasstml.towerrogue.ui.Input;
 import io.github.lucasstml.towerrogue.ui.Theme;
@@ -14,25 +16,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * "Achievement unlocked" cards stacked in the bottom-left corner, above every screen. They never
+ * "Achievement unlocked" and "new skin" cards stacked in the bottom-left corner, above every screen. They never
  * take clicks, and fade away under the cursor so whatever lies below stays usable.
  */
 public final class AchievementPopups {
     private static final double W = 344, H = 66, GAP = 6, SLIDE = 0.25;
     private static final int SHOWN = 3, QUEUED = 3;
 
+    /** Exactly one of the two is set. */
+    private record Entry(AchievementDef achievement, TowerMastery.Unlock skin) {
+    }
+
     private static final class Card {
-        final AchievementDef def;
+        final Entry entry;
         double t;
         double y = Double.NaN;
 
-        Card(AchievementDef def) {
-            this.def = def;
+        Card(Entry entry) {
+            this.entry = entry;
         }
     }
 
     private final Content content;
-    private final ArrayDeque<AchievementDef> queue = new ArrayDeque<>();
+    private final ArrayDeque<Entry> queue = new ArrayDeque<>();
     private final List<Card> cards = new ArrayList<>();
     private int skipped;
 
@@ -42,10 +48,16 @@ public final class AchievementPopups {
 
     /** Only a few cards wait in line; the rest are counted in the "+n more" label. */
     public void add(List<AchievementDef> earned) {
-        for (AchievementDef a : earned) {
-            if (cards.size() + queue.size() < SHOWN + QUEUED) queue.add(a);
-            else skipped++;
-        }
+        for (AchievementDef a : earned) add(new Entry(a, null));
+    }
+
+    public void addSkins(List<TowerMastery.Unlock> skins) {
+        for (TowerMastery.Unlock s : skins) add(new Entry(null, s));
+    }
+
+    private void add(Entry e) {
+        if (cards.size() + queue.size() < SHOWN + QUEUED) queue.add(e);
+        else skipped++;
     }
 
     /**
@@ -70,7 +82,7 @@ public final class AchievementPopups {
             double goal = bottom - (i + 1) * (H + GAP);
             c.y = Double.isNaN(c.y) ? goal : c.y + (goal - c.y) * Math.min(1, frameDt * 12);
             double in01 = Math.max(0, Math.min(1, Math.min(c.t / SLIDE, (life - c.t) / SLIDE)));
-            card(g, c.def, Math.round(12 - (W + 24) * (1 - in01) * (1 - in01)), Math.round(c.y), time);
+            card(g, c.entry, Math.round(12 - (W + 24) * (1 - in01) * (1 - in01)), Math.round(c.y), time);
         }
         if (more > 0) {
             String text = "+" + more + " more";
@@ -82,8 +94,18 @@ public final class AchievementPopups {
         cards.removeIf(c -> c.t >= life);
     }
 
-    private void card(Graphics2D g, AchievementDef a, double x, double y, double time) {
+    private void card(Graphics2D g, Entry e, double x, double y, double time) {
         Draw.panel(g, x, y, W, H, Theme.PANEL_LIGHT, Theme.GOLD);
+        if (e.skin() != null) {
+            TowerDef t = e.skin().tower();
+            Pix.tower(g, t, e.skin().skin(), x + 36, y + H / 2, 48, time, false);
+            String name = content.skins(t.id()).name(e.skin().skin());
+            Draw.text(g, Draw.ellipsize(g, name, Theme.bold(16), W - 82), x + 68, y + 28, Theme.bold(16), Theme.GOLD);
+            String line = "New skin: " + t.name();
+            Draw.text(g, Draw.ellipsize(g, line, Theme.font(13), W - 82), x + 68, y + 48, Theme.font(13), Theme.GOOD);
+            return;
+        }
+        AchievementDef a = e.achievement();
         Pix.achievement(g, content, a, x + 36, y + H / 2, 48, time);
         double tw = W - 82;
         Draw.text(g, Draw.ellipsize(g, a.name(), Theme.bold(16), tw), x + 68, y + 28, Theme.bold(16), Theme.GOLD);

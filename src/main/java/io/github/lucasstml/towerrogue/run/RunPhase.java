@@ -4,7 +4,10 @@ package io.github.lucasstml.towerrogue.run;
 public enum RunPhase {
     /** Pre-run summoning of random towers, relics and powers. */
     LOADOUT,
-    MAP, BATTLE, REWARD, SHOP, EVENT, REST, VICTORY, DEFEAT;
+    MAP, BATTLE, REWARD, SHOP, EVENT, REST,
+    /** Between acts: choose a door into a path act (RunState.doors), or leave as a winner. */
+    CROSSROADS,
+    VICTORY, DEFEAT;
 
     public boolean finished() {
         return this == VICTORY || this == DEFEAT;

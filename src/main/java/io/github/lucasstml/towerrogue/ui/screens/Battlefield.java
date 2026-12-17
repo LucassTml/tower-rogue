@@ -82,6 +82,9 @@ final class Battlefield {
     private final double[] tmp = new double[2];
     private double time, baseFlash, lastScorch;
     private int fadeRow;
+    /** Rocks cleared so far, and where rocks stood, to repaint the ground when one crumbles. */
+    private int rocksCleared;
+    private final boolean[][] rocks = new boolean[BattleMap.COLS][BattleMap.ROWS];
 
     Battlefield(Battle battle) {
         this.battle = battle;
@@ -92,6 +95,8 @@ final class Battlefield {
         this.portal = orPaint("tiles/portal", 48, 4, Battlefield::paintPortal);
         new GroundPainter(map, battle.act(), battle.config().seed()).paint(clean);
         ground.copyFrom(clean);
+        for (int x = 0; x < BattleMap.COLS; x++) for (int y = 0; y < BattleMap.ROWS; y++) rocks[x][y] = map.tile(x, y) == BattleMap.Tile.ROCK;
+        rocksCleared = map.obstaclesCleared();
     }
 
     private static Strip orPaint(String name, int size, int frames, java.util.function.BiConsumer<Graphics2D, Integer> painter) {
@@ -199,6 +204,7 @@ final class Battlefield {
             v.kick = Math.max(0, v.kick - dt);
         }
         if (towers.size() > battle.towers().size() + 8) towers.keySet().retainAll(battle.towers());
+        if (map.obstaclesCleared() != rocksCleared) crumble();
 
         for (EnemyView v : enemies.values()) v.seen = false;
         double calm = battle.enemies().size() > 80 ? 0.35 : 1;
@@ -234,6 +240,30 @@ final class Battlefield {
         }
     }
 
+    /** A rock was cleared: repaint the ground under it and let it fall apart in chunks and dust. */
+    private void crumble() {
+        rocksCleared = map.obstaclesCleared();
+        new GroundPainter(map, battle.act(), battle.config().seed()).paint(clean);
+        Color rock = Theme.rgb(battle.act().theme().rock());
+        for (int x = 0; x < BattleMap.COLS; x++) {
+            for (int y = 0; y < BattleMap.ROWS; y++) {
+                if (!rocks[x][y] || map.tile(x, y) == BattleMap.Tile.ROCK) continue;
+                rocks[x][y] = false;
+                for (int r = y * TILE + HEAD - 4; r < Math.min(H + HEAD, (y + 1) * TILE + HEAD + 4); r++) ground.fadeRowTo(clean, r, 256);
+                double cx = (x + 0.5) * TILE, cy = (y + 0.7) * TILE;
+                for (int i = 0; i < 14; i++) {
+                    double a = fx.random() * Math.PI * 2, v = 30 + fx.random() * 70;
+                    fx.mote(cx + (fx.random() - 0.5) * 30, cy - 10 - fx.random() * 16, Math.cos(a) * v, -60 - fx.random() * 80, 260,
+                            2 + fx.random() * 3, fx.random() < 0.5 ? rock : Theme.shade(rock, 0.7), 0.5 + fx.random() * 0.4, 0);
+                }
+                for (int i = 0; i < 8; i++) {
+                    fx.mote(cx + (fx.random() - 0.5) * 40, cy - fx.random() * 10, (fx.random() - 0.5) * 30, -12 - fx.random() * 14, 0,
+                            5 + fx.random() * 4, new Color(0xB8AC9A), 0.9 + fx.random() * 0.5, 0);
+                }
+            }
+        }
+    }
+
     private void statusParticles(Enemy e, double dt) {
         double x = bodyX(e), y = bodyY(e), r = e.radius() * TILE;
         if (e.status.burnStacks() > 0 && fx.random() < dt * 9) {
@@ -262,6 +292,7 @@ final class Battlefield {
         lanes(b);
         for (Lane l : map.groundLanes()) portal(b, l);
         if (f.placing != null) buildGrid(b);
+        else if (f.aiming == null && f.inside && BattleMap.inBounds(f.tx, f.ty) && map.tile(f.tx, f.ty) == BattleMap.Tile.ROCK) rockHover(b, f.tx, f.ty);
         for (Zone z : battle.zones()) ZonePainter.paint(b, z, TILE, time);
         for (Projectile p : battle.projectiles()) if (p.mode == Projectile.Mode.TRAP) trap(b, p);
         under.accept(b);
@@ -309,7 +340,7 @@ final class Battlefield {
         boolean flyers = false;
         for (WavePlan.Group grp : battle.nextWavePreview()) flyers |= battle.content().enemy(grp.enemyId()).flying();
         if (flyers && battle.state() == Battle.State.PREP) {
-            for (Lane air : map.airLanes()) {
+            for (Lane air : map.flightPreviews()) {
                 for (double d = (time * 0.8) % 0.4; d < air.length(); d += 0.4) {
                     air.positionAt(d, tmp);
                     b.dot(tmp[0] * TILE, tmp[1] * TILE, 2, 0xCFE6FF, 120);
@@ -363,6 +394,17 @@ final class Battlefield {
             b.rect(px, py, 10, 10, INK, 256);
             b.rect(px + 2, py + 2, 6, 6, 0x6AC0FF, 256);
             b.rect(px + 2, py + 2, 6, 2, 0xDCF8FC, 256);
+        }
+    }
+
+    /** Corner brackets on a hovered rock: blue when there is mana to clear it, grey otherwise. */
+    private void rockHover(PixelBuffer b, int x, int y) {
+        int rgb = battle.clearProblem(x, y) == null ? 0x5AB0FF : 0xE05561, px = x * TILE, py = y * TILE;
+        double pulse = 0.75 + 0.25 * Math.sin(time * 6);
+        for (int k = 0; k < 4; k++) {
+            int cx = px + (k % 2 == 0 ? 3 : TILE - 5), cy = py + (k < 2 ? 3 : TILE - 5);
+            b.rect(cx + (k % 2 == 0 ? 0 : -8), cy, 10, 2, rgb, (int) (220 * pulse));
+            b.rect(cx, cy + (k < 2 ? 0 : -8), 2, 10, rgb, (int) (220 * pulse));
         }
     }
 
@@ -607,6 +649,7 @@ final class Battlefield {
     // ------------------------------------------------------------------ projectiles
 
     private void projectile(PixelBuffer b, Projectile p) {
+        if (BattleFx.unit(b, p, time)) return;
         TowerDef def = p.source.def;
         Strip s = Art.projectileStrip(def);
         double x = p.x * TILE, y = p.y * TILE, dx = p.tx - p.x, dy = p.ty - p.y;

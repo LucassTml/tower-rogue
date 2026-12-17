@@ -26,6 +26,24 @@ public enum AttackKind {
     CLOUD,
     /** Opens a vortex on the densest group in range and drags enemies into it. */
     VORTEX,
+    /** Spills tar puddles on the road that slow; fire sets them ablaze. */
+    TAR,
+    /** Sends a cart rolling back up the road through everything, exploding at the end. */
+    CART,
+    /** Raises enemies dying in range as skeletons that walk back up the road and fight. */
+    NECRO,
+    /** Zaps the nearest enemy; two rods in reach close a lightning fence between them. */
+    FENCE,
+    /** Sends clay golems up the road that block enemies until broken. */
+    FORGE,
+    /** Marks the densest group in range; it erupts a moment later. */
+    GEYSER,
+    /** Grabs enemies and drags them back along the road. */
+    GRAB,
+    /** Day/night shrine: speeds towers by day, empowers them and strikes by night. */
+    MOON,
+    /** Does nothing until it hatches, then a dragon circles it breathing fire. */
+    EGG,
     /** No attack; buffs nearby towers (constantly, or in rallying bursts). */
     SUPPORT,
     /** No attack; generates mana while a wave is running. */

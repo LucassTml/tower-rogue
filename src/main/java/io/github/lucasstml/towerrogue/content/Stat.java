@@ -30,6 +30,8 @@ public enum Stat {
     INCOME("income", "Mana per cycle", 0),
     /** 0 or 1. */
     HIT_AIR("hit_air", "Hits flying", 0),
+    /** 0 or 1: its hits are explosions, which some warded enemies fear more than anything. */
+    EXPLOSIVE("explosive", "Explosive", 0),
 
     // ---- rule-bending stats: 0 means "does not have this ability" ----
     /** Projectile ricochets to other enemies (each bounce keeps 75% of the damage). */
@@ -78,7 +80,48 @@ public enum Stat {
     /** Damage and aura gained for every wave cleared since the tower was built. */
     GROWTH("growth", "Growth per wave", 0, true),
     /** Base HP healed for every wave cleared. */
-    REGROWTH("regrowth", "Base HP per wave", 0);
+    REGROWTH("regrowth", "Base HP per wave", 0),
+
+    // ---- v3.3 tower mechanics ----
+    /** Seconds every hit stops the enemy in place (bosses: about a third). */
+    STUN("stun", "Stun seconds", 0),
+    /** Tiles around the tower it cannot aim at. */
+    MIN_RANGE("min_range", "Dead zone", 0),
+    /** Seconds a hit flyer is pulled down, so towers that cannot hit air can hit it. */
+    GROUND("ground", "Grounding seconds", 0),
+    /** Extra damage against flyers; towers with it aim at flyers first. */
+    AIR_BONUS("air_bonus", "Damage vs flying", 0, true),
+    /** Fire damage per second of a burning tar puddle, as a multiple of damage. Every third puddle lights itself; all of them at 5 or more. */
+    IGNITE("ignite", "Tar fire", 0),
+    /** Adjacent towers: each attack throws a reflected copy at another enemy for this fraction of its damage. */
+    MIRROR("mirror", "Split shot damage", 0, true),
+    /** Seconds an enemy must stay in the cold before it freezes. */
+    CHILL("chill", "Seconds to freeze", 0),
+    FREEZE_TIME("freeze_time", "Freeze seconds", 0),
+    /** Heads at most; one more grows for every wave cleared. */
+    HEADS("heads", "Max heads", 0),
+    /** Seconds a skeleton or golem can hold the road before it breaks. */
+    TOUGHNESS("toughness", "Blocker toughness", 0),
+    /** Tiles two rods can be apart and still close their lightning fence. */
+    FENCE("fence", "Fence length", 0),
+    /** Armour removed for good by every hit. */
+    ARMOR_STRIP("armor_strip", "Armor stripped", 0),
+    /** Chance per hit of something odd happening. */
+    LUCK("luck", "Odd luck", 0, true),
+    /** Every Nth attack hits everything in range. */
+    CRESCENDO("crescendo", "Big note every", 0),
+    /** Tiles grabbed enemies are dragged back. */
+    GRAB("grab", "Drag-back tiles", 0),
+    /** Waves cleared before it hatches. */
+    HATCH("hatch", "Waves to hatch", 0),
+    /** Gold paid at the end of a won battle per mana stored. */
+    GOLD_RATE("gold_rate", "Gold per stored mana", 0),
+    /** Gold paid for every wave cleared. */
+    GOLD_WAVE("gold_wave", "Gold per wave", 0),
+    /** Day: attack speed for towers in range. */
+    DAY_SPEED("day_speed", "Day speed", 0, true),
+    /** Night: damage for towers in range. */
+    NIGHT_DAMAGE("night_damage", "Night damage", 0, true);
 
     public final String key;
     public final String label;

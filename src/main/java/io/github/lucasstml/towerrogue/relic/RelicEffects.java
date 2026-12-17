@@ -134,7 +134,7 @@ public final class RelicEffects {
                 double dmg = flat + pct * v.maxHp;
                 b.emit(Fx.at(Fx.Type.EXPLOSION, v.x, v.y, radius, type.color));
                 for (Enemy o : b.targeting().inRadius(v.x, v.y, radius, 2, b.enemies())) {
-                    if (o != v) b.damage(new Hit(null, o, type, dmg));
+                    if (o != v) b.damage(Hit.explosion(null, o, type, dmg));
                 }
             }));
         });
@@ -226,10 +226,10 @@ public final class RelicEffects {
             }));
         });
         REGISTRY.put("leakMult", p -> hook(() -> b -> b.bus().subscribe(BattleEvents.EnemyLeaked.class, e -> {
-            e.damage = (int) Math.ceil(e.damage * p.getDouble("mult"));
+            if (!e.fatal) e.damage = (int) Math.ceil(e.damage * p.getDouble("mult"));
         })));
         REGISTRY.put("leakCap", p -> hook(() -> b -> b.bus().subscribe(BattleEvents.LeakResolved.class, e -> {
-            e.leak().damage = Math.min(e.leak().damage, p.getInt("max"));
+            if (!e.leak().fatal) e.leak().damage = Math.min(e.leak().damage, p.getInt("max"));
         })));
         REGISTRY.put("revive", p -> hook(() -> b -> {
             int[] charges = {p.getInt("charges", 1)};
@@ -239,10 +239,10 @@ public final class RelicEffects {
                 if (armed[0]) return;
                 armed[0] = true;
                 b.bus().subscribe(BattleEvents.LeakResolved.class, e -> {
-                    if (charges[0] <= 0 || e.leak().damage < b.hp()) return;
+                    if (charges[0] <= 0 || e.leak().survived() || !e.leak().fatal && e.leak().damage < b.hp()) return;
                     charges[0]--;
                     b.healBase(p.getInt("hp", 1) - 1);
-                    e.leak().damage = b.hp() - Math.min(b.hp(), p.getInt("hp", 1));
+                    e.leak().survive(b.hp() - Math.min(b.hp(), p.getInt("hp", 1)));
                     for (Enemy o : b.enemies()) o.setDist(o.dist() - (o.boss() ? 0.25 : 1) * p.getDouble("push", 0));
                     b.emit(Fx.text(b.map().baseX() + 0.5, b.map().baseY() - 0.6, p.getString("text", "NOT TODAY"), 0xFFFFFF));
                 });

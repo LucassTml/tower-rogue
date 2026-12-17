@@ -44,8 +44,8 @@
 
   { "id": "slumlord", "name": "Slumlord", "color": "#c9a46a", "need": 3,
     "relics": ["architect", "satchel", "eviction_notice", "compost", "crypt_lease", "supply_cache", "itemised_curse"],
-    "description": "Towers cost 15% less mana. All damage +2% per tower on the field (max +30%). Repairs are never coming.",
-    "effects": [ { "type": "towerCost", "pct": -0.15 }, { "type": "buff", "stat": "damage", "per": "towers", "pct": 0.02, "cap": 0.3 } ] },
+    "description": "Towers cost 15% less mana. All damage +3% per tower on the field (max +30%). Repairs are never coming.",
+    "effects": [ { "type": "towerCost", "pct": -0.15 }, { "type": "buff", "stat": "damage", "per": "towers", "pct": 0.03, "cap": 0.3 } ] },
 
   { "id": "fragile", "name": "Handle With Care", "color": "#a0f0f0", "need": 3,
     "relics": ["glass_spine", "glass_throne", "paper_crown", "small_doll_of_you", "panic_button", "cracked_mirror", "fire_drill"],

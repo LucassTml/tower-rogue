@@ -24,7 +24,7 @@
     "description": "Explosive shells that damage groups. Cannot hit flying enemies.",
     "tags": ["physical", "siege"], "kind": "projectile", "damageType": "physical",
     "color": "#8d8f99",
-    "stats": { "damage": 14, "cooldown": 1.5, "range": 2.4, "splash": 0.9, "projectile_speed": 8 },
+    "stats": { "damage": 14, "cooldown": 1.5, "range": 2.4, "splash": 0.9, "projectile_speed": 8, "explosive": 1 },
     "upgrades": [
       { "cost": 60, "mods": [ { "stat": "damage", "add": 8 }, { "stat": "splash", "add": 0.2 } ] },
       { "cost": 85, "mods": [ { "stat": "damage", "add": 10 }, { "stat": "attack_speed", "pct": 0.15 } ] }
@@ -115,7 +115,7 @@
     "description": "Long-range shells aimed at where enemies WILL be. Big splash, ground only.",
     "tags": ["physical", "siege"], "kind": "projectile", "damageType": "physical", "homing": false,
     "color": "#a0a37a",
-    "stats": { "damage": 26, "cooldown": 2.6, "range": 4.2, "splash": 1.1, "projectile_speed": 4.5 },
+    "stats": { "damage": 26, "cooldown": 2.6, "range": 4.2, "splash": 1.1, "projectile_speed": 4.5, "explosive": 1 },
     "upgrades": [
       { "cost": 80, "mods": [ { "stat": "damage", "add": 14 } ] },
       { "cost": 110, "mods": [ { "stat": "splash", "add": 0.3 }, { "stat": "attack_speed", "pct": 0.2 } ] }
@@ -235,8 +235,8 @@
       { "id": "beartrap", "name": "Bear Traps", "cost": 115, "description": "+90% damage, traps hold enemies for 1s.",
         "mods": [ { "stat": "damage", "pct": 0.9 } ],
         "onHit": [ { "status": "freeze", "duration": 1.0 } ] },
-      { "id": "minefield", "name": "Minefield", "cost": 115, "description": "+6 traps, +0.5 blast radius, +30% laying speed.",
-        "mods": [ { "stat": "charges", "add": 6 }, { "stat": "splash", "add": 0.5 }, { "stat": "attack_speed", "pct": 0.3 } ] }
+      { "id": "minefield", "name": "Minefield", "cost": 115, "description": "Traps become mines: they explode, +0.5 blast radius, +6 traps, +30% laying speed.",
+        "mods": [ { "stat": "explosive", "set": 1 }, { "stat": "charges", "add": 6 }, { "stat": "splash", "add": 0.5 }, { "stat": "attack_speed", "pct": 0.3 } ] }
     ]
   },
   {
@@ -316,10 +316,10 @@
   },
   {
     "id": "blunderbuss", "name": "Blunderbuss", "rarity": "uncommon", "cost": 90,
-    "description": "A cone of scrap at point-blank range that knocks enemies back.",
+    "description": "An explosion of scrap at point-blank range: hits a cone and knocks enemies back.",
     "tags": ["physical", "siege"], "kind": "cone", "damageType": "physical",
     "color": "#c98a4a",
-    "stats": { "damage": 20, "cooldown": 1.6, "range": 1.9, "cone": 60, "knockback": 0.35, "hit_air": 1 },
+    "stats": { "damage": 20, "cooldown": 1.6, "range": 1.9, "cone": 60, "knockback": 0.35, "hit_air": 1, "explosive": 1 },
     "upgrades": [
       { "cost": 70, "mods": [ { "stat": "damage", "add": 10 }, { "stat": "cone", "add": 10 } ] },
       { "cost": 100, "mods": [ { "stat": "attack_speed", "pct": 0.2 }, { "stat": "knockback", "add": 0.15 } ] }
@@ -335,10 +335,10 @@
   },
   {
     "id": "cryomortar", "name": "Cryo Mortar", "rarity": "uncommon", "cost": 110, "locked": true, "unlockCost": 40,
-    "description": "Lobs frost shells far away. Each leaves an ice patch that slows and bites.",
+    "description": "Lobs exploding frost shells far away. Each leaves an ice patch that slows and bites.",
     "tags": ["frost", "siege", "control"], "kind": "projectile", "damageType": "frost", "homing": false,
     "color": "#a8e4ff",
-    "stats": { "damage": 14, "cooldown": 3.0, "range": 4.0, "splash": 1.1, "projectile_speed": 5, "linger": 3 },
+    "stats": { "damage": 14, "cooldown": 3.0, "range": 4.0, "splash": 1.1, "projectile_speed": 5, "linger": 3, "explosive": 1 },
     "onHit": [ { "status": "slow", "magnitude": 0.4, "duration": 1.2 } ],
     "upgrades": [
       { "cost": 85, "mods": [ { "stat": "damage", "add": 8 }, { "stat": "linger", "add": 1 } ] },
@@ -408,33 +408,33 @@
   },
   {
     "id": "prism", "name": "Prism", "rarity": "rare", "cost": 140,
-    "description": "A beam that grows stronger on one target and splits to 2 more at half power.",
+    "description": "A beam that grows stronger the longer it stays on one target. Splits to 1 more at half power.",
     "tags": ["arcane", "light"], "kind": "beam", "damageType": "arcane", "target": "strongest",
     "color": "#e8b0ff",
-    "stats": { "damage": 6, "cooldown": 0.2, "range": 2.8, "split": 2, "ramp": 0.03, "ramp_max": 1.2, "hit_air": 1 },
+    "stats": { "damage": 3.4, "cooldown": 0.2, "range": 2.6, "split": 1, "ramp": 0.02, "ramp_max": 0.6, "hit_air": 1 },
     "upgrades": [
-      { "cost": 105, "mods": [ { "stat": "damage", "add": 3.5 } ] },
-      { "cost": 140, "mods": [ { "stat": "ramp_max", "add": 0.6 }, { "stat": "range", "add": 0.4 } ] }
+      { "cost": 105, "mods": [ { "stat": "damage", "add": 1.8 } ] },
+      { "cost": 140, "mods": [ { "stat": "ramp_max", "add": 0.3 }, { "stat": "range", "add": 0.3 } ] }
     ],
     "branches": [
-      { "id": "spectrum", "name": "Full Spectrum", "cost": 230, "description": "Splits into 4 more beams.",
-        "mods": [ { "stat": "split", "add": 4 } ] },
-      { "id": "focus", "name": "Focusing Lens", "cost": 230, "description": "One beam only: +40% damage, ramps twice as fast, up to +450%.",
-        "mods": [ { "stat": "split", "set": 0 }, { "stat": "damage", "pct": 0.4 }, { "stat": "ramp", "add": 0.03 }, { "stat": "ramp_max", "add": 2.7 } ] }
+      { "id": "spectrum", "name": "Full Spectrum", "cost": 230, "description": "Splits into 2 more beams.",
+        "mods": [ { "stat": "split", "add": 2 } ] },
+      { "id": "focus", "name": "Focusing Lens", "cost": 230, "description": "One beam only: +20% damage, and it can grow up to +220%.",
+        "mods": [ { "stat": "split", "set": 0 }, { "stat": "damage", "pct": 0.2 }, { "stat": "ramp", "add": 0.01 }, { "stat": "ramp_max", "add": 1.3 } ] }
     ]
   },
   {
     "id": "stormcloud", "name": "Storm Caller", "rarity": "rare", "cost": 135,
-    "description": "Its thundercloud drifts after enemies, far beyond the tower, and strikes all below.",
+    "description": "Its thundercloud drifts after enemies inside the tower's range and strikes all below.",
     "tags": ["arcane", "nature"], "kind": "cloud", "damageType": "arcane",
     "color": "#8f9fd8",
-    "stats": { "damage": 17, "cooldown": 0.9, "range": 4.5, "splash": 0.9, "charges": 1, "projectile_speed": 1.7, "hit_air": 1 },
+    "stats": { "damage": 17, "cooldown": 0.9, "range": 2.9, "splash": 0.9, "charges": 1, "projectile_speed": 1.7, "hit_air": 1 },
     "upgrades": [
       { "cost": 100, "mods": [ { "stat": "damage", "add": 9 }, { "stat": "projectile_speed", "add": 0.4 } ] },
       { "cost": 135, "mods": [ { "stat": "splash", "add": 0.3 }, { "stat": "attack_speed", "pct": 0.2 } ] }
     ],
     "branches": [
-      { "id": "supercell", "name": "Supercell", "cost": 225, "description": "A second cloud hunts on its own.",
+      { "id": "supercell", "name": "Supercell", "cost": 225, "description": "A second cloud hunts on its own, inside the same range.",
         "mods": [ { "stat": "charges", "add": 1 } ] },
       { "id": "hailstorm", "name": "Hailstorm", "cost": 225, "description": "+45% damage; hail slows 35% and sometimes freezes.",
         "mods": [ { "stat": "damage", "pct": 0.45 } ],
@@ -604,6 +604,356 @@
       { "id": "allseeing", "name": "All-Seeing", "cost": 480, "description": "+150% Vulnerable and 15% chance to petrify every enemy for 0.8s.",
         "mods": [ { "stat": "status_power", "pct": 1.5 } ],
         "onHit": [ { "status": "freeze", "duration": 0.8, "chance": 0.15 } ] }
+    ]
+  },
+  {
+    "id": "scarecrow", "name": "Scarecrow", "rarity": "common", "cost": 50,
+    "description": "Flyers in range are pulled down for 1.5s, so towers that cannot hit air can hit them. Slows 25% and pokes for 2 every 0.5s.",
+    "tags": ["nature", "control"], "kind": "field", "damageType": "physical",
+    "color": "#c8a24a",
+    "stats": { "damage": 2, "cooldown": 0.5, "range": 2.0, "hit_air": 1, "ground": 1.5 },
+    "onHit": [ { "status": "slow", "magnitude": 0.25, "duration": 1.0 } ],
+    "upgrades": [
+      { "cost": 40, "mods": [ { "stat": "range", "add": 0.3 }, { "stat": "status_power", "pct": 0.25 } ] },
+      { "cost": 60, "mods": [ { "stat": "ground", "add": 1 }, { "stat": "damage", "add": 2 } ] }
+    ],
+    "branches": [
+      { "id": "murder", "name": "Murder of Crows", "cost": 110, "description": "+6 damage, +0.5 range.",
+        "mods": [ { "stat": "damage", "add": 6 }, { "stat": "range", "add": 0.5 } ] },
+      { "id": "harvestmoon", "name": "Harvest Moon", "cost": 110, "description": "Slow 40% stronger; enemies in range take +15% damage.",
+        "mods": [ { "stat": "status_power", "pct": 0.4 } ],
+        "onHit": [ { "status": "vulnerable", "magnitude": 0.15, "duration": 1.0 } ] }
+    ]
+  },
+  {
+    "id": "tar_pit", "name": "Tar Pit", "rarity": "common", "cost": 55,
+    "description": "During waves spills tar on the road in range (up to 3 puddles, 12s): 40% slow. Fire hits or burning enemies ignite a puddle: 12 fire damage/s for 4s plus burn. Every third puddle lights itself.",
+    "tags": ["fire", "control"], "kind": "tar", "damageType": "fire",
+    "color": "#3a2c3e",
+    "stats": { "damage": 8, "cooldown": 2.5, "range": 2.4, "splash": 0.6, "charges": 3, "linger": 12, "ignite": 1.5 },
+    "onHit": [ { "status": "slow", "magnitude": 0.4, "duration": 0.6 } ],
+    "upgrades": [
+      { "cost": 45, "mods": [ { "stat": "charges", "add": 1 }, { "stat": "damage", "add": 4 } ] },
+      { "cost": 65, "mods": [ { "stat": "splash", "add": 0.15 }, { "stat": "ignite", "add": 0.5 } ] }
+    ],
+    "branches": [
+      { "id": "pitchfire", "name": "Pitch Fire", "cost": 120, "description": "Every puddle lights itself; tar fire 2.5x hotter.",
+        "mods": [ { "stat": "ignite", "add": 3 } ] },
+      { "id": "bitumen", "name": "Bitumen Sea", "cost": 120, "description": "+3 puddles, +0.2 puddle radius, slow 50% stronger.",
+        "mods": [ { "stat": "charges", "add": 3 }, { "stat": "splash", "add": 0.2 }, { "stat": "status_power", "pct": 0.5 } ] }
+    ]
+  },
+  {
+    "id": "piggy_bank", "name": "Piggy Bank", "rarity": "common", "cost": 60,
+    "description": "Saves 4 mana every 5s during waves. A won battle pays 1 gold per 25 mana saved. Selling it smashes it: the saved mana comes back.",
+    "tags": ["economy", "support"], "kind": "generator", "damageType": "arcane",
+    "color": "#f29bc1",
+    "stats": { "cooldown": 5.0, "income": 4, "gold_rate": 0.04, "range": 1.0 },
+    "upgrades": [
+      { "cost": 45, "mods": [ { "stat": "income", "add": 2 } ] },
+      { "cost": 65, "mods": [ { "stat": "gold_rate", "add": 0.01 } ] }
+    ],
+    "branches": [
+      { "id": "goldenhog", "name": "Golden Hog", "cost": 110, "description": "Pays 1 gold per 10 mana saved.",
+        "mods": [ { "stat": "gold_rate", "add": 0.05 } ] },
+      { "id": "porcelain", "name": "Fat Porcelain", "cost": 110, "description": "+4 mana saved per cycle, cycles 25% faster.",
+        "mods": [ { "stat": "income", "add": 4 }, { "stat": "attack_speed", "pct": 0.25 } ] }
+    ]
+  },
+  {
+    "id": "snowman", "name": "Snowman", "rarity": "common", "cost": 65,
+    "description": "Cold aura: 2 frost damage every 0.5s and a 20% slow. An enemy that stays in the cold for 2.5s freezes for 1.2s.",
+    "tags": ["frost", "control"], "kind": "field", "damageType": "frost",
+    "color": "#e8f4ff",
+    "stats": { "damage": 2, "cooldown": 0.5, "range": 1.8, "chill": 2.5, "freeze_time": 1.2 },
+    "onHit": [ { "status": "slow", "magnitude": 0.2, "duration": 1.0 } ],
+    "upgrades": [
+      { "cost": 50, "mods": [ { "stat": "range", "add": 0.3 }, { "stat": "damage", "add": 1 } ] },
+      { "cost": 70, "mods": [ { "stat": "chill", "add": -0.5 }, { "stat": "freeze_time", "add": 0.3 } ] }
+    ],
+    "branches": [
+      { "id": "abominable", "name": "Abominable", "cost": 130, "description": "Hits flying enemies, +0.5 range, +3 damage.",
+        "mods": [ { "stat": "hit_air", "set": 1 }, { "stat": "range", "add": 0.5 }, { "stat": "damage", "add": 3 } ] },
+      { "id": "deepfreeze", "name": "Deep Freeze", "cost": 130, "description": "Freezes 0.7s sooner and 0.8s longer.",
+        "mods": [ { "stat": "chill", "add": -0.7 }, { "stat": "freeze_time", "add": 0.8 } ] }
+    ]
+  },
+  {
+    "id": "black_cat", "name": "Black Cat", "rarity": "common", "cost": 55, "locked": true,
+    "description": "25% crit for x2.5. Each hit has a 10% chance of odd luck: freeze 1.2s, +30% damage taken for 4s, +3 mana, a second hit, or a 1.5-tile push back.",
+    "tags": ["void", "ranged"], "kind": "projectile", "damageType": "physical",
+    "color": "#5a4a7a",
+    "stats": { "damage": 10, "cooldown": 0.9, "range": 2.6, "projectile_speed": 12, "hit_air": 1, "crit_chance": 0.25, "crit_mult": 2.5, "luck": 0.1 },
+    "upgrades": [
+      { "cost": 45, "mods": [ { "stat": "damage", "add": 4 }, { "stat": "crit_chance", "add": 0.05 } ] },
+      { "cost": 65, "mods": [ { "stat": "luck", "add": 0.05 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "ninelives", "name": "Nine Lives", "cost": 115, "description": "+15% odd luck chance, +4 damage.",
+        "mods": [ { "stat": "luck", "add": 0.15 }, { "stat": "damage", "add": 4 } ] },
+      { "id": "prowler", "name": "Midnight Prowler", "cost": 115, "description": "+20% crit chance, +1.5 crit damage.",
+        "mods": [ { "stat": "crit_chance", "add": 0.2 }, { "stat": "crit_mult", "add": 1.5 } ] }
+    ]
+  },
+  {
+    "id": "bellringer", "name": "Bell Tower", "rarity": "uncommon", "cost": 95,
+    "description": "Rings every 2.2s: 14 damage to everything in range and a 0.6s stun (bosses: a third).",
+    "tags": ["control", "light"], "kind": "pulse", "damageType": "arcane",
+    "color": "#d9b45a",
+    "stats": { "damage": 14, "cooldown": 2.2, "range": 2.0, "stun": 0.6, "hit_air": 1 },
+    "upgrades": [
+      { "cost": 70, "mods": [ { "stat": "damage", "add": 6 }, { "stat": "range", "add": 0.2 } ] },
+      { "cost": 90, "mods": [ { "stat": "stun", "add": 0.2 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "greatbell", "name": "Great Bell", "cost": 175, "description": "+80% damage, +0.6 range, +0.3s stun.",
+        "mods": [ { "stat": "damage", "pct": 0.8 }, { "stat": "range", "add": 0.6 }, { "stat": "stun", "add": 0.3 } ] },
+      { "id": "carillon", "name": "Carillon", "cost": 175, "description": "Rings 60% faster; stun 0.2s shorter.",
+        "mods": [ { "stat": "attack_speed", "pct": 0.6 }, { "stat": "stun", "add": -0.2 } ] }
+    ]
+  },
+  {
+    "id": "catapult", "name": "Catapult", "rarity": "uncommon", "cost": 105,
+    "description": "Lobs boulders 6 tiles: 34 explosive damage in a 1.0 radius every 3s. Cannot aim closer than 1.8 tiles or at flying enemies.",
+    "tags": ["physical", "siege"], "kind": "projectile", "damageType": "physical", "homing": false,
+    "color": "#9a7b52",
+    "stats": { "damage": 34, "cooldown": 3.0, "range": 6.0, "min_range": 1.8, "splash": 1.0, "projectile_speed": 5, "explosive": 1 },
+    "upgrades": [
+      { "cost": 75, "mods": [ { "stat": "damage", "add": 14 } ] },
+      { "cost": 95, "mods": [ { "stat": "splash", "add": 0.2 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "trebuchet", "name": "Trebuchet", "cost": 185, "description": "+2 range, +60% damage, pierces 5 armor.",
+        "mods": [ { "stat": "range", "add": 2 }, { "stat": "damage", "pct": 0.6 }, { "stat": "armor_pen", "add": 5 } ] },
+      { "id": "flamingpitch", "name": "Flaming Pitch", "cost": 185, "description": "+0.3 splash; boulders set enemies on fire (6/s for 3s).",
+        "mods": [ { "stat": "splash", "add": 0.3 } ],
+        "onHit": [ { "status": "burn", "magnitude": 6, "duration": 3 } ] }
+    ]
+  },
+  {
+    "id": "mine_cart", "name": "Mine Cart", "rarity": "uncommon", "cost": 100,
+    "description": "Sends a cart rolling back up the nearest road: 30 explosive damage to every enemy it runs over, then blows up for 45 in a 0.9 radius. Every 3s, one cart at a time. Ground only.",
+    "tags": ["tech", "siege"], "kind": "cart", "damageType": "physical",
+    "color": "#7d6450",
+    "stats": { "damage": 30, "cooldown": 3.0, "range": 2.4, "splash": 0.9, "projectile_speed": 4.5, "charges": 1, "explosive": 1 },
+    "upgrades": [
+      { "cost": 70, "mods": [ { "stat": "damage", "add": 10 } ] },
+      { "cost": 90, "mods": [ { "stat": "attack_speed", "pct": 0.2 }, { "stat": "splash", "add": 0.2 } ] }
+    ],
+    "branches": [
+      { "id": "runaway", "name": "Runaway Train", "cost": 180, "description": "Two carts at once, +50% damage, carts roll 2 tiles/s faster.",
+        "mods": [ { "stat": "charges", "add": 1 }, { "stat": "damage", "pct": 0.5 }, { "stat": "projectile_speed", "add": 2 } ] },
+      { "id": "dynamite", "name": "Dynamite Cart", "cost": 180, "description": "+0.8 blast radius; every hit throws enemies back 0.6 tiles.",
+        "mods": [ { "stat": "splash", "add": 0.8 }, { "stat": "knockback", "add": 0.6 } ] }
+    ]
+  },
+  {
+    "id": "owl_nest", "name": "Owl Nest", "rarity": "uncommon", "cost": 110,
+    "description": "Sniper with 5.5 range: 38 damage every 2s, double against flyers, which it hunts first.",
+    "tags": ["ranged", "nature"], "kind": "projectile", "damageType": "physical",
+    "color": "#a88a62",
+    "stats": { "damage": 38, "cooldown": 2.0, "range": 5.5, "projectile_speed": 18, "hit_air": 1, "air_bonus": 1.0, "crit_chance": 0.1 },
+    "upgrades": [
+      { "cost": 75, "mods": [ { "stat": "damage", "add": 14 } ] },
+      { "cost": 95, "mods": [ { "stat": "range", "add": 0.8 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "greathorned", "name": "Great Horned", "cost": 190, "description": "Triple damage against flyers, +1 crit damage.",
+        "mods": [ { "stat": "air_bonus", "add": 1 }, { "stat": "crit_mult", "add": 1 } ] },
+      { "id": "nightowl", "name": "Night Owl", "cost": 190, "description": "Shoots 2 targets at once, +25% attack speed.",
+        "mods": [ { "stat": "multishot", "add": 1 }, { "stat": "attack_speed", "pct": 0.25 } ] }
+    ]
+  },
+  {
+    "id": "acid_geyser", "name": "Acid Geyser", "rarity": "uncommon", "cost": 100, "locked": true,
+    "description": "Every 2.8s marks the densest group in range; 0.6s later it erupts: 22 poison damage in a 1.0 radius, strips 1 armor for good and shreds 2 more for 4s. Ground only.",
+    "tags": ["poison", "nature"], "kind": "geyser", "damageType": "poison",
+    "color": "#9bd94a",
+    "stats": { "damage": 22, "cooldown": 2.8, "range": 2.8, "splash": 1.0, "armor_strip": 1 },
+    "onHit": [ { "status": "shred", "magnitude": 2, "duration": 4 } ],
+    "upgrades": [
+      { "cost": 70, "mods": [ { "stat": "damage", "add": 8 }, { "stat": "armor_strip", "add": 0.5 } ] },
+      { "cost": 90, "mods": [ { "stat": "splash", "add": 0.2 }, { "stat": "attack_speed", "pct": 0.2 } ] }
+    ],
+    "branches": [
+      { "id": "oldfaithful", "name": "Old Faithful", "cost": 175, "description": "+60% damage, strips 1.5 more armor.",
+        "mods": [ { "stat": "damage", "pct": 0.6 }, { "stat": "armor_strip", "add": 1.5 } ] },
+      { "id": "acidrain", "name": "Acid Rain", "cost": 175, "description": "Hits flying enemies, +0.4 radius, poisons (4/s for 4s).",
+        "mods": [ { "stat": "hit_air", "set": 1 }, { "stat": "splash", "add": 0.4 } ],
+        "onHit": [ { "status": "poison", "magnitude": 4, "duration": 4 } ] }
+    ]
+  },
+  {
+    "id": "mirror", "name": "Mirror Shrine", "rarity": "rare", "cost": 120, "locked": true,
+    "description": "No attack. Every attack of an adjacent tower throws a reflected copy at another enemy nearby for 40% of its damage.",
+    "tags": ["light", "support"], "kind": "support", "damageType": "arcane",
+    "color": "#cfe0f0",
+    "stats": { "range": 1, "mirror": 0.4 },
+    "upgrades": [
+      { "cost": 80, "mods": [ { "stat": "mirror", "add": 0.1 } ] },
+      { "cost": 100, "mods": [ { "stat": "mirror", "add": 0.1 } ] }
+    ],
+    "branches": [
+      { "id": "hallofmirrors", "name": "Hall of Mirrors", "cost": 180, "description": "Reaches towers up to 2 tiles away.",
+        "mods": [ { "stat": "range", "add": 1 } ] },
+      { "id": "silvered", "name": "Polished Silver", "cost": 180, "description": "Copies deal 35% more of the original damage.",
+        "mods": [ { "stat": "mirror", "add": 0.35 } ] }
+    ]
+  },
+  {
+    "id": "clay_forge", "name": "Clay Forge", "rarity": "rare", "cost": 130,
+    "description": "During waves, every 5s sends a clay golem up the nearest road (2 at a time). Golems stop the enemies they meet, punching all of them for 14 every 0.5s, and break after 3s of blocking (bosses smash through).",
+    "tags": ["physical", "control"], "kind": "forge", "damageType": "physical",
+    "color": "#b5703f",
+    "stats": { "damage": 14, "cooldown": 5, "range": 2.6, "toughness": 3, "charges": 2, "projectile_speed": 0.8 },
+    "upgrades": [
+      { "cost": 85, "mods": [ { "stat": "toughness", "add": 1.5 }, { "stat": "damage", "add": 5 } ] },
+      { "cost": 110, "mods": [ { "stat": "charges", "add": 1 }, { "stat": "attack_speed", "pct": 0.2 } ] }
+    ],
+    "branches": [
+      { "id": "terracotta", "name": "Terracotta Army", "cost": 200, "description": "+2 golems at a time, +1s toughness.",
+        "mods": [ { "stat": "charges", "add": 2 }, { "stat": "toughness", "add": 1 } ] },
+      { "id": "irongolem", "name": "Iron Golem", "cost": 200, "description": "+4s toughness, double damage, pierces 6 armor.",
+        "mods": [ { "stat": "toughness", "add": 4 }, { "stat": "damage", "pct": 1.0 }, { "stat": "armor_pen", "add": 6 } ] }
+    ]
+  },
+  {
+    "id": "storm_rod", "name": "Storm Rod", "rarity": "rare", "cost": 125,
+    "description": "Zaps the nearest enemy for 18 every 0.6s, jumping to 1 more. Two rods up to 5.5 tiles apart close a lightning fence: everything crossing the line takes 18 per zap. Ground only.",
+    "tags": ["arcane", "tech"], "kind": "fence", "damageType": "arcane",
+    "color": "#8fd0ff",
+    "stats": { "damage": 18, "cooldown": 0.6, "range": 2.2, "chain": 1, "fence": 5.5 },
+    "upgrades": [
+      { "cost": 85, "mods": [ { "stat": "damage", "add": 7 } ] },
+      { "cost": 110, "mods": [ { "stat": "fence", "add": 1.5 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "teslagate", "name": "Tesla Gate", "cost": 210, "description": "Zaps flying enemies too, +40% damage.",
+        "mods": [ { "stat": "hit_air", "set": 1 }, { "stat": "damage", "pct": 0.4 } ] },
+      { "id": "arcfurnace", "name": "Arc Furnace", "cost": 210, "description": "Zaps 50% faster; zapped enemies are slowed 30% for 0.5s.",
+        "mods": [ { "stat": "attack_speed", "pct": 0.5 } ],
+        "onHit": [ { "status": "slow", "magnitude": 0.3, "duration": 0.5 } ] }
+    ]
+  },
+  {
+    "id": "wishing_well", "name": "Wishing Well", "rarity": "rare", "cost": 115,
+    "description": "+3 mana every 6s during waves. Every wave cleared: +1 gold, then a coin: 50% chance of +15 mana, 8% jackpot of 5x the gold instead.",
+    "tags": ["economy", "support"], "kind": "generator", "damageType": "arcane",
+    "color": "#6fb7d9",
+    "stats": { "cooldown": 6.0, "income": 3, "gold_wave": 1, "luck": 0.08, "range": 1.0 },
+    "upgrades": [
+      { "cost": 75, "mods": [ { "stat": "income", "add": 1 } ] },
+      { "cost": 100, "mods": [ { "stat": "luck", "add": 0.04 } ] }
+    ],
+    "branches": [
+      { "id": "fortune", "name": "Fountain of Fortune", "cost": 180, "description": "+15% jackpot chance.",
+        "mods": [ { "stat": "luck", "add": 0.15 } ] },
+      { "id": "deepwell", "name": "Deep Well", "cost": 180, "description": "+3 mana per cycle (and bigger coins), +1 gold per wave.",
+        "mods": [ { "stat": "income", "add": 3 }, { "stat": "gold_wave", "add": 1 } ] }
+    ]
+  },
+  {
+    "id": "tentacle_pit", "name": "Tentacle Pit", "rarity": "rare", "cost": 135,
+    "description": "Every 2.2s grabs the 2 leading enemies in range: 28 damage, then drags them 1.6 tiles back over 0.6s. Each drag on the same enemy is weaker. Ground only.",
+    "tags": ["void", "control"], "kind": "grab", "damageType": "arcane",
+    "color": "#7a4a9a",
+    "stats": { "damage": 28, "cooldown": 2.2, "range": 2.2, "multishot": 2, "grab": 1.6 },
+    "upgrades": [
+      { "cost": 85, "mods": [ { "stat": "damage", "add": 12 }, { "stat": "multishot", "add": 1 } ] },
+      { "cost": 110, "mods": [ { "stat": "grab", "add": 0.6 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "kraken", "name": "Kraken", "cost": 210, "description": "Grabs 2 more enemies, +30% damage.",
+        "mods": [ { "stat": "multishot", "add": 2 }, { "stat": "damage", "pct": 0.3 } ] },
+      { "id": "abyssalmaw", "name": "Abyssal Maw", "cost": 210, "description": "+80% damage, drags 0.5 tiles further, swallows non-bosses below 15% HP.",
+        "mods": [ { "stat": "damage", "pct": 0.8 }, { "stat": "grab", "add": 0.5 }, { "stat": "execute", "add": 0.15 } ] }
+    ]
+  },
+  {
+    "id": "bone_organ", "name": "Bone Organ", "rarity": "epic", "cost": 195,
+    "description": "Plays notes at one enemy: 16 damage every 0.8s. Every 4th note is a chord that hits everything in range for double damage.",
+    "tags": ["void", "arcane"], "kind": "projectile", "damageType": "arcane",
+    "color": "#e6dcc0",
+    "stats": { "damage": 16, "cooldown": 0.8, "range": 2.8, "projectile_speed": 10, "hit_air": 1, "crescendo": 4 },
+    "upgrades": [
+      { "cost": 110, "mods": [ { "stat": "damage", "add": 8 } ] },
+      { "cost": 140, "mods": [ { "stat": "range", "add": 0.4 }, { "stat": "attack_speed", "pct": 0.2 } ] }
+    ],
+    "branches": [
+      { "id": "requiem", "name": "Requiem", "cost": 300, "description": "Every 3rd note is a chord, +40% damage.",
+        "mods": [ { "stat": "crescendo", "add": -1 }, { "stat": "damage", "pct": 0.4 } ] },
+      { "id": "toccata", "name": "Toccata", "cost": 300, "description": "Notes hit 3 enemies, +30% attack speed.",
+        "mods": [ { "stat": "multishot", "add": 2 }, { "stat": "attack_speed", "pct": 0.3 } ] }
+    ]
+  },
+  {
+    "id": "necro_totem", "name": "Necro Totem", "rarity": "epic", "cost": 200, "locked": true,
+    "description": "Bolts one enemy for 22 every 1.2s. Ground enemies dying in range rise as skeletons (up to 4) that walk back up the road, stop enemies and hit all of them for 22 every 0.5s until they break (2.5s of blocking).",
+    "tags": ["void", "blood"], "kind": "necro", "damageType": "arcane",
+    "color": "#8fe0a0",
+    "stats": { "damage": 22, "cooldown": 1.2, "range": 2.6, "toughness": 2.5, "charges": 4, "projectile_speed": 0.9, "hit_air": 1 },
+    "upgrades": [
+      { "cost": 110, "mods": [ { "stat": "charges", "add": 1 }, { "stat": "damage", "add": 6 } ] },
+      { "cost": 140, "mods": [ { "stat": "toughness", "add": 1 }, { "stat": "range", "add": 0.4 } ] }
+    ],
+    "branches": [
+      { "id": "bonelegion", "name": "Bone Legion", "cost": 310, "description": "+4 skeletons at a time, raises and bolts 40% faster.",
+        "mods": [ { "stat": "charges", "add": 4 }, { "stat": "attack_speed", "pct": 0.4 } ] },
+      { "id": "deathknight", "name": "Death Knight", "cost": 310, "description": "+3s toughness, double damage, pierces 6 armor.",
+        "mods": [ { "stat": "toughness", "add": 3 }, { "stat": "damage", "pct": 1.0 }, { "stat": "armor_pen", "add": 6 } ] }
+    ]
+  },
+  {
+    "id": "moon_altar", "name": "Moon Altar", "rarity": "epic", "cost": 190, "locked": true,
+    "description": "Day on odd waves: towers in range attack 30% faster. Night on even waves: they deal 40% more damage. The altar strikes everything in range every 1.6s: 30 damage by day, 45 by night.",
+    "tags": ["light", "arcane"], "kind": "moon", "damageType": "arcane",
+    "color": "#b8c4ff",
+    "stats": { "damage": 30, "cooldown": 1.6, "range": 2.4, "hit_air": 1, "day_speed": 0.3, "night_damage": 0.4 },
+    "upgrades": [
+      { "cost": 110, "mods": [ { "stat": "day_speed", "add": 0.1 }, { "stat": "night_damage", "add": 0.1 } ] },
+      { "cost": 140, "mods": [ { "stat": "range", "add": 0.5 }, { "stat": "damage", "add": 12 } ] }
+    ],
+    "branches": [
+      { "id": "eclipse", "name": "Eclipse", "cost": 300, "description": "Night: +40% more damage for towers, +60% altar damage.",
+        "mods": [ { "stat": "night_damage", "add": 0.4 }, { "stat": "damage", "pct": 0.6 } ] },
+      { "id": "solstice", "name": "Solstice", "cost": 300, "description": "Day: +30% more attack speed; +0.6 range.",
+        "mods": [ { "stat": "day_speed", "add": 0.3 }, { "stat": "range", "add": 0.6 } ] }
+    ]
+  },
+  {
+    "id": "hydra", "name": "Hydra", "rarity": "legendary", "cost": 290, "locked": true,
+    "description": "Each head spits at a different enemy: 22 poison damage every 0.9s plus poison (4/s for 3s). Starts with 2 heads and grows one for every wave cleared, up to 5.",
+    "tags": ["poison", "nature"], "kind": "projectile", "damageType": "poison",
+    "color": "#5fae6a",
+    "stats": { "damage": 22, "cooldown": 0.9, "range": 3.0, "projectile_speed": 11, "hit_air": 1, "heads": 5 },
+    "onHit": [ { "status": "poison", "magnitude": 4, "duration": 3 } ],
+    "upgrades": [
+      { "cost": 160, "mods": [ { "stat": "damage", "add": 10 } ] },
+      { "cost": 200, "mods": [ { "stat": "heads", "add": 1 }, { "stat": "attack_speed", "pct": 0.15 } ] }
+    ],
+    "branches": [
+      { "id": "lernaean", "name": "Lernaean", "cost": 430, "description": "Up to 3 more heads.",
+        "mods": [ { "stat": "heads", "add": 3 } ] },
+      { "id": "venomglands", "name": "Venom Glands", "cost": 430, "description": "+50% damage, poison twice as strong.",
+        "mods": [ { "stat": "damage", "pct": 0.5 }, { "stat": "status_power", "pct": 1.0 } ] }
+    ]
+  },
+  {
+    "id": "dragon_egg", "name": "Dragon Egg", "rarity": "legendary", "cost": 260, "locked": true,
+    "description": "Does nothing until 2 waves are cleared, then hatches: a dragon circles it breathing fire, 34 damage in a 0.8 radius every 0.5s plus burn (6/s for 3s). Grows 8% stronger every wave cleared.",
+    "tags": ["fire", "blood"], "kind": "egg", "damageType": "fire",
+    "color": "#e0603a",
+    "stats": { "damage": 34, "cooldown": 0.5, "range": 3.2, "splash": 0.8, "hit_air": 1, "hatch": 2, "growth": 0.08 },
+    "onHit": [ { "status": "burn", "magnitude": 6, "duration": 3 } ],
+    "upgrades": [
+      { "cost": 150, "mods": [ { "stat": "damage", "add": 14 } ] },
+      { "cost": 190, "mods": [ { "stat": "hatch", "add": -1 }, { "stat": "range", "add": 0.4 } ] }
+    ],
+    "branches": [
+      { "id": "elderdragon", "name": "Elder Dragon", "cost": 420, "description": "+60% damage, grows 6% more per wave.",
+        "mods": [ { "stat": "damage", "pct": 0.6 }, { "stat": "growth", "add": 0.06 } ] },
+      { "id": "infernodrake", "name": "Inferno Drake", "cost": 420, "description": "+0.6 fire radius; enemies it kills explode for 15% of their max HP.",
+        "mods": [ { "stat": "splash", "add": 0.6 }, { "stat": "kill_blast", "add": 0.15 } ] }
     ]
   }
 ]

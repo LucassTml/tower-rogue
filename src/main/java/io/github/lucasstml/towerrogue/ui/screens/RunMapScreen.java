@@ -6,6 +6,8 @@ import io.github.lucasstml.towerrogue.content.NodeType;
 import io.github.lucasstml.towerrogue.content.OmenDef;
 import io.github.lucasstml.towerrogue.content.RelicSetDef;
 import io.github.lucasstml.towerrogue.core.SeedCodec;
+import io.github.lucasstml.towerrogue.content.PathDef;
+import io.github.lucasstml.towerrogue.run.Paths;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunMap;
 import io.github.lucasstml.towerrogue.run.RunState;
@@ -182,6 +184,7 @@ public final class RunMapScreen implements Screen {
         }
         hero(g, map, s);
         label(g, map.title());
+        routeMarks(g, ui, s);
 
         if (hovered != null) {
             boolean canGo = reachable.contains(hovered), boss = hovered.type == NodeType.BOSS;
@@ -189,6 +192,8 @@ public final class RunMapScreen implements Screen {
             List<String> lines = new ArrayList<>();
             if (boss && !b.description().isEmpty()) lines.add(b.description());
             lines.add(describe(hovered.type));
+            if (hovered.id == s.gatekeeperNode) lines.add("The Gatekeeper waits here. He carries half of a key.");
+            if (hovered.id == s.lockedDoorNode) lines.add("A door stands here, attached to nothing.");
             lines.add(canGo ? "+ Click to travel here." : s.visited.contains(hovered.id) ? "You have been here." : "Not reachable from your position.");
             ui.tooltip(boss ? b.name() : hovered.type.label, nodeColor(hovered.type), lines);
             if (canGo && ui.clicked(nx(hovered) - 54, ny(hovered) - 54, 108, 108)) {
@@ -221,6 +226,40 @@ public final class RunMapScreen implements Screen {
         Draw.circle(g, x, y, r, canGo || current ? c : Theme.shade(c, visited ? 0.45 : 0.6));
         Draw.circle(g, x, y, r - 3, visited ? Theme.shade(c, 0.28) : canGo ? new Color(0x4A3830) : new Color(0x2E2422));
         if (!current) Icons.node(g, n.type, x, y, 24, canGo ? c : visited ? Theme.alpha(Theme.TEXT, 0.45) : Theme.alpha(c, 0.8));
+        if (n.id == s.gatekeeperNode && !visited) PathArt.keyHalf(g, x + 22, y - 20, 3, true, true);
+        if (n.id == s.lockedDoorNode && !visited) PathArt.door(g, x + 22, y - 6, 2, 0xC9A04A, false, time);
+    }
+
+    /** The door beyond the boss (when this act may end at a Crossroads) and the key halves held. */
+    private void routeMarks(Graphics2D g, Ui ui, RunState s) {
+        var paths = app.content.paths();
+        List<PathDef.Door> into = paths.doorsInto(s.act + 1);
+        if (s.act == s.finalAct && !into.isEmpty()) {
+            List<String> shown = Paths.doorsAfter(app.content, s, s.act);
+            boolean open = false;
+            List<String> lines = new ArrayList<>();
+            for (PathDef.Door d : into) {
+                boolean o = shown.contains(d.id()) && Paths.open(app.content, s, d);
+                open |= o;
+                if (o) lines.add("+ " + d.name() + ": open");
+                else if (Paths.known(s, d) && d.keys()) lines.add(d.name() + ": needs both key halves (" + s.keys.size() + "/2)");
+                else lines.add(d.name() + ": " + d.locked());
+            }
+            if (shown.isEmpty()) lines.add(0, "Past this boss lies a door you cannot open yet.");
+            else lines.add(0, "Beat the boss to reach the Crossroads.");
+            double dx = CX + 150, db = BOSS_Y + 52;
+            PathArt.door(g, dx, db, 3, open ? into.get(0).color() : 0x6E6266, open, time);
+            if (ui.hover(dx - 24, db - 66, 48, 66)) ui.tooltip(open ? "A door beyond the boss" : "A locked door", open ? Theme.GOLD : Theme.TEXT_DIM, lines);
+        }
+        if (Paths.keyHunt(app.content, s)) {
+            double kx = X + W - 74, ky = Y + 40;
+            Draw.panel(g, kx - 52, ky - 22, 104, 44);
+            PathArt.keys(g, kx, ky, 3, s.keys);
+            if (ui.hover(kx - 52, ky - 22, 104, 44)) {
+                ui.tooltip("Key halves " + s.keys.size() + "/2", List.of("One is carried by the Gatekeeper, a rare elite.",
+                        "The other waits behind a Locked Door, a rare event.", "With both, the boss of act 5 opens the Margin."));
+            }
+        }
     }
 
     /** The act boss as a looming silhouette with glowing rim. */

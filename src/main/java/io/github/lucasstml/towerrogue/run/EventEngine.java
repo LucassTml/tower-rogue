@@ -7,6 +7,7 @@ import io.github.lucasstml.towerrogue.content.Rarity;
 import io.github.lucasstml.towerrogue.json.JsonArray;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -22,10 +23,103 @@ final class EventEngine {
     }
 
     static void resolve(RunController ctl, JsonArray outcomes, List<String> log) {
-        for (JsonObject o : outcomes.objects()) apply(ctl, o, log);
+        resolve(ctl, outcomes, log, null);
     }
 
-    private static void apply(RunController ctl, JsonObject o, List<String> log) {
+    /** Like {@link #resolve(RunController, JsonArray, List)}, and notes every gamble on the way for the screen. */
+    static void resolve(RunController ctl, JsonArray outcomes, List<String> log, List<GambleRoll> rolls) {
+        for (JsonObject o : outcomes.objects()) {
+            if (rolls == null || !o.getString("type").equals("gamble")) {
+                apply(ctl, o, log, null);
+                continue;
+            }
+            List<GambleRoll.Stake> stakes = odds(ctl, o);
+            RunState before = glance(ctl.state());
+            List<Boolean> wins = new ArrayList<>();
+            apply(ctl, o, log, wins);
+            rolls.add(new GambleRoll(stakes, landed(o, wins, 0), before));
+        }
+    }
+
+    /** Everything a gamble can lead to, with its real chance: luck included, gambles inside gambles flattened. */
+    static List<GambleRoll.Stake> odds(RunController ctl, JsonObject gamble) {
+        List<GambleRoll.Stake> out = new ArrayList<>();
+        odds(ctl, gamble, 1, out);
+        return out;
+    }
+
+    private static void odds(RunController ctl, JsonObject gamble, double share, List<GambleRoll.Stake> out) {
+        double win = Math.max(0, Math.min(1, chance(ctl, gamble)));
+        for (boolean won : new boolean[]{true, false}) {
+            JsonArray branch = gamble.optArray(won ? "win" : "lose");
+            JsonObject inner = inner(branch);
+            double part = share * (won ? win : 1 - win);
+            if (inner != null) odds(ctl, inner, part, out);
+            else out.add(new GambleRoll.Stake(part, good(branch, won), branch));
+        }
+    }
+
+    private static JsonObject inner(JsonArray branch) {
+        for (JsonObject o : branch.objects()) if (o.getString("type").equals("gamble")) return o;
+        return null;
+    }
+
+    private static int stakes(JsonArray branch) {
+        JsonObject inner = inner(branch);
+        return inner == null ? 1 : stakes(inner.optArray("win")) + stakes(inner.optArray("lose"));
+    }
+
+    /** Index of the stake that a series of wins and losses leads to, in the order of {@link #odds}. */
+    private static int landed(JsonObject gamble, List<Boolean> wins, int depth) {
+        boolean won = wins.get(depth);
+        JsonObject inner = inner(gamble.optArray(won ? "win" : "lose"));
+        return (won ? 0 : stakes(gamble.optArray("win"))) + (inner == null ? 0 : landed(inner, wins, depth + 1));
+    }
+
+    /** Good or bad news: the first outcome that clearly is one of them; a branch of mere words counts as it was declared. */
+    private static boolean good(JsonArray branch, boolean won) {
+        for (JsonObject o : branch.objects()) {
+            switch (o.getString("type")) {
+                case "gold", "hp", "maxHp" -> {
+                    return o.getInt("amount") > 0;
+                }
+                case "goldPct" -> {
+                    return o.getDouble("pct") > 0;
+                }
+                case "relic", "power", "blueprint", "upgradeAll", "upgradeRandom", "heal", "bless", "liftOmen", "transform" -> {
+                    return true;
+                }
+                case "curse", "battle", "loseRelic", "losePower" -> {
+                    return false;
+                }
+                default -> { }
+            }
+        }
+        return won;
+    }
+
+    private static double chance(RunController ctl, JsonObject gamble) {
+        return gamble.getDouble("chance") + ctl.modifiers().eventLuck;
+    }
+
+    /** Copy of what the top bar shows. */
+    private static RunState glance(RunState r) {
+        RunState c = new RunState(r.seed);
+        c.character = r.character;
+        c.ascension = r.ascension;
+        c.act = r.act;
+        c.hp = r.hp;
+        c.maxHp = r.maxHp;
+        c.gold = r.gold;
+        c.omen = r.omen;
+        c.biomes.addAll(r.biomes);
+        c.relics.addAll(r.relics);
+        c.powers.addAll(r.powers);
+        return c;
+    }
+
+    /** @param wins collects how each gamble went, outermost first; null when nobody asks */
+    private static void apply(RunController ctl, JsonObject o, List<String> log, List<Boolean> wins) {
         RunState run = ctl.state();
         String type = o.getString("type");
         switch (type) {
@@ -113,9 +207,10 @@ final class EventEngine {
                 }
             }
             case "gamble" -> {
-                boolean win = run.eventRng.chance(o.getDouble("chance") + ctl.modifiers().eventLuck);
+                boolean win = run.eventRng.chance(chance(ctl, o));
+                if (wins != null) wins.add(win);
                 log.add(win ? "Fortune smiles on you." : "Luck is not on your side.");
-                resolve(ctl, win ? o.optArray("win") : o.optArray("lose"), log);
+                for (JsonObject next : (win ? o.optArray("win") : o.optArray("lose")).objects()) apply(ctl, next, log, wins);
             }
             case "battle" -> {
                 run.battleKind = EncounterKind.valueOf(o.getString("kind", "normal").toUpperCase(Locale.ROOT));
@@ -123,6 +218,10 @@ final class EventEngine {
                 log.add(run.battleKind == EncounterKind.ELITE ? "Elite enemies attack!" : "Enemies attack!");
             }
             case "text" -> log.add(o.getString("text"));
+            case "key" -> { // a key half of the Margin door (see Paths)
+                ctl.gainKey(o.getString("half", Paths.DOOR_HALF));
+                log.add("You found half of a key.");
+            }
             default -> throw new ContentException("unknown event outcome '" + type + "'");
         }
     }

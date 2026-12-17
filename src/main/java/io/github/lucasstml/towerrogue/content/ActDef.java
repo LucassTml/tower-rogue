@@ -15,6 +15,9 @@ import java.util.Map;
  *
  * <p>{@code maps} weights the {@code battle.MapStyle}s of this biome ({@code {"snake": 3}}; missing
  * styles weigh 1) and {@code rocks} multiplies how much of the terrain is blocked.
+ *
+ * <p>{@code path} is empty for biomes a run may roll at random; otherwise the biome is only reached by
+ * that route ("heaven", "hell", "true") and the random biome choice never picks it.
  */
 public record ActDef(
         String id,
@@ -40,13 +43,19 @@ public record ActDef(
         List<String> bosses,
         List<String> bossEscorts,
         Theme theme,
-        boolean locked) {
+        boolean locked,
+        String path) {
 
     /** An enemy that can appear in this act's waves. {@code cost} is its threat value. */
     public record PoolEntry(String enemy, double cost, double weight, int minWave, int minFloor) {
     }
 
     public record Theme(int grass, int grassAlt, int path, int pathEdge, int rock, int accent) {
+    }
+
+    /** True for biomes only reached by a route (Crossroads, Bleeding Door, Margin), never rolled at random. */
+    public boolean pathOnly() {
+        return !path.isEmpty();
     }
 
     public int waves(EncounterKind kind) {
@@ -100,6 +109,7 @@ public record ActDef(
                 List.copyOf(o.getArray("bosses").strings()),
                 List.copyOf(o.optArray("bossEscorts").strings()),
                 theme,
-                o.getBool("locked", false));
+                o.getBool("locked", false),
+                o.getString("path", ""));
     }
 }

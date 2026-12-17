@@ -13,6 +13,7 @@ import io.github.lucasstml.towerrogue.content.Stat;
 import io.github.lucasstml.towerrogue.content.StatMod;
 import io.github.lucasstml.towerrogue.content.StatSheet;
 import io.github.lucasstml.towerrogue.content.TowerDef;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.run.Blueprint;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.ui.App;
@@ -105,7 +106,11 @@ final class Widgets {
 
     /** Hero, HP, gold, act with its omen, a title and the relics. */
     static void topBar(Graphics2D g, Ui ui, App app, int hp, int maxHp, int shield, String title, Color titleColor) {
-        RunState r = app.run().state();
+        topBar(g, ui, app, app.run().state(), hp, maxHp, shield, title, titleColor);
+    }
+
+    /** The same for another state than the current one: a gamble in progress must not show its result up here. */
+    static void topBar(Graphics2D g, Ui ui, App app, RunState r, int hp, int maxHp, int shield, String title, Color titleColor) {
         for (int i = 0; i < 11; i++) rect(g, 0, i * 4, 1280, 4, PixelBuffer.mix(0x2C2430, 0x1E1822, i * 25));
         rect(g, 0, 42, 1280, 2, INK);
         rect(g, 0, 0, 1280, 2, 0x43384A);
@@ -132,7 +137,7 @@ final class Widgets {
             String charges = String.valueOf(shield);
             Draw.textLeftMid(g, charges, x + 14, 22, Theme.bold(17), Theme.MANA);
             double cw = Draw.width(g, charges, Theme.bold(17));
-            if (ui.hover(x - 12, 4, cw + 28, 36)) ui.tooltip("Base shield", Theme.MANA, List.of("Each charge stops one enemy that reaches your base.", "Bosses still deal half their damage."));
+            if (ui.hover(x - 12, 4, cw + 28, 36)) ui.tooltip("Base shield", Theme.MANA, List.of("Each charge stops one enemy that reaches your base.", "Bosses walk right through it."));
             x += cw + 34;
         }
         Icons.coin(g, x, 22, 20);
@@ -154,12 +159,11 @@ final class Widgets {
         }
         if (omen != null) omenBadge(g, ui, omen, x, 8);
         if (title != null) Draw.shadowText(g, title, 640, 22, Theme.title(20), titleColor);
-        relicRow(g, ui, app, Math.max(relicsLeft, 740), 1272);
+        relicRow(g, ui, app, r.relics, Math.max(relicsLeft, 740), 1272);
     }
 
     /** Owned relics, newest at the right; they squeeze together and finally collapse into "+n". */
-    private static void relicRow(Graphics2D g, Ui ui, App app, double left, double right) {
-        List<String> relics = app.run().state().relics;
+    private static void relicRow(Graphics2D g, Ui ui, App app, List<String> relics, double left, double right) {
         int n = relics.size();
         if (n == 0) return;
         double room = right - left, pitch = Math.max(30, Math.min(34, room / n));
@@ -502,6 +506,12 @@ final class Widgets {
             for (TowerDef.Branch b : def.branches()) lines.add("  " + b.name() + ": " + b.description());
         }
         ui.tooltip(def.name() + Blueprint.tierName(tier), Theme.rgb(def.rarity().color), lines);
+    }
+
+    /** The same with the tower's mastery level, for the panels of a run. */
+    static void towerTooltip(Ui ui, App app, TowerDef def, int tier) {
+        towerTooltip(ui, app.content, def, tier);
+        ui.tooltipLine(1, "Mastery level " + TowerMastery.level(app.profile, def.id()));
     }
 
     /** Tower drawn at {@code scale} inside a window, standing on its lower edge. */

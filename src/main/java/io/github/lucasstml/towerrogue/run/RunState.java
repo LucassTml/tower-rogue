@@ -43,6 +43,22 @@ public final class RunState {
     public final List<String> powers = new ArrayList<>();
     public RunPhase phase = RunPhase.MAP;
 
+    // ---- route beyond act 4 (see Paths) ----
+    /** Path unlocks of the profile when the run started: which doors this run may see. */
+    public final List<String> pathUnlocks = new ArrayList<>();
+    /** Doors taken, in order. */
+    public final List<String> route = new ArrayList<>();
+    /** Doors on offer while the phase is CROSSROADS. */
+    public final List<String> doors = new ArrayList<>();
+    /** Key halves held (Paths.GATE_HALF, Paths.DOOR_HALF). */
+    public final List<String> keys = new ArrayList<>();
+    /** Node of the current act map guarded by the Gatekeeper, or -1. */
+    public int gatekeeperNode = -1;
+    /** Event node of the current act map that hides the Locked Door, or -1. */
+    public int lockedDoorNode = -1;
+    /** Last ending reached in this run (paths.json), or null. */
+    public String ending;
+
     public final List<LoadoutCard> loadout = new ArrayList<>();
     public int rerolls;
 
@@ -55,6 +71,8 @@ public final class RunState {
     public double rarePity;
     public int forgeUses;
     public int battleCounter;
+    /** Battles whose tower XP already went into the profile. */
+    public int battlesBanked;
 
     /** Snapshot of unlocked content and perks at run start (later unlocks don't affect a saved run). */
     public final List<String> towerPool = new ArrayList<>();
@@ -85,6 +103,8 @@ public final class RunState {
     /** Counters of the most recent battle only, for "in a single battle" achievements. */
     public Stats lastBattle = new Stats();
     public final List<Snapshot> timeline = new ArrayList<>();
+    /** Mastery XP each tower type earned in this run. */
+    public final Map<String, Long> towerXp = new LinkedHashMap<>();
     /** Achievements earned during this run, in order. */
     public final List<String> earned = new ArrayList<>();
 

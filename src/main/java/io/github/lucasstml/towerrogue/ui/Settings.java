@@ -36,6 +36,10 @@ public final class Settings {
     /** Pause the battle while the window is not focused, see {@link App#windowFocused}. */
     public boolean pauseOnFocusLoss = true;
     public boolean fullscreen;
+    /** Look for a new version when the game starts. Installing one always takes a click. */
+    public boolean checkUpdates = true;
+    /** Developer tools unlocked with the owner's password, see {@link #unlockDev(String)}. */
+    public boolean dev;
 
     private final Path file;
 
@@ -67,6 +71,29 @@ public final class Settings {
         autoWaves = o.getBool("autoWaves", autoWaves);
         pauseOnFocusLoss = o.getBool("pauseOnFocusLoss", pauseOnFocusLoss);
         fullscreen = o.getBool("fullscreen", fullscreen);
+        checkUpdates = o.getBool("checkUpdates", checkUpdates);
+        dev = o.getBool("dev", dev);
+    }
+
+    /** SHA-256 of the owner's password; the password itself is not stored anywhere. */
+    private static final String DEV_HASH = "91739451b1ff137d15e533672738b63ad84b4f6406c2f03ee0503f7bbb1f5c6e";
+
+    /** Unlocks the developer tools if the password matches. */
+    public boolean unlockDev(String password) {
+        if (!sha256(password).equals(DEV_HASH)) return false;
+        dev = true;
+        return true;
+    }
+
+    static String sha256(String text) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder();
+            for (byte b : d) out.append(String.format("%02x", b & 0xFF));
+            return out.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public void save() {
@@ -81,7 +108,9 @@ public final class Settings {
                 .put("defaultSpeed", defaultSpeed)
                 .put("autoWaves", autoWaves)
                 .put("pauseOnFocusLoss", pauseOnFocusLoss)
-                .put("fullscreen", fullscreen);
+                .put("fullscreen", fullscreen)
+                .put("checkUpdates", checkUpdates)
+                .put("dev", dev);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, JsonWriter.write(o, true), StandardCharsets.UTF_8);

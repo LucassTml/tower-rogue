@@ -1,0 +1,34 @@
+// The Isaac-style route beyond act 4 (content/PathDef.java, run/Paths.java). When the boss of act N falls and some door into
+// act N+1 is known, the Crossroads offers the doors (and a way out that ends the run as a win).
+// requires: profile unlock that makes the door appear (an achievement's "unlocks"); doors that are not open yet show "locked".
+// keys: it also takes both key halves, found in the run: one from the Gatekeeper (a rare elite node), one from the Locked Door
+// (a rare event node). chance = per listed act, that one node of the act map hides it, once the door's "requires" is unlocked.
+// ending: reached by beating the boss behind the door (counter ending.<id>); each has its own end screen.
+{
+  "gatekeeper": { "id": "gatekeeper", "acts": [2, 3], "chance": 0.3 },
+  "lockedDoor": { "id": "locked_door", "acts": [2, 3, 4], "chance": 0.3 },
+  "doors": [
+    { "id": "ascent", "name": "The Ascent", "biome": "spire", "act": 5, "requires": "crossroads", "ending": "heaven", "color": "#ffe9a0",
+      "text": "A stair of light climbs past the clouds. Something up there is singing your name, slightly off-key.",
+      "locked": "Beat the act 4 boss three times." },
+    { "id": "descent", "name": "The Descent", "biome": "pit", "act": 5, "requires": "crossroads", "ending": "hell", "color": "#e0402a",
+      "text": "A trapdoor yawns in the floor. The warm draft smells of sulphur and old crowns.",
+      "locked": "Beat the act 4 boss three times." },
+    { "id": "bleeding", "name": "The Bleeding Door", "biome": "heart", "act": 5, "requires": "bleeding_door", "ending": "lore", "color": "#c0304a",
+      "text": "A door of meat and hinges, softly beating. It opens inward. Everything here does.",
+      "locked": "Reach the top of the Ascent and the bottom of the Descent." },
+    { "id": "margin", "name": "The Margin", "biome": "margin", "act": 6, "requires": "key_halves", "keys": true, "ending": "true", "color": "#e8e0c8",
+      "text": "A door drawn in ink at the edge of the page. Two halves of a keyhole wait to become one.",
+      "locked": "Hear the Heart out, then find both key halves: one carried by the Gatekeeper, one behind a Locked Door." }
+  ],
+  "endings": [
+    { "id": "heaven", "title": "Above the Spire", "color": "#ffe9a0",
+      "text": "At the top of the Spire there is no sky, only a ceiling painted to look like one. Behind it: rows of empty seats. The Archbishop's choir was singing to an audience that never came. You ring the bell anyway, and far below every tower you ever built lights up at once. It is not salvation. It is applause. The first curse was to be watched." },
+    { "id": "hell", "title": "Under the Pit", "color": "#e0402a",
+      "text": "At the bottom of the Pit lies a heap of crowns: the Warlord's, the Drowned Queen's, the Cinder God's, the Void King's. Every boss you beat came from here, sent up like ink rising through water. You throw the last crown on the pile. Somewhere above, a page turns. The second curse was to be written." },
+    { "id": "lore", "title": "The Bleeding Heart", "color": "#c0304a",
+      "text": "The Heart beats in sentences. A goblin stirs. A wyrm wakes. A hero is chosen. The Heart of Dread was never the villain; it was the pen. Rowan, Pyra, Isolde, all of them: drafts, and you were drafted twice. Past the last wall something scratches in the margin, where the corrections go. A key in two halves, it says. One kept by a doorman, one behind a door." },
+    { "id": "true", "title": "The Final Draft", "color": "#e8e0c8",
+      "text": "In the margin the ink is still wet. The Author sits with your story on his knees, crossing out the endings you already reached. You take the pen. You write: the towers stand down, the gate opens, nobody is cursed. It is a short sentence. It is the best one in the book. The End, for real this time." }
+  ]
+}

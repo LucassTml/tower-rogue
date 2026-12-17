@@ -92,8 +92,17 @@ final class BuildPanel {
             g.fillRect((int) x + 4, (int) y + 4, CELL - 8, CELL - 22);
         }
         for (int t = 0; t < tier; t++) Icons.star(g, x + CELL - 10, y + 11 + t * 11, 5, Theme.GOLD);
+        int standing = battle.countOf(def);
+        if (standing >= battle.maxPerType()) {
+            g.setColor(new Color(12, 8, 18, 150));
+            g.fillRect((int) x + 4, (int) y + 4, CELL - 8, CELL - 22);
+        }
+        if (standing > 0) {
+            Draw.textRight(g, standing + "/" + battle.maxPerType(), x + CELL - 5, y + CELL - 26, Theme.bold(11),
+                    standing >= battle.maxPerType() ? Theme.BAD : Theme.TEXT);
+        }
         if (index < 9) Widgets.keycap(g, String.valueOf(index + 1), x + 1, y + 1);
-        if (hover) Widgets.towerTooltip(ui, app.content, def, tier);
+        if (hover) Widgets.towerTooltip(ui, app, def, tier);
         if (ui.clicked(x, y, CELL, CELL)) screen.pick(id);
     }
 

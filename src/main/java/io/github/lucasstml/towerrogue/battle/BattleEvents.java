@@ -20,10 +20,24 @@ public final class BattleEvents {
     public static final class EnemyLeaked {
         public final Enemy enemy;
         public int damage;
+        /** A boss at the gate ends the run whatever {@link #damage} says, unless something survives it. */
+        public final boolean fatal;
+        private boolean survived;
 
-        EnemyLeaked(Enemy enemy, int damage) {
+        EnemyLeaked(Enemy enemy, int damage, boolean fatal) {
             this.enemy = enemy;
             this.damage = damage;
+            this.fatal = fatal;
+        }
+
+        /** For effects that explicitly outlive a fatal leak; {@link #damage} is dealt as usual afterwards. */
+        public void survive(int damage) {
+            this.damage = damage;
+            survived = true;
+        }
+
+        public boolean survived() {
+            return survived;
         }
     }
 

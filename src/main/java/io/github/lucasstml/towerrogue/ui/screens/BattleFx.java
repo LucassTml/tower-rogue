@@ -3,11 +3,15 @@ package io.github.lucasstml.towerrogue.ui.screens;
 import io.github.lucasstml.towerrogue.battle.Battle;
 import io.github.lucasstml.towerrogue.battle.Enemy;
 import io.github.lucasstml.towerrogue.battle.Fx;
+import io.github.lucasstml.towerrogue.battle.Projectile;
 import io.github.lucasstml.towerrogue.battle.Tower;
+import io.github.lucasstml.towerrogue.battle.Zone;
+import io.github.lucasstml.towerrogue.content.AttackKind;
 import io.github.lucasstml.towerrogue.ui.Particles;
 import io.github.lucasstml.towerrogue.ui.Settings;
 import io.github.lucasstml.towerrogue.ui.Theme;
 import io.github.lucasstml.towerrogue.ui.pixel.PixelBuffer;
+import io.github.lucasstml.towerrogue.ui.pixel.Strip;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -134,6 +138,10 @@ final class BattleFx {
             }
             case TEXT -> fx.text(Math.max(60, Math.min(W - 70, x)), Math.max(60, y), f.text(), c, Theme.bold(14), 1.5);
             case CHAIN -> {
+                if ("fence".equals(f.text())) {
+                    fence(x, y - 30, x2, y2 - 30);
+                    return;
+                }
                 field.towerFired(f.x(), f.y());
                 fx.arc(x, y - (battle.towerAt((int) f.x(), (int) f.y()) != null ? 22 : 8), x2, y2 - 8, c, 0.16);
             }
@@ -621,5 +629,62 @@ final class BattleFx {
             }
         });
         shake(10);
+    }
+
+    // ================================================================== tower units and puddles (v3.3)
+
+    /** Lightning fence between two storm rods: the fx/fence strip tiled along the line. */
+    private void fence(double x, double y, double x2, double y2) {
+        Strip s = Strip.load("fx/fence", 30);
+        double len = Math.hypot(x2 - x, y2 - y), angle = Math.atan2(y2 - y, x2 - x), step = 24;
+        int n = Math.max(1, (int) Math.ceil(len / step)), seed = (int) (time * 12);
+        show(0.36, 0, false, (b, t) -> {
+            int a = (int) (256 * (1 - t * 0.6));
+            for (int i = 0; i < n; i++) {
+                double k = (i + 0.5) / n, cx = x + (x2 - x) * k, cy = y + (y2 - y) * k;
+                if (s != null) b.blitRotated(s, seed + i, cx, cy, angle, 2);
+                else b.dot(cx, cy + Math.sin(seed + i * 2.1) * 4, 2, 0xBFE8FF, a);
+            }
+        });
+    }
+
+    /** Walkers, carts and dragons drawn from their fx sprites; false lets the plain projectile drawing take over. */
+    static boolean unit(PixelBuffer b, Projectile p, double time) {
+        String name = switch (p.mode) {
+            case WALKER -> p.source.def.kind() == AttackKind.NECRO ? "fx/skeleton" : "fx/clay_golem";
+            case CART -> "fx/mine_cart";
+            case DRAGON -> "fx/dragon";
+            default -> null;
+        };
+        if (name == null) return false;
+        int w = p.mode == Projectile.Mode.DRAGON ? 32 : 24;
+        Strip s = Strip.load(name, w);
+        if (s == null) return false;
+        double x = p.x * TILE, y = p.y * TILE;
+        boolean flip = p.tx < p.x;
+        int fps = p.mode == Projectile.Mode.CART ? 14 : 7;
+        if (p.mode == Projectile.Mode.DRAGON) {
+            b.ellipse(x, y + 34, 14, 5, 0x1B1018, 70, false);
+            b.blit(s, s.frameAt(time + p.startX, 8), PixelBuffer.snap(x) - w, PixelBuffer.snap(y - 20) - w, 2, flip, 0, 0, 256);
+            return true;
+        }
+        b.ellipse(x, y + 10, 12, 4, 0x1B1018, 100, false);
+        int alpha = p.mode == Projectile.Mode.WALKER ? (int) (130 + 126 * Math.min(1, p.toughness())) : 256;
+        b.blit(s, s.frameAt(time + p.startX, fps), PixelBuffer.snap(x) - w, PixelBuffer.snap(y) - w - 8, 2, flip, 0, 0, alpha);
+        return true;
+    }
+
+    /** Tar puddles and burning tar from fx/tar and fx/tar_fire; false for every other zone. */
+    static boolean puddle(PixelBuffer b, Zone z, int tile, double time) {
+        boolean fire = z.id.equals("tar_fire");
+        if (!fire && !z.id.equals("tar_pit")) return false;
+        Strip s = Strip.load(fire ? "fx/tar_fire" : "fx/tar", 30);
+        if (s == null) return false;
+        double x = z.x * tile, y = z.y * tile, left = z.remainingFraction();
+        int a = (int) (256 * Math.min(1, left * 4) * Math.min(1, 0.3 + z.age() * 5));
+        int frame = fire ? s.frameAt(time, 10) : Math.floorMod((int) (z.x * 7 + z.y * 13), s.frames);
+        int scale = Math.max(1, (int) Math.round(z.radius * tile * 2 / 30.0));
+        b.blit(s, frame, PixelBuffer.snap(x) - 15 * scale, PixelBuffer.snap(y) - 15 * scale, scale, false, 0, 0, a);
+        return true;
     }
 }

@@ -4,10 +4,12 @@ import io.github.lucasstml.towerrogue.battle.Battle;
 import io.github.lucasstml.towerrogue.battle.Enemy;
 import io.github.lucasstml.towerrogue.battle.Fx;
 import io.github.lucasstml.towerrogue.battle.Hit;
+import io.github.lucasstml.towerrogue.battle.Ward;
 import io.github.lucasstml.towerrogue.content.DamageType;
 import io.github.lucasstml.towerrogue.content.StatusType;
 import io.github.lucasstml.towerrogue.json.JsonObject;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -28,6 +30,8 @@ final class Defences {
         r.put("reassemble", p -> new Reassemble(p.getDouble("pct"), p.getDouble("delay")));
         r.put("accelerate", p -> new Accelerate(p.getDouble("perSecond"), p.getDouble("max")));
         r.put("mitosis", p -> new Mitosis(p.getInt("count", 2), p.getDouble("hp"), p.getInt("generations", 1)));
+        r.put("ward", p -> new Warded(Ward.of(p.getArray("only").strings())));
+        r.put("wardPhase", p -> new WardPhase(p.getDouble("interval"), p.getDouble("duration")));
         r.put("mirror", p -> new Mirror(p.getDouble("threshold"), p.getDouble("hp")));
     }
 
@@ -287,6 +291,39 @@ final class Defences {
         @Override
         public void onDeath(Battle b, Enemy e) {
             if (e.generation < generations) copy(b, e, count, hp);
+        }
+    }
+
+    /** Only one kind of damage ever gets through. */
+    record Warded(Ward ward) implements EnemyAbility {
+        @Override
+        public void onSpawn(Battle b, Enemy e) {
+            e.ward(ward, 0);
+        }
+    }
+
+    /** Every now and then only one kind of damage gets through for a moment; always one that a standing tower deals. */
+    static final class WardPhase implements EnemyAbility {
+        private final double interval, duration;
+        private double timer;
+
+        WardPhase(double interval, double duration) {
+            this.interval = interval;
+            this.duration = duration;
+            this.timer = interval * 0.6;
+        }
+
+        @Override
+        public void update(Battle b, Enemy e, double dt) {
+            timer -= dt;
+            if (timer > 0 || e.invulnerable > 0 || e.ward() != null) return;
+            timer = interval + duration;
+            List<Ward.Source> options = b.standingSources();
+            if (options.size() < 2) return;
+            Ward.Source s = b.combatRng().pick(options);
+            e.ward(new Ward(List.of(s)), duration);
+            b.emit(Fx.at(Fx.Type.PHASE, e.x, e.y, e.radius() * 2, s.color));
+            b.emit(Fx.text(e.x, e.y - 0.8, "ONLY " + s.label.toUpperCase(java.util.Locale.ROOT), s.color));
         }
     }
 

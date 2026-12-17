@@ -9,6 +9,7 @@ import io.github.lucasstml.towerrogue.content.PowerDef;
 import io.github.lucasstml.towerrogue.content.RelicDef;
 import io.github.lucasstml.towerrogue.content.TowerDef;
 import io.github.lucasstml.towerrogue.core.SeedCodec;
+import io.github.lucasstml.towerrogue.run.Paths;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunPhase;
 import io.github.lucasstml.towerrogue.run.RunSetup;
@@ -47,12 +48,9 @@ public final class MetaProgression {
         return !biome.locked() || p.unlocked.contains(biome.id());
     }
 
-    /** How deep a run goes: act 3 at first, then the deeper endings once unlocked. */
+    /** How deep a run goes: act 3 at first, act 4 once unlocked. Acts 5 and 6 are only reached through doors (run/Paths). */
     public static int finalAct(Content content, Profile p) {
-        int act = 3;
-        if (p.unlocked.contains("act4")) act = 4;
-        if (act == 4 && p.unlocked.contains("act5")) act = 5;
-        return Math.min(act, content.actCount());
+        return Math.min(p.unlocked.contains("act4") ? 4 : 3, content.actCount());
     }
 
     public static RunState startRun(Content content, Profile profile, long seed, int ascension, String character) {
@@ -65,7 +63,7 @@ public final class MetaProgression {
         String hero = isUnlocked(profile, content.character(character)) ? character : content.characters().iterator().next().id();
         profile.lastCharacter = hero;
         return RunController.create(content, new RunSetup(seed, asc, hero, profile.masteryLevel(hero),
-                finalAct(content, profile), towers, relics, powers, biomes, profile.perks));
+                finalAct(content, profile), towers, relics, powers, biomes, profile.perks, Paths.unlocksOf(content, profile.unlocked)));
     }
 
     /** Essence price of the hero's next mastery level, or -1 when maxed. */
@@ -105,7 +103,8 @@ public final class MetaProgression {
         p.bossesKilled += run.bossesKilled;
         if (won && run.ascension >= p.maxAscension && p.maxAscension < b.maxAscension()) p.maxAscension++;
         p.history.add(0, new Profile.HistoryEntry(SeedCodec.encode(run.seed), run.ascension, won, run.act,
-                run.floorsCleared, essence, LocalDate.now().toString(), run.character, run.kills, run.damage, run.stats.get("seconds")));
+                run.floorsCleared, essence, LocalDate.now().toString(), run.character, run.kills, run.damage, run.stats.get("seconds"),
+                run.stats.get("dev") > 0));
         p.stats.merge(run.stats);
         Achievements.addRunTotals(run, p.stats);
         while (p.history.size() > Profile.HISTORY_SIZE) p.history.remove(p.history.size() - 1);

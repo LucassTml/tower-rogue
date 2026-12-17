@@ -38,10 +38,12 @@ public final class Abilities {
                 p.getString("summon", null), p.getInt("count", 0)));
         REGISTRY.put("rebirth", p -> new Rebirth(p.getDouble("pct")));
 
-        REGISTRY.put("becomes", p -> new Becomes(p.getArray("forms"), p.getDouble("chance", 1)));
+        REGISTRY.put("becomes", p -> new Becomes(p.getArray("forms"), p.getDouble("chance", 1), p.optArray("biomes").strings()));
         Defences.register(REGISTRY);
         Packs.register(REGISTRY);
+        Carriers.register(REGISTRY);
         Sabotage.register(REGISTRY);
+        Tricks.register(REGISTRY);
     }
 
     private Abilities() {
@@ -272,22 +274,25 @@ public final class Abilities {
      * {@code {"enemy", "weight", "hp"}} and {@code chance} the odds that it happens at all
      * (raised by {@code Modifiers.bossFormChance}). Forms can chain by having this ability too.
      * The new form is pushed back towards the spawn so there is always some lane left to stop it,
-     * and mirror images never transform.
+     * and mirror images never transform. {@code biomes}, when given, limits the change to battles in those biomes.
      */
     static final class Becomes implements EnemyAbility {
         private static final double MAX_PROGRESS = 0.5;
 
         private final List<JsonObject> forms;
         private final double chance;
+        private final List<String> biomes;
 
-        Becomes(JsonArray forms, double chance) {
+        Becomes(JsonArray forms, double chance, List<String> biomes) {
             this.forms = forms.objects();
             this.chance = chance;
+            this.biomes = List.copyOf(biomes);
         }
 
         @Override
         public void onDeath(Battle b, Enemy e) {
-            if (e.generation > 0 || !b.combatRng().chance(chance + b.mods().bossFormChance)) return;
+            if (e.generation > 0 || !biomes.isEmpty() && !biomes.contains(b.act().id())) return;
+            if (!b.combatRng().chance(chance + b.mods().bossFormChance)) return;
             JsonObject f = b.combatRng().weighted(forms, o -> o.getDouble("weight", 1));
             if (f == null) return;
             Enemy into = b.transformBoss(e, f.getString("enemy"), f.getDouble("hp", 1));
@@ -313,7 +318,7 @@ public final class Abilities {
         public boolean preventDeath(Battle b, Enemy e) {
             if (used) return false;
             used = true;
-            e.hp = e.maxHp * pct;
+            e.hp = Math.max(1, e.maxHp * pct);
             e.invulnerable = 1.0;
             e.status.clearAll();
             b.emit(Fx.at(Fx.Type.PHASE, e.x, e.y, 1.0, 0xFFB13D));

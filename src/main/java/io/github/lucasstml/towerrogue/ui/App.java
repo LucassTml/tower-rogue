@@ -13,6 +13,7 @@ import io.github.lucasstml.towerrogue.ui.screens.LoadoutScreen;
 import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.meta.MetaProgression;
 import io.github.lucasstml.towerrogue.meta.Profile;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.save.SaveManager;
@@ -27,9 +28,11 @@ import io.github.lucasstml.towerrogue.ui.screens.RunMapScreen;
 import io.github.lucasstml.towerrogue.ui.screens.SanctumScreen;
 import io.github.lucasstml.towerrogue.ui.screens.SettingsOverlay;
 import io.github.lucasstml.towerrogue.ui.screens.ShopScreen;
+import io.github.lucasstml.towerrogue.update.Updater;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.util.ArrayList;
 import java.util.List;
 import java.awt.event.KeyEvent;
 
@@ -45,6 +48,7 @@ public final class App {
     public final Input input;
     public Profile profile;
     public final Settings settings;
+    public final Updater updater;
     /** Kept up to date by the window; screens use it for {@link Settings#pauseOnFocusLoss}. */
     public volatile boolean windowFocused = true;
     /** Set by screens with a focused text field so global hotkeys don't steal letters. */
@@ -54,6 +58,7 @@ public final class App {
     private final Ui ui;
     private final HelpOverlay help = new HelpOverlay();
     private final SettingsOverlay settingsOverlay = new SettingsOverlay();
+    private final io.github.lucasstml.towerrogue.ui.debug.DevPanel devPanel = new io.github.lucasstml.towerrogue.ui.debug.DevPanel();
     private RunController run;
     private boolean runRecorded;
     /** Toggled with M, not stored. */
@@ -64,6 +69,8 @@ public final class App {
     private double time;
     private String crash;
     private final AchievementPopups popups;
+    private final io.github.lucasstml.towerrogue.ui.screens.ItemPickup pickup = new io.github.lucasstml.towerrogue.ui.screens.ItemPickup(this);
+    private final List<AchievementDef> heldBack = new ArrayList<>();
 
     App(Content content, Input input) {
         this.content = content;
@@ -71,8 +78,10 @@ public final class App {
         this.ui = new Ui(input);
         this.saves = new SaveManager(content);
         this.profile = saves.loadProfile();
+        Art.useSkins(profile.skins);
         this.popups = new AchievementPopups(content);
         this.settings = Settings.load(saves.directory());
+        this.updater = new Updater(saves.directory());
         Lang.use(settings.language);
         screens.set(new MainMenuScreen(this));
     }
@@ -126,10 +135,13 @@ public final class App {
     /** Autosave after every run transition; record the result once the run ends. */
     private void onRunChanged() {
         RunState s = run.state();
-        if (s.relics.size() > lastRelics) Audio.play(Sfx.ITEM);
-        else if (s.gold != lastGold) Audio.play(Sfx.COIN);
+        boolean secret = !run.gambles().isEmpty(); // the sounds would give the result away
+        if (s.relics.size() > lastRelics && !secret) {
+            if (!io.github.lucasstml.towerrogue.ui.screens.ItemPickup.takes(screens.target(), run)) Audio.play(Sfx.ITEM);
+        } else if (s.gold != lastGold && !secret) Audio.play(Sfx.COIN);
         lastRelics = s.relics.size();
         lastGold = s.gold;
+        payTowerXp(s);
         if (!s.phase.finished()) announce(Achievements.check(content, profile, s, false));
         if (s.phase.finished()) {
             if (!runRecorded) {
@@ -144,9 +156,24 @@ public final class App {
         }
     }
 
-    /** Queues "achievement unlocked" popups; they are drawn above every screen. */
+    /** Tower XP goes into the profile right after each battle, whatever becomes of the run. */
+    private void payTowerXp(RunState s) {
+        int before = s.battlesBanked;
+        List<TowerMastery.Unlock> skins = TowerMastery.bank(content, profile, s);
+        if (s.battlesBanked != before) saves.saveProfile(profile);
+        if (skins.isEmpty()) return;
+        popups.addSkins(skins);
+        Audio.play(Sfx.ACHIEVEMENT);
+    }
+
+    /** Queues "achievement unlocked" popups; they are drawn above every screen. They wait for a gamble to be revealed. */
     private void announce(List<AchievementDef> earned) {
         if (earned.isEmpty()) return;
+        if (run != null && !run.gambles().isEmpty()) {
+            heldBack.addAll(earned);
+            saves.saveProfile(profile);
+            return;
+        }
         popups.add(earned);
         Audio.play(Sfx.ACHIEVEMENT);
         saves.saveProfile(profile);
@@ -158,6 +185,7 @@ public final class App {
             toMainMenu();
             return;
         }
+        run.gained().clear(); // only what is gained on the screen itself gets the pickup moment
         Screen next = switch (run.state().phase) {
             case LOADOUT -> new LoadoutScreen(this);
             case MAP -> new RunMapScreen(this);
@@ -166,6 +194,7 @@ public final class App {
             case SHOP -> new ShopScreen(this);
             case EVENT -> new EventScreen(this);
             case REST -> new RestScreen(this);
+            case CROSSROADS -> new io.github.lucasstml.towerrogue.ui.screens.CrossroadsScreen(this);
             case VICTORY, DEFEAT -> new RunEndScreen(this, lastEssence);
         };
         screens.set(next);
@@ -214,7 +243,25 @@ public final class App {
 
     void update(double dt) {
         time += dt;
-        if (crash == null && !help.isOpen() && !settingsOverlay.isOpen()) screens.update(dt);
+        if (crash == null && !help.isOpen() && !settingsOverlay.isOpen() && !devPanel.isOpen()) screens.update(dt);
+    }
+
+    // ================================================================== developer tools
+
+    /** The screen on display (or fading in), for the dev panel. */
+    public Screen screenShown() {
+        return screens.target();
+    }
+
+    /** Swaps the whole profile (dev panel reset) and saves it. */
+    public void replaceProfile(Profile p) {
+        profile = p;
+        Art.useSkins(p.skins);
+        saves.saveProfile(p);
+    }
+
+    public void openDevPanel() {
+        if (settings.dev) devPanel.open();
     }
 
     void applyVolumes() {
@@ -231,27 +278,73 @@ public final class App {
         else if (s instanceof ShopScreen) scene = Audio.Scene.SHOP;
         else if (s instanceof RestScreen) scene = Audio.Scene.CAMP;
         else if (s instanceof RunEndScreen) scene = run.state().phase == RunPhase.VICTORY ? Audio.Scene.WON : Audio.Scene.LOST;
-        else if (s instanceof RunMapScreen || s instanceof RewardScreen || s instanceof EventScreen) scene = Audio.Scene.ROAD;
+        else if (s instanceof RunMapScreen || s instanceof RewardScreen || s instanceof EventScreen || s instanceof io.github.lucasstml.towerrogue.ui.screens.CrossroadsScreen) scene = Audio.Scene.ROAD;
         Audio.music(scene, scene == Audio.Scene.BATTLE ? run.biome().id() : null);
+    }
+
+    /** Run screens without a menu of their own get a small one (Esc or the corner button). */
+    private boolean gameMenu;
+
+    private boolean needsGameMenu(Screen s) {
+        return run != null && !run.state().phase.finished() && (s instanceof ShopScreen || s instanceof EventScreen
+                || s instanceof RestScreen || s instanceof RewardScreen);
+    }
+
+    private void renderGameMenu(Graphics2D g, boolean escape) {
+        Screen s = screens.target();
+        if (!needsGameMenu(s)) {
+            gameMenu = false;
+            return;
+        }
+        if (!gameMenu) {
+            if (ui.button("Menu  [Esc]", 1166, 686, 104, 26, true, Ui.Style.GHOST, Theme.bold(12)) || escape) gameMenu = true;
+            return;
+        }
+        g.setColor(new Color(10, 5, 12, 180));
+        g.fillRect(0, 0, 1280, 720);
+        double w = 360, h = 276, x = 640 - w / 2, y = 360 - h / 2;
+        Draw.panel(g, x, y, w, h);
+        Draw.shadowText(g, "Menu", 640, y + 40, Theme.title(28), Theme.TEXT);
+        if (ui.button("Resume", x + 40, y + 74, w - 80, 44, true, Ui.Style.PRIMARY) || escape) gameMenu = false;
+        if (ui.button("Settings", x + 40, y + 128, w - 80, 44, true)) openSettings();
+        if (ui.button("Save & quit to menu", x + 40, y + 182, w - 80, 44, true)) {
+            gameMenu = false;
+            toMainMenu();
+        }
     }
 
     void renderFrame(Graphics2D g, double frameDt) {
         updateMusic();
+        if (!heldBack.isEmpty() && run.gambles().isEmpty()) {
+            announce(List.copyOf(heldBack));
+            heldBack.clear();
+        }
         ui.begin(g, time);
         if (crash != null) {
             renderCrash(g);
             ui.end();
             return;
         }
+        if (!settings.dev && devPanel.isOpen()) devPanel.close();
+        if (settings.dev && !settingsOverlay.isOpen() && !help.isOpen() && input.keyPressed(KeyEvent.VK_F1)) {
+            if (devPanel.isOpen()) devPanel.close();
+            else devPanel.open();
+            input.clearKeys();
+        }
+        boolean devOpen = devPanel.isOpen();
         boolean settingsOpen = settingsOverlay.isOpen();
-        if (!textInputActive && !settingsOpen && input.keyPressed(KeyEvent.VK_H)) {
+        if (!textInputActive && !settingsOpen && !devOpen && input.keyPressed(KeyEvent.VK_H)) {
             help.toggle();
             input.clearKeys();
         }
         if (!textInputActive && input.keyPressed(KeyEvent.VK_M)) silenced = !silenced;
         boolean helpOpen = help.isOpen();
         boolean escape = input.keyPressed(KeyEvent.VK_ESCAPE);
-        boolean modal = helpOpen || settingsOpen;
+        boolean picking = !helpOpen && !settingsOpen && !devOpen && pickup.poll(screens.target(), input);
+        boolean menuShown = gameMenu && !helpOpen && !settingsOpen && !devOpen && !picking;
+        boolean modal = helpOpen || settingsOpen || devOpen || picking || menuShown;
+        String typed = input.typed();
+        boolean enter = input.keyPressed(KeyEvent.VK_ENTER);
         double mx = input.mx, my = input.my;
         int wheel = input.wheel;
         if (modal) {
@@ -264,12 +357,23 @@ public final class App {
         input.mx = mx;
         input.my = my;
         input.wheel = wheel;
-        if (settingsOpen) settingsOverlay.render(g, ui, this, escape);
-        else if (helpOpen) help.render(g, ui, escape);
+        pickup.render(g, frameDt);
+        if (!helpOpen && !settingsOpen && !devOpen && !picking) renderGameMenu(g, escape);
+        if (devOpen) {
+            // drawn after the achievement popups, below
+        } else if (settingsOpen) {
+            settingsOverlay.keys(typed, enter);
+            settingsOverlay.render(g, ui, this, escape);
+        } else if (helpOpen) help.render(g, ui, escape);
         if (settingsOpen) applyVolumes();
         // In battle the corner below the map holds the wave preview, so the cards sit above it.
         popups.render(g, input, time, frameDt, screens.target() instanceof BattleScreen ? 650 : 714,
                 screens.target() instanceof RunEndScreen ? 1 : 3);
+        if (devOpen) {
+            devPanel.keys(typed, enter);
+            devPanel.render(g, ui, this, escape);
+        }
+        if (settings.dev && !modal && io.github.lucasstml.towerrogue.ui.debug.DevPanel.sideTab(g, ui)) devPanel.open();
         ui.end();
     }
 

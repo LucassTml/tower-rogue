@@ -17,15 +17,21 @@ public record EventDef(String id, String title, String text, List<Integer> acts,
 
     /**
      * @param requires optional requirements, e.g. {@code {"gold": 40}}; empty object if none
+     * @param anim     how a gamble in the outcomes is played out, one of {@link #ANIMS}; null picks one by its odds
      */
-    public record Choice(String label, String description, JsonObject requires, JsonArray outcomes) {
+    public record Choice(String label, String description, JsonObject requires, JsonArray outcomes, String anim) {
     }
+
+    /** Ways to reveal a gamble, see {@code ui.screens.GambleShow}. */
+    public static final List<String> ANIMS = List.of("dice", "coin", "wheel", "cups", "crates", "cards", "vending", "kick", "mimic");
 
     public static EventDef parse(JsonObject o) {
         List<Choice> choices = new ArrayList<>();
         for (JsonObject c : o.getArray("choices").objects()) {
+            String anim = c.getString("anim", null);
+            if (anim != null && !ANIMS.contains(anim)) throw new ContentException("unknown gamble animation '" + anim + "'");
             choices.add(new Choice(c.getString("label"), c.getString("description", ""),
-                    c.optObject("requires"), c.optArray("outcomes")));
+                    c.optObject("requires"), c.optArray("outcomes"), anim));
         }
         return new EventDef(
                 o.getString("id"),

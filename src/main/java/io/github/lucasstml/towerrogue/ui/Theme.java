@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.GraphicsEnvironment;
+import java.awt.font.TextAttribute;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -19,8 +20,8 @@ public final class Theme {
     public static final Color BORDER = new Color(0x6B4E3C);
     public static final Color BORDER_LIGHT = new Color(0x9A7657);
     public static final Color TEXT = new Color(0xF6EAD0);
-    public static final Color TEXT_DIM = new Color(0xC9B498);
-    public static final Color TEXT_FAINT = new Color(0x9A8471);
+    public static final Color TEXT_DIM = new Color(0xDCCBAF);
+    public static final Color TEXT_FAINT = new Color(0xB29C86);
     public static final Color GOLD = new Color(0xF2BF4C);
     public static final Color MANA = new Color(0x72B8F0);
     public static final Color HP = new Color(0xDE4F4A);
@@ -41,6 +42,7 @@ public final class Theme {
     private static final Font SMALL = load("ink_small"), SMALL_BOLD = load("ink_small_bold"),
             BODY = load("ink_body"), BODY_BOLD = load("ink_body_bold"), SLAB = load("ink_title");
     private static final Map<Integer, Font> CACHE = new HashMap<>();
+    private static final Map<Float, Map<Font, Font>> RESIZED = new HashMap<>();
 
     private Theme() {
     }
@@ -85,7 +87,22 @@ public final class Theme {
     }
 
     private static Font get(Font pixel, String family, int style, int size, int k, int slot) {
-        return CACHE.computeIfAbsent(size * 4 + slot, x -> pixel != null ? pixel.deriveFont(16f * k) : new Font(family, style, size));
+        return CACHE.computeIfAbsent(size * 4 + slot, x -> pixel != null ? sized(pixel, 16f * k) : new Font(family, style, size));
+    }
+
+    /** Pixel fonts carry kerning pairs (tools/art/font.py); Java applies them only when asked. */
+    private static Font sized(Font pixel, float size) {
+        return pixel.deriveFont(Map.of(TextAttribute.SIZE, size, TextAttribute.KERNING, TextAttribute.KERNING_ON));
+    }
+
+    /** Whether f is one of the pixel designs (drawn crisp, see {@link Draw}). */
+    public static boolean pixel(Font f) {
+        return f.getFontName().startsWith("Rogue");
+    }
+
+    /** The same pixel font at another size, cached (used to land font pixels on whole screen pixels). */
+    public static Font resized(Font f, float size) {
+        return RESIZED.computeIfAbsent(size, x -> new HashMap<>()).computeIfAbsent(f, x -> sized(f, size));
     }
 
     public static Color rgb(int rgb) {

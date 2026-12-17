@@ -1,6 +1,7 @@
 package io.github.lucasstml.towerrogue.ui.screens;
 
 import io.github.lucasstml.towerrogue.content.EventDef;
+import io.github.lucasstml.towerrogue.run.GambleRoll;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.ui.App;
@@ -11,6 +12,7 @@ import io.github.lucasstml.towerrogue.ui.Ui;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.event.KeyEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +70,9 @@ public final class EventScreen implements Screen {
     private double time;
     private Scenery scenery;
     private String sceneryFor;
+    /** The gamble being played out and how its choice wants it. */
+    private GambleShow show;
+    private String showAnim;
 
     public EventScreen(App app) {
         this.app = app;
@@ -77,6 +82,21 @@ public final class EventScreen implements Screen {
     @Override
     public void update(double dt) {
         time += dt;
+        if (show == null) return;
+        show.update(dt);
+        if (show.done()) nextShow();
+    }
+
+    /** Puts the next unseen gamble on stage, or clears the way for the result. */
+    private void nextShow() {
+        if (show != null) run.gambles().remove(0);
+        if (run.gambles().isEmpty()) {
+            show = null;
+            return;
+        }
+        RunState s = run.state();
+        long seed = s.seed ^ (s.eventId + s.currentNode + ":" + run.gambles().size()).hashCode() * 31L ^ s.eventRng.getState();
+        show = new GambleShow(app, showAnim, run.gambles().get(0), SCENES.getOrDefault(s.eventId, UNKNOWN).color(), seed);
     }
 
     @Override
@@ -90,7 +110,9 @@ public final class EventScreen implements Screen {
         Scene scene = SCENES.getOrDefault(e.id(), UNKNOWN);
         Color c = Theme.rgb(scene.color());
         Widgets.background(g, time, c);
-        Widgets.runHud(g, ui, app, null);
+        // whatever the gamble did stays out of the top bar until it is revealed
+        RunState shown = show == null || (show.revealed() && run.gambles().size() == 1) ? s : show.roll.before();
+        Widgets.topBar(g, ui, app, shown, shown.hp, shown.maxHp, 0, null, Theme.TEXT);
 
         // illustration
         double ix = 40, iy = 66, iw = 452, ih = 608;
@@ -108,14 +130,28 @@ public final class EventScreen implements Screen {
         Draw.shadowText(g, e.title(), tx + tw / 2, 110, Theme.title(34), Theme.TEXT);
         double ty = 160 + Draw.paragraph(g, e.text(), tx, 160, tw, Theme.font(17), Theme.TEXT_DIM, 24) + 20;
 
-        if (!s.eventResolved) {
+        if (show != null) {
+            show.render(g, tx, stageTop(ty));
+            boolean key = ui.in.keyPressed(KeyEvent.VK_SPACE) || ui.in.keyPressed(KeyEvent.VK_ENTER);
+            if (key || ui.clicked(0, 0, 1280, 720)) {
+                show.skip();
+                nextShow();
+            }
+        } else if (!s.eventResolved) {
             for (int i = 0; i < e.choices().size(); i++) {
                 EventDef.Choice ch = e.choices().get(i);
                 boolean ok = run.choiceAvailable(ch);
                 double by = ty + i * 74;
                 if (ui.button("", tx, by, tw, 62, ok, Ui.Style.NORMAL)) {
+                    showAnim = ch.anim();
                     run.chooseEvent(i);
+                    if (!run.gambles().isEmpty()) {
+                        nextShow();
+                        show.render(g, tx, stageTop(ty));
+                        return;
+                    }
                 }
+                if (run.modifiers().eventLuck != 0) realOdds(g, run.odds(ch), tx + tw - 20, by + 26, ok);
                 Draw.text(g, ch.label(), tx + 20, by + 26, Theme.bold(17), ok ? Theme.GOLD : Theme.TEXT_FAINT);
                 String desc = ch.description().isEmpty() ? "" : ch.description();
                 if (!ok) desc = requirement(ch) + "   " + desc;
@@ -134,6 +170,18 @@ public final class EventScreen implements Screen {
                 app.showRunPhase();
             }
         }
+    }
+
+    private static double stageTop(double ty) {
+        return Math.min(ty - 6, 702 - GambleShow.HEIGHT);
+    }
+
+    /** The descriptions quote the plain chances; with luck on your side the real ones stand next to them. */
+    private static void realOdds(Graphics2D g, List<GambleRoll.Stake> odds, double right, double y, boolean ok) {
+        if (odds.isEmpty()) return;
+        StringBuilder sb = new StringBuilder("With your luck: ");
+        for (int i = 0; i < odds.size(); i++) sb.append(i == 0 ? "" : " / ").append(Math.round(odds.get(i).chance() * 100)).append("%");
+        Draw.textRight(g, sb.toString(), right, y, Theme.bold(14), ok ? Theme.GOOD : Theme.TEXT_FAINT);
     }
 
     private static String requirement(EventDef.Choice ch) {

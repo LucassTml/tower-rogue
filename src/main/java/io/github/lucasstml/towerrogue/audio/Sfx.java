@@ -26,6 +26,9 @@ public enum Sfx {
     ERROR(0.26, 90, 0, () -> at(tone(Wave.SQUARE, 170, 150, 0.08, 1), 0.09, tone(Wave.SQUARE, 130, 110, 0.12, 1.5))),
     COIN(0.18, 60, 0.02, () -> at(tone(Wave.SQUARE, 988, 988, 0.06, 1), 0.06, tone(Wave.SQUARE, 1319, 1319, 0.22, 2))),
     ITEM(0.34, 120, 0, () -> echo(melody(Wave.PULSE, 0.07, 0.25, 67, 71, 74, 79, 83), 0.16, 0.35, 2)),
+    /** The item-get fanfare of the pickup moment: a rising arpeggio, then a shimmer as the item is held up. */
+    PICKUP(0.42, 300, 0, () -> echo(mix(melody(Wave.PULSE, 0.06, 0.3, 60, 64, 67, 72, 76), at(new float[1], 0.3,
+            mix(melody(Wave.TRIANGLE, 0.11, 0.6, 79, 84), bells(0.07, 0.9, 88, 91, 96), gain(noise(900, 6000, 0.5, 0.8), 0.25)))), 0.18, 0.3, 2)),
     ACHIEVEMENT(0.4, 400, 0, () -> echo(mix(melody(Wave.PULSE, 0.1, 0.3, 72, 76, 79, 84, 79, 84), bells(0.1, 0.7, 84, 88, 91, 96)), 0.2, 0.3, 2)),
 
     // ---- summoning
@@ -73,6 +76,18 @@ public enum Sfx {
     POWER_STORM(0.46, 150, 0.04, () -> echo(mix(tone(Wave.SAW, 3000, 60, 0.3, 1.2), hiss(1500, 0.35, 1.4)), 0.1, 0.5, 3)),
     POWER_VOID(0.46, 150, 0.02, () -> mix(tone(Wave.SINE, 240, 35, 1.1, 0.8), gain(tone(Wave.SAW, 60, 30, 1.1, 1), 0.5), gain(noise(200, 900, 1.0, 0.8), 0.4))),
     POWER_GOOD(0.36, 150, 0, () -> echo(mix(melody(Wave.SINE, 0.07, 0.5, 72, 76, 79, 84), bells(0.07, 0.8, 84, 88, 91)), 0.18, 0.35, 2)),
+
+    // ---- gambles
+    GAMBLE_ROLL(0.2, 60, 0.12, () -> at(at(hiss(1800, 0.04, 2), 0.06, hiss(2400, 0.03, 2)), 0.11, hiss(1500, 0.05, 2))),
+    GAMBLE_KNOCK(0.3, 50, 0.1, () -> mix(tone(Wave.TRIANGLE, 520, 190, 0.07, 2.4), gain(hiss(2200, 0.03, 2), 0.7))),
+    GAMBLE_TICK(0.2, 22, 0.02, () -> mix(tone(Wave.SQUARE, 1500, 900, 0.018, 1.5), gain(hiss(3500, 0.012, 2), 0.6))),
+    GAMBLE_FLIP(0.26, 80, 0.03, () -> mix(bell(1960, 2.76, 1.4, 0.5), gain(bell(2940, 1.5, 0.8, 0.3), 0.4))),
+    GAMBLE_SLIDE(0.16, 60, 0.12, () -> noise(500, 2200, 0.13, 1)),
+    GAMBLE_WHIRR(0.17, 90, 0.04, () -> mix(tone(Wave.SAW, 92, 104, 0.22, 0.5), gain(tone(Wave.SQUARE, 184, 200, 0.22, 0.6), 0.4))),
+    GAMBLE_CHEW(0.32, 90, 0.12, () -> at(mix(noise(900, 250, 0.09, 1.6), tone(Wave.SQUARE, 150, 80, 0.07, 1.6)), 0.09, gain(hiss(1500, 0.05, 2), 0.6))),
+    GAMBLE_HEART(0.4, 120, 0, () -> at(tone(Wave.SINE, 78, 44, 0.16, 1.6), 0.17, gain(tone(Wave.SINE, 70, 40, 0.18, 1.8), 0.7))),
+    GAMBLE_WIN(0.42, 300, 0, () -> echo(mix(melody(Wave.PULSE, 0.07, 0.35, 67, 72, 76, 79, 84), at(noise(800, 7000, 0.3, 0.7), 0.28, bells(0.06, 0.8, 84, 88, 91, 96))), 0.18, 0.3, 2)),
+    GAMBLE_LOSE(0.42, 300, 0, () -> mix(at(boom(0.35), 0.1, melody(Wave.PULSE, 0.16, 0.3, 58, 57, 56)), at(new float[1], 0.58, tone(Wave.SAW, 208, 98, 0.55, 1.2)))),
 
     // ---- bosses and endings
     BOSS_INTRO(0.6, 500, 0, () -> at(mix(boom(1.1), tone(Wave.SAW, 73, 70, 1.2, 0.8), tone(Wave.SAW, 104, 100, 1.2, 0.8)), 0.45, mix(boom(1.0), tone(Wave.SAW, 69, 64, 1.5, 1), tone(Wave.SAW, 98, 92, 1.5, 1)))),

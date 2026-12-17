@@ -1,4 +1,4 @@
-"""Shared pixel-art toolkit for Tower Rogue sprites.
+"""Shared pixel-art toolkit for Twice Cursed sprites.
 
 Draw on a Canvas with flat colours taken from 5-step hue-shifted ramps, then call outline().
 Coordinates are art pixels; every shape is hard-edged (no anti-aliasing).

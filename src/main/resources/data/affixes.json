@@ -27,5 +27,7 @@
   { "id": "adaptive", "name": "Adaptive", "description": "Learns to resist the damage type that hurts it most.", "color": "#7fb89a",
     "hpMult": 1.1, "abilities": [ { "type": "adapt", "gain": 2.5, "max": 0.6 } ] },
   { "id": "vanishing", "name": "Vanishing", "description": "Regularly disappears for a moment and cannot be targeted.", "color": "#6a5a8a",
-    "abilities": [ { "type": "burrow", "interval": 4.5, "duration": 1.5 } ] }
+    "abilities": [ { "type": "burrow", "interval": 4.5, "duration": 1.5 } ] },
+  { "id": "fickle", "name": "Fickle", "description": "Every few seconds only one kind of damage can hurt it, for 2.5 seconds.", "color": "#f0a0d0",
+    "abilities": [ { "type": "wardPhase", "interval": 5, "duration": 2.5 } ] }
 ]

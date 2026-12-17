@@ -142,6 +142,13 @@ public final class Ui {
         tipLines = lines;
     }
 
+    /** Adds a line to the tooltip set last. */
+    public void tooltipLine(int index, String line) {
+        List<String> lines = new ArrayList<>(tipLines);
+        lines.add(Math.min(index, lines.size()), line);
+        tipLines = lines;
+    }
+
     public void tooltip(String title, List<String> lines) {
         tooltip(title, Theme.GOLD, lines);
     }

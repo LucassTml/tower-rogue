@@ -8,6 +8,8 @@ import io.github.lucasstml.towerrogue.ui.Icons;
 import io.github.lucasstml.towerrogue.ui.Screen;
 import io.github.lucasstml.towerrogue.ui.Theme;
 import io.github.lucasstml.towerrogue.ui.Ui;
+import io.github.lucasstml.towerrogue.update.Updater;
+import io.github.lucasstml.towerrogue.update.Version;
 
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
@@ -43,7 +45,7 @@ public final class MainMenuScreen implements Screen {
         Widgets.background(g, time, Theme.GOLD);
         if (backdrop != null) backdrop.render(g);
 
-        Draw.shadowText(g, "TOWER ROGUE", 640, 84, Theme.title(78), Theme.GOLD);
+        Draw.shadowText(g, "TWICE CURSED", 640, 84, Theme.title(78), Theme.GOLD);
         Draw.textCentered(g, "a roguelike tower defense", 640, 138, Theme.font(20), Theme.TEXT_DIM);
 
         double y = 176;
@@ -80,7 +82,46 @@ public final class MainMenuScreen implements Screen {
             Draw.text(g, "Best: " + p.bestFloor + " floors", 24, 86, Theme.font(13), Theme.TEXT_DIM);
             if (p.maxAscension > 0) Draw.text(g, "Ascension " + p.maxAscension + " open", 24, 106, Theme.font(13), Theme.TEXT_DIM);
         }
-        Draw.textRight(g, "v3.0", 1260, 30, Theme.font(13), Theme.TEXT_FAINT);
+        Draw.textRight(g, "Alpha v" + Version.current().label(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
+        update(g, ui);
+    }
+
+    /** The new version, if there is one. Nothing is fetched or installed without a click here. */
+    private void update(Graphics2D g, Ui ui) {
+        Updater.Status u = app.updater.status();
+        double w = 300, x = 1260 - w, y = 44;
+        String line = u.text();
+        switch (u.state()) {
+            case AVAILABLE -> {
+                if (ui.button(u.page() ? "Open the download page" : u.title(), x, y, w, 40, true, Ui.Style.PRIMARY)) {
+                    if (u.page()) app.updater.openPage();
+                    else app.updater.update();
+                }
+                if (line == null) line = "Your saves stay, and are backed up first.";
+            }
+            case WORKING -> {
+                double share = u.progress() >= 0 ? u.progress() : 0.5 - 0.5 * Math.cos(time * 2);
+                Draw.bar(g, x, y + 12, w, 18, share, Theme.GOLD, Theme.BORDER);
+                if (u.progress() >= 0) line = line + "  ·  " + (int) (u.progress() * 100) + "%";
+            }
+            case READY -> {
+                if (ui.button("Restart to finish the update", x, y, w, 40, true, Ui.Style.PRIMARY)) {
+                    app.saveProfile();
+                    if (app.updater.restart()) app.quit();
+                }
+                if (line == null) line = "Or play on: it is installed when you close the game.";
+            }
+            case IDLE, CURRENT -> y -= 48;
+            case OFF, CHECKING, UNKNOWN -> {
+                return;
+            }
+        }
+        if (line == null) return;
+        y += 58;
+        for (String part : Draw.wrap(g, line, Theme.font(13), w)) {
+            Draw.textRight(g, part, 1260, y, Theme.font(13), Theme.TEXT_DIM);
+            y += 18;
+        }
     }
 
     private static boolean entry(Graphics2D g, Ui ui, int column, double y, String label, String icon) {

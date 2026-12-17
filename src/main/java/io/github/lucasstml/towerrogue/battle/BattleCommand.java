@@ -31,6 +31,17 @@ public sealed interface BattleCommand {
     record StartWave() implements BattleCommand {
     }
 
+    /** Clears the rock on tile (x, y) for mana; the tile becomes buildable. */
+    record ClearObstacle(int x, int y) implements BattleCommand {
+    }
+
+    /**
+     * Developer tools (dev panel only): {@code action} is mana, hp, spawn (arg = enemy id, amount = lane),
+     * clear, win, lose or invulnerable. Logged like any command, so replays stay exact.
+     */
+    record Dev(String action, String arg, int amount) implements BattleCommand {
+    }
+
     /** A command stamped with the tick it was executed on. */
     record Logged(long tick, BattleCommand command) {
     }

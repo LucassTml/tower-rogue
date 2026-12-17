@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Builds TowerRogue.jar with nothing but a JDK (21 or newer).
+# Builds TwiceCursed.jar with nothing but a JDK (21 or newer).
 # Usage: ./build.sh [output-dir]   (default: build)
 set -e
 cd "$(dirname "$0")"
@@ -15,9 +15,9 @@ if ! command -v jar >/dev/null 2>&1; then
   echo "Play: java -cp $OUT/classes io.github.lucasstml.towerrogue.Main"
   exit 0
 fi
-jar --create --file "$OUT/TowerRogue.jar" --main-class io.github.lucasstml.towerrogue.Main -C "$OUT/classes" .
+jar --create --file "$OUT/TwiceCursed.jar" --main-class io.github.lucasstml.towerrogue.Main -C "$OUT/classes" .
 
-echo "Built $OUT/TowerRogue.jar"
-echo "Play:                java -jar $OUT/TowerRogue.jar"
-echo "Determinism check:   java -jar $OUT/TowerRogue.jar --verify-determinism"
-echo "Balance report:      java -jar $OUT/TowerRogue.jar --balance-report 20"
+echo "Built $OUT/TwiceCursed.jar"
+echo "Play:                java -jar $OUT/TwiceCursed.jar"
+echo "Determinism check:   java -jar $OUT/TwiceCursed.jar --verify-determinism"
+echo "Balance report:      java -jar $OUT/TwiceCursed.jar --balance-report 20"

@@ -15,7 +15,11 @@ public final class Profile {
 
     /** One finished run, shown on the history panel. */
     public record HistoryEntry(String seed, int ascension, boolean won, int act, int floors, int essence, String date,
-                               String character, long kills, long damage, long seconds) {
+                               String character, long kills, long damage, long seconds, boolean dev) {
+        public HistoryEntry(String seed, int ascension, boolean won, int act, int floors, int essence, String date,
+                            String character, long kills, long damage, long seconds) {
+            this(seed, ascension, won, act, floors, essence, date, character, kills, damage, seconds, false);
+        }
     }
 
     public int essence;
@@ -24,6 +28,10 @@ public final class Profile {
     public final Map<String, Integer> perks = new LinkedHashMap<>();
     /** Mastery level bought per hero id. */
     public final Map<String, Integer> mastery = new LinkedHashMap<>();
+    /** Experience per tower type, see {@link TowerMastery}. */
+    public final Map<String, Long> towerXp = new LinkedHashMap<>();
+    /** Equipped skin per tower type; towers with their original look are not listed. */
+    public final Map<String, Integer> skins = new LinkedHashMap<>();
     public final Set<String> achievements = new LinkedHashSet<>();
     /** Lifetime counters (every finished run merged). */
     public final Stats stats = new Stats();

@@ -3,9 +3,27 @@
 //   upgradeRandom {count} | upgradeAll | transform (a random tower becomes one of the next rarity, keeping its tier) | loseRelic | losePower
 //   curse / bless (replaces this act's omen with a random curse / blessing) | liftOmen
 //   gamble {chance, win: [...], lose: [...]} | battle {kind: normal|elite} | text {text}
+//   key {half: "door" (default) | "gate"} (a half of the Margin key, see paths.json)
 // Rarity: "common" ... "legendary", "boss" or "random". Events never kill: HP loss stops at 1.
+// anim (optional, on a choice with a gamble): how it is played out before the result shows. dice | coin | wheel (slices = real odds) | cups | crates |
+//   cards | vending | kick (the same machine) | mimic. Without it: a coin for an even bet, else the wheel.
 // requires (all optional): gold, hp, relics, powers, blueprints (minimum amounts), omen: true. The LAST choice must always be available.
 [
+  // Only placed by the route rules (paths.json "lockedDoor"), never rolled.
+  { "id": "locked_door", "special": true, "title": "The Locked Door",
+    "text": "A door stands in the middle of the road, attached to nothing. Its keyhole is shaped like half of something. Behind it, very faintly, someone is correcting a sentence.",
+    "choices": [
+      { "label": "Break it down", "description": "Lose 14 HP. Take the half key hanging inside.", "requires": { "hp": 15 },
+        "outcomes": [ { "type": "hp", "amount": -14 }, { "type": "key" } ] },
+      { "label": "Pick the lock", "anim": "dice", "description": "50%: take the half key. 50%: lose 6 HP and the lock jams for good.",
+        "outcomes": [ { "type": "gamble", "chance": 0.5,
+                        "win": [ { "type": "key" } ],
+                        "lose": [ { "type": "hp", "amount": -6 }, { "type": "text", "text": "Click. Clack. Nothing." } ] } ] },
+      { "label": "Knock politely", "description": "Pay 120 gold. Someone passes the half key through the letterbox.", "requires": { "gold": 120 },
+        "outcomes": [ { "type": "gold", "amount": -120 }, { "type": "key" } ] },
+      { "label": "Leave it locked", "description": "It was not your door anyway." }
+    ] },
+
   { "id": "blessing", "special": true, "title": "The Wayshrine",
     "text": "Before the road splits, an old shrine hums with power. It offers a single gift to those who march against the dark.",
     "choices": [
@@ -20,7 +38,7 @@
     "choices": [
       { "label": "Pray", "description": "Lose 7 HP. Obtain an uncommon relic.", "requires": { "hp": 8 },
         "outcomes": [ { "type": "hp", "amount": -7 }, { "type": "relic", "rarity": "uncommon" } ] },
-      { "label": "Desecrate", "description": "50%: gain 90 gold. 50%: lose 12 HP.",
+      { "label": "Desecrate", "anim": "wheel", "description": "50%: gain 90 gold. 50%: lose 12 HP.",
         "outcomes": [ { "type": "gamble", "chance": 0.5,
                         "win": [ { "type": "gold", "amount": 90 } ],
                         "lose": [ { "type": "hp", "amount": -12 }, { "type": "text", "text": "The altar bites back." } ] } ] },
@@ -32,7 +50,7 @@
     "choices": [
       { "label": "Help the merchant", "description": "Pay 25 gold. Obtain an uncommon blueprint.", "requires": { "gold": 25 },
         "outcomes": [ { "type": "gold", "amount": -25 }, { "type": "blueprint", "rarity": "uncommon" } ] },
-      { "label": "Loot the crates", "description": "Gain 50 gold. 40% chance of an ambush.",
+      { "label": "Loot the crates", "anim": "crates", "description": "Gain 50 gold. 40% chance of an ambush.",
         "outcomes": [ { "type": "gold", "amount": 50 },
                       { "type": "gamble", "chance": 0.6, "win": [], "lose": [ { "type": "text", "text": "Wolves! Defend yourself." }, { "type": "battle", "kind": "normal" } ] } ] },
       { "label": "Leave", "description": "Walk away." }
@@ -50,10 +68,10 @@
   { "id": "gambler", "title": "The Gambler", "acts": [1, 2, 3],
     "text": "A grinning figure shuffles bone dice. \"Double or nothing, commander?\"",
     "choices": [
-      { "label": "Bet 40 gold", "description": "50%: win 100 gold.", "requires": { "gold": 40 },
+      { "label": "Bet 40 gold", "anim": "dice", "description": "50%: win 100 gold.", "requires": { "gold": 40 },
         "outcomes": [ { "type": "gold", "amount": -40 },
                       { "type": "gamble", "chance": 0.5, "win": [ { "type": "gold", "amount": 100 } ], "lose": [ { "type": "text", "text": "Snake eyes." } ] } ] },
-      { "label": "Bet your blood", "description": "50%: obtain a rare relic. 50%: lose 10 HP.", "requires": { "hp": 11 },
+      { "label": "Bet your blood", "anim": "dice", "description": "50%: obtain a rare relic. 50%: lose 10 HP.", "requires": { "hp": 11 },
         "outcomes": [ { "type": "gamble", "chance": 0.5, "win": [ { "type": "relic", "rarity": "rare" } ], "lose": [ { "type": "hp", "amount": -10 } ] } ] },
       { "label": "Decline", "description": "Keep your coin." }
     ] },
@@ -114,7 +132,7 @@
     "choices": [
       { "label": "Throw in half your gold", "description": "Lose half your gold. Obtain a rare relic.", "requires": { "gold": 60 },
         "outcomes": [ { "type": "goldPct", "pct": -0.5 }, { "type": "relic", "rarity": "rare" } ] },
-      { "label": "Climb in", "description": "60%: gain 80 gold. 40%: lose 9 HP. The well stays supportive either way.",
+      { "label": "Climb in", "anim": "coin", "description": "60%: gain 80 gold. 40%: lose 9 HP. The well stays supportive either way.",
         "outcomes": [ { "type": "gamble", "chance": 0.6, "win": [ { "type": "gold", "amount": 80 } ],
                         "lose": [ { "type": "hp", "amount": -9 }, { "type": "text", "text": "\"You fell beautifully,\" says the well." } ] } ] },
       { "label": "Compliment it back", "description": "Heal 10% of max HP.", "outcomes": [ { "type": "heal", "pct": 0.1 } ] }
@@ -143,7 +161,7 @@
   { "id": "identical_coins", "title": "The Coin That Multiplies",
     "text": "A coin on a tree stump splits in two while you watch. Then in four. It looks at your purse with what can only be called interest.",
     "choices": [
-      { "label": "Put your purse down", "description": "55%: double your gold (up to +200). 45%: lose all of it.", "requires": { "gold": 30 },
+      { "label": "Put your purse down", "anim": "coin", "description": "55%: double your gold (up to +200). 45%: lose all of it.", "requires": { "gold": 30 },
         "outcomes": [ { "type": "gamble", "chance": 0.55, "win": [ { "type": "goldPct", "pct": 1.0, "cap": 200 } ],
                         "lose": [ { "type": "goldPct", "pct": -1.0 }, { "type": "text", "text": "The coins leave together. They seem happy." } ] } ] },
       { "label": "Take four and run", "description": "Gain 30 gold.", "outcomes": [ { "type": "gold", "amount": 30 } ] }
@@ -163,7 +181,7 @@
     "text": "Nine moths in tiny wigs. You are charged with Being Warm. The bailiff is asleep in your hair.",
     "choices": [
       { "label": "Plead guilty", "description": "This act is cursed. Gain 120 gold in legal aid.", "outcomes": [ { "type": "curse" }, { "type": "gold", "amount": 120 } ] },
-      { "label": "Represent yourself", "description": "50%: this act is blessed. 50%: this act is cursed.",
+      { "label": "Represent yourself", "anim": "cards", "description": "50%: this act is blessed. 50%: this act is cursed.",
         "outcomes": [ { "type": "gamble", "chance": 0.5, "win": [ { "type": "bless" } ], "lose": [ { "type": "curse" } ] } ] },
       { "label": "Bribe the jury (lamp oil)", "description": "Pay 35 gold. This act is blessed.", "requires": { "gold": 35 },
         "outcomes": [ { "type": "gold", "amount": -35 }, { "type": "bless" } ] },
@@ -204,7 +222,7 @@
   { "id": "honest_mimic", "title": "An Honest Chest",
     "text": "The chest has teeth, and a small sign: I AM A MIMIC. I AM TRYING TO CHANGE. PLEASE BE PATIENT WITH ME.",
     "choices": [
-      { "label": "Reach in anyway", "description": "70%: obtain a rare relic. 30%: lose 14 HP and it cries about it.",
+      { "label": "Reach in anyway", "anim": "mimic", "description": "70%: obtain a rare relic. 30%: lose 14 HP and it cries about it.",
         "outcomes": [ { "type": "gamble", "chance": 0.7, "win": [ { "type": "relic", "rarity": "rare" }, { "type": "text", "text": "It held very, very still. You are both proud." } ],
                         "lose": [ { "type": "hp", "amount": -14 }, { "type": "text", "text": "\"I'm thorry,\" says the chest, around your arm." } ] } ] },
       { "label": "Feed it 20 gold", "description": "Pay 20 gold. Obtain a common relic. It works at its own pace.", "requires": { "gold": 20 },
@@ -217,7 +235,7 @@
     "choices": [
       { "label": "Pay your taxes", "description": "Lose 30% of your gold. +8 max HP. Civic pride is nourishing.", "requires": { "gold": 20 },
         "outcomes": [ { "type": "goldPct", "pct": -0.3 }, { "type": "maxHp", "amount": 8 } ] },
-      { "label": "Claim deductions", "description": "45%: gain 90 gold. 55%: lose a random relic as collateral.", "requires": { "relics": 1 },
+      { "label": "Claim deductions", "anim": "wheel", "description": "45%: gain 90 gold. 55%: lose a random relic as collateral.", "requires": { "relics": 1 },
         "outcomes": [ { "type": "gamble", "chance": 0.45, "win": [ { "type": "gold", "amount": 90 } ], "lose": [ { "type": "loseRelic" } ] } ] },
       { "label": "Break the news gently", "description": "Lose 4 HP. It takes all night and he cries on you.", "outcomes": [ { "type": "hp", "amount": -4 } ] }
     ] },
@@ -227,7 +245,7 @@
     "choices": [
       { "label": "Play the triangle", "description": "Lose 5 HP to stage fright. Learn an uncommon power.", "requires": { "hp": 6 },
         "outcomes": [ { "type": "hp", "amount": -5 }, { "type": "power", "rarity": "uncommon" } ] },
-      { "label": "Conduct", "description": "40%: all your blueprints are upgraded. 60%: lose 8 max HP and the respect of the oboes.",
+      { "label": "Conduct", "anim": "dice", "description": "40%: all your blueprints are upgraded. 60%: lose 8 max HP and the respect of the oboes.",
         "outcomes": [ { "type": "gamble", "chance": 0.4, "win": [ { "type": "upgradeAll" } ], "lose": [ { "type": "maxHp", "amount": -8 } ] } ] },
       { "label": "Applaud and leave", "description": "They will talk about this for another hundred years." }
     ] },
@@ -235,7 +253,7 @@
   { "id": "subscription_box", "title": "A Parcel for You",
     "text": "It has your name on it. The return address is also your name. Something inside is ticking, or chewing.",
     "choices": [
-      { "label": "Open it", "description": "A random relic, a random power or a fight, with equal chances.",
+      { "label": "Open it", "anim": "cups", "description": "A random relic, a random power or a fight, with equal chances.",
         "outcomes": [ { "type": "gamble", "chance": 0.34, "win": [ { "type": "relic", "rarity": "random" } ],
                         "lose": [ { "type": "gamble", "chance": 0.5, "win": [ { "type": "power", "rarity": "random" } ],
                                     "lose": [ { "type": "text", "text": "It was chewing." }, { "type": "battle", "kind": "normal" } ] } ] } ] },
@@ -285,13 +303,13 @@
   { "id": "haunted_vending", "title": "The Alcove of Goods", "acts": [2, 3, 4, 5],
     "text": "A glass alcove glows in the dark. Behind it: relics on little spirals. A slot. A button that says YES and one that says ALSO YES.",
     "choices": [
-      { "label": "YES", "description": "Pay 50 gold. 80%: an uncommon relic. 20%: it gets stuck.", "requires": { "gold": 50 },
+      { "label": "YES", "anim": "vending", "description": "Pay 50 gold. 80%: an uncommon relic. 20%: it gets stuck.", "requires": { "gold": 50 },
         "outcomes": [ { "type": "gold", "amount": -50 }, { "type": "gamble", "chance": 0.8, "win": [ { "type": "relic", "rarity": "uncommon" } ],
                         "lose": [ { "type": "text", "text": "It hangs there, by one corner, forever." } ] } ] },
-      { "label": "ALSO YES", "description": "Pay 110 gold. 75%: a rare relic. 15%: an epic one. 10%: it gets stuck.", "requires": { "gold": 110 },
+      { "label": "ALSO YES", "anim": "vending", "description": "Pay 110 gold. 75%: a rare relic. 15%: an epic one. 10%: it gets stuck.", "requires": { "gold": 110 },
         "outcomes": [ { "type": "gold", "amount": -110 }, { "type": "gamble", "chance": 0.75, "win": [ { "type": "relic", "rarity": "rare" } ],
                         "lose": [ { "type": "gamble", "chance": 0.6, "win": [ { "type": "relic", "rarity": "epic" } ], "lose": [ { "type": "text", "text": "You press your face to the glass. So close." } ] } ] } ] },
-      { "label": "Kick it", "description": "35%: a random relic. 65%: lose 7 HP to your own boot.",
+      { "label": "Kick it", "anim": "kick", "description": "35%: a random relic. 65%: lose 7 HP to your own boot.",
         "outcomes": [ { "type": "gamble", "chance": 0.35, "win": [ { "type": "relic", "rarity": "random" } ], "lose": [ { "type": "hp", "amount": -7 } ] } ] },
       { "label": "Walk past", "description": "It hums a little sadder." }
     ] },

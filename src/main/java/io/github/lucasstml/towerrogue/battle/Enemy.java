@@ -46,8 +46,15 @@ public final class Enemy {
     public double rooted;
     /** Seconds left as a ghost (physical damage mostly passes through); the renderer may fade it. */
     public double ghost;
+    /** Seconds left pulled down to the ground (a flyer that towers without hit_air can hit). */
+    public double grounded;
     /** 0 for an original, +1 for every copy made of it (mitosis, mirror images). */
     public int generation;
+    /** Only lets some damage through; null for almost everyone. */
+    Ward ward;
+    /** Seconds until a temporary ward fades; 0 for a permanent one. */
+    private double wardTime;
+    long immuneShownUntil;
     private double hasteMult = 1, hasteTime;
     private double guardArmor, guardTime;
     public final StatusEffects status = new StatusEffects();
@@ -70,7 +77,7 @@ public final class Enemy {
     }
 
     public boolean flying() {
-        return def.flying();
+        return def.flying() && grounded <= 0;
     }
 
     public double radius() {
@@ -85,6 +92,21 @@ public final class Enemy {
         double r = def.statusResistance(t);
         for (AffixDef a : affixes) r = Math.max(r, a.statusResist().getOrDefault(t, 0.0));
         return r;
+    }
+
+    public Ward ward() {
+        return ward;
+    }
+
+    /** @param seconds how long it lasts, or 0 for good */
+    public void ward(Ward ward, double seconds) {
+        this.ward = ward;
+        this.wardTime = seconds;
+    }
+
+    /** False if every hit of this tower would be shrugged off right now. */
+    public boolean canBeHurtBy(Tower t) {
+        return invulnerable <= 0 && (ward == null || ward.vulnerableTo(t, this));
     }
 
     /** Distance still to walk; smaller means closer to the base ("first" targeting). */
@@ -161,15 +183,18 @@ public final class Enemy {
         if (!alive) return;
         if (invulnerable > 0) invulnerable = Math.max(0, invulnerable - dt);
         timeSinceHit += dt;
+        if (wardTime > 0 && (wardTime -= dt) <= 0) ward = null;
         hidden = Math.max(0, hidden - dt);
         ghost = Math.max(0, ghost - dt);
+        grounded = Math.max(0, grounded - dt);
         rooted = Math.max(0, rooted - dt);
         hasteTime = Math.max(0, hasteTime - dt);
         if (guardTime > 0 && (guardTime -= dt) <= 0) {
             armor -= guardArmor;
             guardArmor = 0;
         }
-        for (int i = 0; i < abilities.size(); i++) abilities.get(i).update(battle, this, dt);
+        // Stops as soon as one of them kills it, so a dead enemy summons or heals nothing.
+        for (int i = 0; i < abilities.size() && alive; i++) abilities.get(i).update(battle, this, dt);
         status.tick(battle, this, dt);
         if (!alive) return;
         currentSpeed = rooted > 0 ? 0 : baseSpeed * speedMult * (hasteTime > 0 ? hasteMult : 1) * status.speedFactor();

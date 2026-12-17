@@ -98,7 +98,9 @@ final class BattleSounds {
             case BattleCommand.Sell s -> Audio.play(Sfx.SELL);
             case BattleCommand.SetTarget t -> Audio.play(Sfx.CLICK);
             case BattleCommand.StartWave w -> Audio.play(Sfx.WAVE_START);
+            case BattleCommand.ClearObstacle o -> Audio.play(Sfx.SELL);
             case BattleCommand.CastPower p -> { }
+            case BattleCommand.Dev d -> Audio.play(Sfx.CLICK);
         }
     }
 

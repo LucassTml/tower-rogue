@@ -1,4 +1,4 @@
-# Tower Rogue v3: design contract
+# Twice Cursed v3: design contract
 
 Binding of Isaac-style loop on top of the tower defense: pick a hero, **summon** a random loadout,
 fight through random biomes, beat a boss that may turn into another boss, see the run graph, earn
@@ -46,7 +46,7 @@ Boss chains: ability `{"type":"becomes","chance":0.5,"forms":[{"enemy":"x","weig
 
 ## Counters (core/Stats, used by achievements and the run report)
 Keys under `max.` keep the highest value, everything else is summed.
-Battle: kills, kills.flying, kills.elite, kills.boss, kills.tower.<tower>, kills.power (made by a cast on the spot), kill.enemy.<enemy>,
+Battle: waves.tower.<tower> (waves cleared with it standing), levels.tower.<tower>, branches.tower.<tower> (at the end), kills, kills.flying, kills.elite, kills.boss, kills.tower.<tower>, kills.power (made by a cast on the spot), kill.enemy.<enemy>,
 damage.tower.<tower>, damage.type.<type>, crits, shatters, leaks, built, built.<tower>, built.tag.<tag>, sold, waves.started, waves.cleared,
 waves.early, waves.flawless, battles.won, battles.won.<normal|elite|boss>, battles.lost.<kind>, battles.flawless, battles.flawless.<kind>, powers.cast,
 powers.cast.<power>, boss.transformed, mana.bonus, seconds,
@@ -80,4 +80,53 @@ readable silhouettes. Richer than Kenney's Tiny Town/Tiny Dungeon: 4-5 tone hue-
 the top-left, rim shadow bottom-right, small texture details. Muted, earthy backgrounds so units pop. Everything uses tools/art/pixelkit.py.
 
 ## Tools
-`./build.sh <outdir>` · `java -jar <outdir>/TowerRogue.jar --verify-determinism | --check-progression | --balance-report n | --simulate-runs n <hero|all> [unlock-all] | --screenshot <screen> out.png [seconds] [act] [mx] [my]`
+`./build.sh <outdir>` · `java -jar <outdir>/TwiceCursed.jar --verify-determinism | --check-progression | --balance-report n | --simulate-runs n <hero|all> [unlock-all] | --screenshot <screen> out.png [seconds] [act] [mx] [my]`
+
+# v3.2 contract
+
+## Battle rules
+- At most **2 towers of the same type** standing at once (`Battle.MAX_PER_TYPE`, placement reason "Only 2 of each tower"). Selling one frees the slot. The build panel shows the count (1/2, 2/2).
+- A **boss that reaches the castle ends the run** instantly. Wards, shields and "no more than N damage" effects never stop it; only effects that explicitly survive a fatal leak do, once each.
+- More waves in every battle, and a harder game overall. The "Next:" wave preview is gone from the battle screen.
+- New explosive damage marker: `Hit.explosive` (splash shells, blasts, corpse and relic explosions, meteors, mines).
+
+## New enemies (sprites/enemies/<id>, 24x24, 4 frames)
+Carriers release what is inside them when they die: nest_big -> nest_mid -> nest_small (nesting dolls), war_wagon (goblins), coffin (undead), bloat_toad (ruins creatures),
+hive_golem (flyers), void_womb (void creatures).
+Warded enemies can only be hurt one way; everything else shows "IMMUNE": rubble_knight (explosions only), wax_widow (fire only), glass_knight (frost, or any hit while frozen),
+hollow_saint (arcane only), rust_idol (poison only). A battle only sends wards that the player's blueprints or powers can answer. The weakness is drawn above their health bar and stated in the tooltip.
+
+## Tower mastery and skins
+Each tower type earns XP from being used (profile-wide, never lost). Levels unlock 3 skins per tower, purely cosmetic:
+`sprites/skins/<tower>_1|_2|_3.png` (32x40 frames, same strip layout as towers/<tower>) and `<tower>_1_fire.png` etc. for towers that have a fire strip. `_3` is the gold prestige skin.
+`data/skins.json`: `[ { "tower": "archer", "skins": [ { "name": "..." }, { "name": "..." }, { "name": "..." } ] } ]`.
+
+## Text
+All player-facing text is English in code/data, plus one `English = Português` line in src/main/resources/lang/pt.txt (# = any number, {} = any text). Append your lines at the end with `>>`.
+
+# v3.3 contract
+
+## Dev mode
+Settings has a "Developer" row; the password is checked against a SHA-256 hash (never store the plain text). Once unlocked it stays unlocked (settings.json `dev`). F1 or a side tab opens the dev panel anywhere: give gold, mana, HP, Essence, any tower/relic/power, unlock or lock everything, grant achievements, see every future wave of the battle, spawn any enemy, win or lose the battle, jump to any act, path or node, and an RNG lab (roll loot, loadouts, gambles and wave plans thousands of times and show the distribution against the expected odds). Dev actions never break determinism of the simulation they act on (they go through BattleCommand or RunController like player actions). Runs touched by dev mode are marked "dev" in the history.
+
+## Tweaking
+Every gameplay number lives in data files: towers.json, enemies.json, balance.json (plus new sections there for constants that were in code: per-type limit, obstacle density and clearing cost, flight path wobble, XP curve, ward and carrier odds, path unlock counts...). docs/TWEAKING.md explains where each number lives. The dev panel has "Reload data" to apply edits without restarting (validation errors are shown, the old data is kept).
+
+## Battlefield
+More obstacles than now, never blocking fair play. Obstacles can be cleared with mana (cost rises per act and per cleared rock in the battle); clearing makes the tile buildable. BattleCommand.ClearObstacle(x, y). Flying enemies fly a smooth wavering route to the castle (seeded per enemy), not a straight line.
+
+## New towers (sprites/towers/<id> 32x40 + _fire, projectiles/<id>)
+bellringer (Bell Tower: ring stuns in a radius), catapult (very long range explosive boulders, ground only), scarecrow (pulls flyers down so ground towers can hit them, slows), owl_nest (huge range sniper, prefers flyers), tar_pit (spills tar onto the road nearby; fire ignites it), mirror (Mirror Shrine: adjacent towers' shots split), mine_cart (cart rolls back along the road hitting everything, explosive), piggy_bank (stores mana, gold at the end of the battle), snowman (freezes enemies that stay in its cold too long), hydra (grows a head every wave), necro_totem (raises killed enemies as allied skeletons that walk back along the road and fight), storm_rod (lightning fence between two rods), clay_forge (sends clay golems that block the road until broken), acid_geyser (eruptions that strip armour), black_cat (luck: crits and odd effects), wishing_well (gold and a gamble each wave), bone_organ (every 4th note hits everything in range), tentacle_pit (grabs and drags enemies back), moon_altar (day/night cycle buffs), dragon_egg (hatches after some waves into a circling dragon). Several are locked behind achievements and then join the loot pool.
+
+## World and paths (Isaac-style)
+New biomes: mire (act 2), carnival (act 3), spire (act 5, heaven path), pit (act 5, hell path), margin (act 6, true path). heart stays act 5 as the lore path. New enemies and bosses for them (ids chosen by the world workstream, see enemies.json after marker `world`).
+Progression ladder: win once -> act 4. Beat the act 4 boss 3 times -> at the end of act 4 a Crossroads screen offers the Ascent (spire, heaven ending) and the Descent (pit, hell ending). Reach both endings -> a third door, the Bleeding Door, leads to the heart (lore ending). After the lore ending, key halves can be found (one from the rare "Gatekeeper" elite, one from the "Locked Door" event); holding both after an act 5 boss opens the Margin (act 6) for the true ending. Each ending has its own screen, achievements and unlocks (heroes, towers, items). The run's route is part of RunState and the save.
+
+## New heroes
+bram (bell-ringer monk), vex (goblin alchemist), tilda (clockwork girl), ash (fallen angel, unlocked by an ending), each with a twisted `_alt`.
+
+## Hidden achievements
+Some achievements are hidden: shown as ??? with a hint line ("hint" field). Dev mode shows the full text and a button to grant them.
+
+## Item gained
+Relics and powers gained outside the reward screen (events, treasure, shops) play a short Isaac-style pickup moment: the hero lifts the item, its sprite, name and description.

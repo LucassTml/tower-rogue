@@ -1,4 +1,4 @@
-# Tower Rogue — Roguelike Tower Defense em Java
+# Twice Cursed — Roguelike Tower Defense em Java
 
 ![Java 21+](https://img.shields.io/badge/Java-21%2B-orange) ![Zero dependências](https://img.shields.io/badge/depend%C3%AAncias-0-brightgreen) ![Determinístico](https://img.shields.io/badge/simula%C3%A7%C3%A3o-determin%C3%ADstica-blue) ![Data-driven](https://img.shields.io/badge/conte%C3%BAdo-JSON-yellow)
 
@@ -10,15 +10,28 @@
 
 ## Português
 
-Tower Rogue mistura **tower defense** com **roguelike**: você atravessa três atos num mapa ramificado, monta um arsenal de *blueprints* de torres batalha após batalha, coleta relíquias que mudam as regras do jogo e enfrenta chefes com fases. Cada run é diferente, mas toda run pode ser **reproduzida exatamente** a partir da sua seed.
+Twice Cursed mistura **tower defense** com **roguelike**: você atravessa três atos num mapa ramificado, monta um arsenal de *blueprints* de torres batalha após batalha, coleta relíquias que mudam as regras do jogo e enfrenta chefes com fases. Cada run é diferente, mas toda run pode ser **reproduzida exatamente** a partir da sua seed.
 
 O projeto começou como um tower defense acadêmico em Swing (v1, ~2 mil linhas, ainda no histórico do git) e foi **reescrito do zero** com foco em arquitetura de jogos: uma engine própria em Java puro, sem nenhuma biblioteca externa.
 
 ### Jogar
 
-Baixe o zip de **Windows** ou **Linux** em *Releases*, extraia tudo e abra `TowerRogue.exe` ou `play.sh`. Não precisa de Java. O jogo está em português e inglês (Configurações → Idioma).
+Baixe o zip de **Windows** ou **Linux** em *Releases*, extraia tudo e abra `TwiceCursed.exe` ou `play.sh`. Não precisa de Java. O jogo está em português e inglês (Configurações → Idioma).
 
 ![Como jogar](docs/screenshots/como-jogar.png)
+
+### Novidades da alpha 3.2
+
+- **Caminhos e finais no estilo Isaac:** vença uma vez para abrir o ato 4. Vença o chefe do ato 4 três vezes e surge a **Encruzilhada**: a **Ascensão** (Torre Celeste, final do Céu) ou a **Descida** (Fosso, final do Inferno). Com os dois finais, a **Porta que Sangra** leva ao Coração (final da História). Depois disso, junte as duas **metades da chave** (do raro elite Guardião e do evento "A Porta Trancada") para abrir a **Margem**, o ato 6 do **final verdadeiro**. Cada final tem sua tela e seus desbloqueios.
+- **Muito mais conteúdo:** 53 torres (20 novas, algumas só desbloqueadas por conquistas), 80 inimigos e 37 chefes, 15 regiões (pântano, parque de diversões, Torre Celeste, Fosso, Margem...), 28 heróis (Bram, Vex, Tilda e Ash, com versões distorcidas) e 137 conquistas, algumas ocultas com dicas.
+- **Mais difícil:** mais ondas, no máximo **2 torres iguais** em campo, e **um chefe que chega ao castelo acaba com a partida**.
+- **Inimigos novos:** portadores que soltam outros ao morrer (bonecas russas, carroça goblin, caixão...) e inimigos que só uma coisa fere (só explosões, fogo, gelo, arcano ou veneno).
+- **Campo de batalha:** mais obstáculos, que podem ser **removidos com mana**; voadores fazem rotas sinuosas até o castelo.
+- **Maestria de torres:** cada tipo de torre ganha XP e desbloqueia 3 visuais (o último é dourado). Coleção → Torres.
+- **Apostas animadas** (dados, moeda, roleta, copos...) com as chances reais, e uma **animação ao ganhar itens** em eventos, lojas e tesouros.
+- **Modo desenvolvedor** (Configurações → Desenvolvedor, com senha): dar itens a si mesmo, ver as próximas ondas, laboratório de probabilidade, conceder conquistas e recarregar os dados sem reiniciar. Todos os números ficam nos arquivos de dados; veja [docs/TWEAKING.md](docs/TWEAKING.md).
+- **Importar save** (Configurações): traz o progresso de uma versão antiga ou de outro computador. No mesmo PC isso nem é preciso: a primeira versão já guardava o save na mesma pasta.
+- **Atualização automática** com um clique, sem tocar nos saves (que ganham backup antes), fonte mais legível, menu dentro de todas as telas da partida.
 
 ### Novidades da v3
 
@@ -77,10 +90,10 @@ Pré-requisito: **JDK 21 ou mais recente** (não há outras dependências).
 ./build.sh
 ```
 
-Os scripts compilam com `javac` e, se a ferramenta `jar` estiver no PATH, geram `build/TowerRogue.jar`:
+Os scripts compilam com `javac` e, se a ferramenta `jar` estiver no PATH, geram `build/TwiceCursed.jar`:
 
 ```bash
-java -jar build/TowerRogue.jar
+java -jar build/TwiceCursed.jar
 ```
 
 Sem o `jar`, rode direto das classes compiladas:
@@ -204,13 +217,26 @@ Ela já entra no draft, na loja, nas sinergias de `arcane` e `frost` e nas relí
 
 ## English
 
-Tower Rogue is a **roguelike tower defense** written in plain Java with **zero dependencies**. Cross three acts on a branching map, draft tower blueprints after every fight, collect relics that bend the rules and defeat multi-phase bosses. Every run is different, yet every run can be **replayed exactly** from its seed.
+Twice Cursed is a **roguelike tower defense** written in plain Java with **zero dependencies**. Cross three acts on a branching map, draft tower blueprints after every fight, collect relics that bend the rules and defeat multi-phase bosses. Every run is different, yet every run can be **replayed exactly** from its seed.
 
 It started as a small academic Swing tower defense (v1, still in git history) and was **rewritten from scratch** with a focus on game architecture.
 
 ### Play
 
-Download the **Windows** or **Linux** zip from *Releases*, extract everything and open `TowerRogue.exe` or `play.sh`. No Java needed. The game is in English and Portuguese (Settings → Language).
+Download the **Windows** or **Linux** zip from *Releases*, extract everything and open `TwiceCursed.exe` or `play.sh`. No Java needed. The game is in English and Portuguese (Settings → Language).
+
+### New in alpha 3.2
+
+- **Isaac-style paths and endings:** win once to open act 4. Beat the act 4 boss three times and the **Crossroads** appears: the **Ascent** (the Spire, heaven ending) or the **Descent** (the Pit, hell ending). With both, the **Bleeding Door** leads to the Heart (lore ending). After that, collect both **key halves** (from the rare Gatekeeper elite and the "Locked Door" event) to open the **Margin**, act 6, for the **true ending**. Every ending has its own screen and unlocks.
+- **Much more content:** 53 towers (20 new, some unlocked only by achievements), 80 enemies and 37 bosses, 15 areas (mire, carnival, Spire, Pit, Margin...), 28 heroes (Bram, Vex, Tilda and Ash, with twisted versions) and 137 achievements, some hidden with hints.
+- **Harder:** more waves, at most **2 of the same tower** on the field, and **a boss that reaches the castle ends the run**.
+- **New enemies:** carriers that release others when they die, and warded enemies that only one thing can hurt (explosions, fire, frost, arcane or poison).
+- **Battlefield:** more obstacles, which can be **cleared with mana**; flyers weave their way to the castle.
+- **Tower mastery:** each tower type earns XP and unlocks 3 skins (the last is gold). Collection → Towers.
+- **Animated gambles** with the real odds, and an **item pickup animation** in events, shops and treasure rooms.
+- **Developer mode** (Settings → Developer, password protected): give yourself anything, see upcoming waves, a probability lab, grant achievements and reload data without restarting. Every number lives in the data files; see [docs/TWEAKING.md](docs/TWEAKING.md).
+- **Import save** (Settings): brings progress from an old version or another computer. On the same PC it is not even needed: the first release already kept its save in the same folder.
+- **One-click auto-update** that never touches saves (they are backed up first), a more readable font, and a menu on every run screen.
 
 ### New in v3
 
@@ -242,7 +268,7 @@ Requires **JDK 21+**.
 
 ```bash
 ./build.sh          # or .\build.ps1 on Windows
-java -jar build/TowerRogue.jar                                   # if `jar` was available
+java -jar build/TwiceCursed.jar                                   # if `jar` was available
 java -cp build/classes io.github.lucasstml.towerrogue.Main       # otherwise
 java -cp build/classes io.github.lucasstml.towerrogue.Main --verify-determinism
 java -cp build/classes io.github.lucasstml.towerrogue.Main --balance-report 30

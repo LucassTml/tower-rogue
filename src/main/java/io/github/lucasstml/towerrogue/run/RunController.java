@@ -13,6 +13,7 @@ import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.content.EncounterKind;
 import io.github.lucasstml.towerrogue.content.EventDef;
 import io.github.lucasstml.towerrogue.content.NodeType;
+import io.github.lucasstml.towerrogue.content.PathDef;
 import io.github.lucasstml.towerrogue.content.PerkDef;
 import io.github.lucasstml.towerrogue.content.Rarity;
 import io.github.lucasstml.towerrogue.core.Rng;
@@ -40,6 +41,8 @@ public final class RunController {
     private RunMap map;
     private Modifiers mods;
     private Runnable onChange = () -> { };
+    private final List<GambleRoll> gambles = new ArrayList<>();
+    private final List<String> gained = new ArrayList<>();
 
     public RunController(Content content, RunState run) {
         this.content = content;
@@ -63,9 +66,13 @@ public final class RunController {
         r.relicPool.addAll(setup.relics());
         r.powerPool.addAll(setup.powers());
         r.perks.putAll(setup.perks());
+        r.pathUnlocks.addAll(setup.paths());
         for (int act = 1; act <= content.actCount(); act++) {
             List<String> options = new ArrayList<>();
-            for (ActDef a : content.biomes(act)) if (setup.biomes().contains(a.id())) options.add(a.id());
+            // Path biomes are only ever reached through a door (see Paths).
+            for (ActDef a : content.biomes(act)) {
+                if (setup.biomes().contains(a.id()) && !content.paths().pathBiome(a.id())) options.add(a.id());
+            }
             r.biomes.add(options.isEmpty() ? content.act(act).id() : Rng.derive(r.seed, "biome:" + act).pick(options));
         }
         Modifiers asc = new Modifiers();
@@ -220,6 +227,27 @@ public final class RunController {
         map = RunMapGenerator.generate(Rng.derive(run.seed, "map:" + run.act), run.mapFloors, run.mapStyle);
     }
 
+    /** Hides this act's Gatekeeper and Locked Door, if the run hunts for key halves. Called once when an act begins. */
+    private void placeSecrets() {
+        run.gatekeeperNode = run.lockedDoorNode = -1;
+        if (!Paths.keyHunt(content, run)) return;
+        Rng rng = Rng.derive(run.seed, "secrets:" + run.act);
+        PathDef.Secret gate = content.paths().gatekeeper(), door = content.paths().lockedDoor();
+        boolean gateRoll = rng.chance(gate.chance()), doorRoll = rng.chance(door.chance());
+        if (gateRoll && gate.acts().contains(run.act) && !run.keys.contains(Paths.GATE_HALF) && content.hasEnemy(gate.id())) {
+            run.gatekeeperNode = secretNode(rng, NodeType.ELITE);
+        }
+        if (doorRoll && door.acts().contains(run.act) && !run.keys.contains(Paths.DOOR_HALF) && content.hasEvent(door.id())) {
+            run.lockedDoorNode = secretNode(rng, NodeType.EVENT);
+        }
+    }
+
+    private int secretNode(Rng rng, NodeType type) {
+        List<Integer> ids = new ArrayList<>();
+        for (RunMap.Node n : map.nodes()) if (n.type == type) ids.add(n.id);
+        return ids.isEmpty() ? -1 : rng.pick(ids);
+    }
+
     /** Recomputes all rule modifiers from Ascension + perks + relics. */
     private void rebuildModifiers() {
         Modifiers m = new Modifiers();
@@ -274,7 +302,10 @@ public final class RunController {
             case COMBAT -> startBattle(EncounterKind.NORMAL);
             case ELITE -> startBattle(EncounterKind.ELITE);
             case BOSS -> startBattle(EncounterKind.BOSS);
-            case EVENT -> startEvent();
+            case EVENT -> {
+                if (id == run.lockedDoorNode) startEvent(content.event(content.paths().lockedDoor().id()));
+                else startEvent();
+            }
             case SHOP -> {
                 run.shop = generateShop();
                 run.phase = RunPhase.SHOP;
@@ -313,7 +344,10 @@ public final class RunController {
         if (pool.isEmpty()) {
             for (EventDef e : content.events()) if (!e.special()) pool.add(e);
         }
-        EventDef chosen = run.eventRng.pick(pool);
+        startEvent(run.eventRng.pick(pool));
+    }
+
+    private void startEvent(EventDef chosen) {
         run.seenEvents.add(chosen.id());
         run.eventId = chosen.id();
         run.eventResolved = false;
@@ -334,8 +368,15 @@ public final class RunController {
         List<BattleHook> hooks = new ArrayList<>();
         for (Source s : effectSources()) hooks.addAll(RelicEffects.hooksFor(s.id(), s.effects()));
         hooks.addAll(RelicEffects.hooksFor(content, run.relics));
-        return new BattleConfig(seed, run.act, biome().id(), run.battleKind, floor, bossId(), bp,
+        // An elite fight against a non-boss "boss" brings that enemy as its last elite: the Gatekeeper.
+        String boss = gatekeeperFight() ? content.paths().gatekeeper().id() : bossId();
+        return new BattleConfig(seed, run.act, biome().id(), run.battleKind, floor, boss, bp,
                 List.copyOf(run.powers.subList(0, Math.min(run.powers.size(), powerSlots()))), mods, hooks, run.hp, run.maxHp);
+    }
+
+    /** The battle being fought is the Gatekeeper's. */
+    public boolean gatekeeperFight() {
+        return run.battleKind == EncounterKind.ELITE && run.currentNode >= 0 && run.currentNode == run.gatekeeperNode;
     }
 
     public ActDef biome() {
@@ -344,6 +385,8 @@ public final class RunController {
 
     /** The boss waiting at the end of the current act. */
     public String bossId() {
+        int forced = (int) run.stats.get("dev.boss." + run.act); // picked in the dev panel (1-based)
+        if (forced > 0 && forced <= biome().bosses().size()) return biome().bosses().get(forced - 1);
         return Rng.derive(run.seed, "boss:" + run.act).pick(biome().bosses());
     }
 
@@ -368,7 +411,16 @@ public final class RunController {
         if (run.battleKind == EncounterKind.BOSS) {
             run.bossesKilled++;
         }
+        if (gatekeeperFight()) {
+            run.stats.add("keys.gatekeeper", 1);
+            gainKey(Paths.GATE_HALF);
+        }
         if (run.currentNode >= 0 && map.node(run.currentNode).type == NodeType.BOSS) {
+            PathDef.Door door = Paths.current(content, run);
+            if (door != null && door.act() == run.act) {
+                run.ending = door.ending();
+                run.stats.add("ending." + door.ending(), 1);
+            }
             run.stats.add("boss.act" + run.act, 1);
             run.stats.add("biome." + biome().id(), 1);
             if (run.actLeaks == 0) run.stats.add("acts.flawless", 1);
@@ -598,6 +650,22 @@ public final class RunController {
                 && (run.omen != null || !c.requires().getBool("omen", false));
     }
 
+    /** Relics and powers gained since the UI last looked, for the pickup moment; the UI empties it. Not saved. */
+    public List<String> gained() {
+        return gained;
+    }
+
+    /** Gambles of the last event choice that the player has not seen yet; the screen empties it. Not saved. */
+    public List<GambleRoll> gambles() {
+        return gambles;
+    }
+
+    /** Real odds of a choice's first gamble, empty if it has none. */
+    public List<GambleRoll.Stake> odds(EventDef.Choice c) {
+        for (var o : c.outcomes().objects()) if (o.getString("type").equals("gamble")) return EventEngine.odds(this, o);
+        return List.of();
+    }
+
     public void chooseEvent(int index) {
         EventDef e = currentEvent();
         if (run.phase != RunPhase.EVENT || e == null || run.eventResolved) return;
@@ -605,7 +673,8 @@ public final class RunController {
         EventDef.Choice c = e.choices().get(index);
         if (!choiceAvailable(c)) return;
         run.eventLog.clear();
-        EventEngine.resolve(this, c.outcomes(), run.eventLog);
+        gambles.clear();
+        EventEngine.resolve(this, c.outcomes(), run.eventLog, gambles);
         if (run.eventLog.isEmpty()) run.eventLog.add("You move on.");
         run.eventResolved = true;
         changed();
@@ -613,6 +682,7 @@ public final class RunController {
 
     public void continueEvent() {
         if (run.phase != RunPhase.EVENT || !run.eventResolved) return;
+        gambles.clear();
         if (run.eventBattlePending) {
             run.eventBattlePending = false;
             startBattle(run.battleKind);
@@ -644,28 +714,73 @@ public final class RunController {
         run.stats.add("nodes." + n.type.name().toLowerCase(java.util.Locale.ROOT), 1);
         snapshot(n.type.label);
         if (n.type == NodeType.BOSS) {
-            if (run.act < run.finalAct) {
-                changeMaxHp(-omenMaxHp());
-                run.act++;
-                run.actLeaks = 0;
-                run.mapStyle = RunMapGenerator.STYLE_LAYOUTS;
-                run.mapFloors = biome().floors();
-                run.omen = rollOmen(content, run);
-                changeMaxHp(omenMaxHp());
-                rebuildModifiers();
-                run.currentNode = -1;
-                run.visited.clear();
-                regenerateMap();
-                int missing = run.maxHp - run.hp;
-                run.hp += (int) Math.round(missing * balance.actHealPct);
-                run.phase = RunPhase.MAP;
-            } else {
-                run.phase = RunPhase.VICTORY;
+            run.doors.clear();
+            if (run.act < run.finalAct) nextAct();
+            else {
+                run.doors.addAll(Paths.doorsAfter(content, run, run.act));
+                run.phase = run.doors.isEmpty() ? RunPhase.VICTORY : RunPhase.CROSSROADS;
             }
         } else {
             run.phase = RunPhase.MAP;
         }
         changed();
+    }
+
+    private void nextAct() {
+        changeMaxHp(-omenMaxHp());
+        run.act++;
+        run.actLeaks = 0;
+        run.mapStyle = RunMapGenerator.STYLE_LAYOUTS;
+        run.mapFloors = biome().floors();
+        run.omen = rollOmen(content, run);
+        changeMaxHp(omenMaxHp());
+        rebuildModifiers();
+        run.currentNode = -1;
+        run.visited.clear();
+        regenerateMap();
+        placeSecrets();
+        int missing = run.maxHp - run.hp;
+        run.hp += (int) Math.round(missing * balance.actHealPct);
+        run.phase = RunPhase.MAP;
+    }
+
+    // ================================================================== crossroads
+
+    /** Doors on offer that can be walked through now. */
+    public List<String> openDoors() {
+        List<String> out = new ArrayList<>();
+        if (run.phase != RunPhase.CROSSROADS) return out;
+        for (String id : run.doors) if (Paths.open(content, run, content.paths().door(id))) out.add(id);
+        return out;
+    }
+
+    /** Walks through a door into its path act, or {@link Paths#LEAVE} to end the run as a win. */
+    public boolean chooseDoor(String id) {
+        if (run.phase != RunPhase.CROSSROADS) return false;
+        run.stats.add("door." + id, 1);
+        if (id.equals(Paths.LEAVE)) {
+            run.doors.clear();
+            run.phase = RunPhase.VICTORY;
+            changed();
+            return true;
+        }
+        if (!openDoors().contains(id)) return false;
+        PathDef.Door d = content.paths().door(id);
+        run.doors.clear();
+        run.route.add(id);
+        run.biomes.set(d.act() - 1, d.biome());
+        run.finalAct = d.act();
+        if (d.keys()) run.keys.clear(); // the key is used up in the lock
+        nextAct();
+        snapshot(d.name());
+        changed();
+        return true;
+    }
+
+    /** Adds a key half; at most one of each. */
+    void gainKey(String half) {
+        if (!run.keys.contains(half)) run.keys.add(half);
+        run.stats.add("keys.found", 1);
     }
 
     public void abandon() {
@@ -705,6 +820,7 @@ public final class RunController {
         while (run.powers.size() >= powerSlots()) run.powers.remove(0);
         run.powers.add(id);
         run.stats.add("powers.gained", 1);
+        gained.add(id);
     }
 
     public void gainTower(String id) {
@@ -736,6 +852,7 @@ public final class RunController {
         Set<String> before = activeSets();
         run.relics.add(id);
         run.stats.add("relics.gained", 1);
+        gained.add(id);
         int hpChange = RelicEffects.maxHpOnPickup(content, id);
         for (String s : activeSets()) {
             if (before.contains(s)) continue;
@@ -827,6 +944,20 @@ public final class RunController {
         Blueprint b = run.eventRng.pick(up);
         b.tier++;
         return b;
+    }
+
+    // ================================================================== developer tools
+
+    /**
+     * Applies a dev panel change, rebuilds what derives from the state (map, modifiers) and saves
+     * like any transition. The run is marked "dev" in its stats and history. See {@link DevTools}.
+     */
+    public void devApply(Runnable change) {
+        change.run();
+        run.stats.set("dev", 1);
+        regenerateMap();
+        rebuildModifiers();
+        changed();
     }
 
     // ================================================================== accessors

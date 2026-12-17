@@ -42,6 +42,8 @@ final class StatTracker {
         });
         b.bus().subscribe(BattleEvents.WaveCleared.class, e -> {
             stats.add("waves.cleared", 1);
+            java.util.Set<String> types = new java.util.TreeSet<>();
+            for (Tower t : b.towers()) if (types.add(t.def.id())) stats.add("waves.tower." + t.def.id(), 1);
             if (!leakedThisWave) stats.add("waves.flawless", 1);
         });
         b.bus().subscribe(BattleEvents.TowerBuilt.class, e -> {
@@ -84,6 +86,10 @@ final class StatTracker {
                 stats.add("battles.flawless", 1);
                 stats.add("battles.flawless." + kind, 1);
             }
+        }
+        for (Tower t : b.towers()) {
+            stats.add("levels.tower." + t.def.id(), t.level() - 1);
+            if (t.branch() != null) stats.add("branches.tower." + t.def.id(), 1);
         }
         stats.set("seconds", Math.round(b.time()));
     }

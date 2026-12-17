@@ -23,8 +23,14 @@ public final class Projectile {
         TRAP,
         /** Hunts enemies on its own and stings several times. */
         BEE,
-        /** Drifts after enemies and strikes everything below it. */
-        CLOUD
+        /** Drifts after enemies, never out of its tower's range, and strikes everything below it. */
+        CLOUD,
+        /** Skeleton or golem walking back up the road; blocks and hits the enemies it meets until broken. */
+        WALKER,
+        /** Rolls back up the road hitting everything once, then explodes. */
+        CART,
+        /** Circles its tower; the tower breathes fire from where it is. */
+        DRAGON
     }
 
     private static final double BOUNCE_RANGE = 2.2;
@@ -32,6 +38,8 @@ public final class Projectile {
     private static final double STING_PAUSE = 0.3;
     private static final double LINGER_TICK = 0.5;
     private static final double LINGER_DAMAGE = 0.25;
+    private static final double WALKER_SWING = 0.5;
+    private static final double WALKER_REACH = 0.42;
 
     public final Tower source;
     public final boolean homing;
@@ -52,6 +60,12 @@ public final class Projectile {
     private double timer;
     private boolean returning;
     private int index;
+    /** Walkers and carts: the lane they move along, backwards, and how far they may go. */
+    private Lane lane;
+    private double laneDist, walked, reach;
+    /** Walkers: seconds of blocking left. */
+    private double toughness;
+    private final double[] pos = new double[2];
 
     Projectile(Tower source, Enemy target, double damage, boolean crit, double speed, double splash,
                boolean homing, double tx, double ty) {
@@ -100,6 +114,61 @@ public final class Projectile {
         return p;
     }
 
+    static Projectile walker(Tower t, Lane lane, double dist, double toughness, double reach) {
+        Projectile p = new Projectile(Mode.WALKER, t, null, 0, false, t.stats().get(Stat.PROJECTILE_SPEED), 0, true,
+                t.x(), t.y(), t.x(), t.y());
+        p.lane = lane;
+        p.laneDist = dist;
+        p.toughness = toughness;
+        p.reach = reach;
+        p.place();
+        return p;
+    }
+
+    static Projectile cart(Tower t, Lane lane, double dist, double damage, boolean crit, double reach) {
+        Projectile p = new Projectile(Mode.CART, t, null, damage, crit, t.stats().get(Stat.PROJECTILE_SPEED), t.stats().get(Stat.SPLASH),
+                true, t.x(), t.y(), t.x(), t.y());
+        p.lane = lane;
+        p.laneDist = dist;
+        p.reach = reach;
+        p.place();
+        return p;
+    }
+
+    static Projectile dragon(Tower t) {
+        Projectile p = new Projectile(Mode.DRAGON, t, null, 0, false, 0, 0, true, t.x(), t.y() - 1.2, t.x() + 1, t.y() - 1.2);
+        p.orbit(0);
+        return p;
+    }
+
+    /** Seconds of blocking a walker has left (0 for anything else). */
+    public double toughness() {
+        return toughness;
+    }
+
+    /** Puts a walker or cart on its lane point and faces it up the road. */
+    private void place() {
+        lane.positionAt(laneDist, pos);
+        x = pos[0];
+        y = pos[1];
+        lane.positionAt(Math.max(0, laneDist - 0.4), pos);
+        tx = pos[0];
+        ty = pos[1];
+        if (Math.hypot(tx - x, ty - y) < 1e-6) {
+            tx = x - 0.01;
+            ty = y;
+        }
+    }
+
+    private void orbit(double dt) {
+        timer += dt * 1.4;
+        double a = timer;
+        x = source.x() + Math.cos(a) * 1.1;
+        y = source.y() - 0.35 + Math.sin(a) * 0.7;
+        tx = x - Math.sin(a);
+        ty = y + Math.cos(a) * 0.6;
+    }
+
     /** 0..1 progress of a ground-targeted shell, used by the renderer to draw an arc. */
     public double flightProgress() {
         double done = Math.hypot(x - startX, y - startY);
@@ -114,6 +183,9 @@ public final class Projectile {
             case TRAP -> updateTrap(b);
             case BEE -> updateBee(b, dt);
             case CLOUD -> updateCloud(b, dt);
+            case WALKER -> updateWalker(b, dt);
+            case CART -> updateCart(b, dt);
+            case DRAGON -> orbit(dt);
         }
     }
 
@@ -163,7 +235,7 @@ public final class Projectile {
 
     private void bounce(Battle b) {
         if (target != null) hit.add(target);
-        Enemy next = b.targeting().nearestExcept(x, y, BOUNCE_RANGE, source.hitsAir(), hit, b.enemies());
+        Enemy next = b.targeting().nearestFor(source, x, y, BOUNCE_RANGE, hit, b.enemies());
         if (next == null) return;
         Projectile p = new Projectile(Mode.SHOT, source, next, damage * BOUNCE_DAMAGE, crit, speed, splash, true, x, y, next.x, next.y);
         p.charges = charges - 1;
@@ -178,7 +250,7 @@ public final class Projectile {
         int layer = source.hitsAir() ? 2 : 0;
         b.addZone(new Zone(source.def.id(), zx, zy, splash, source.def.color(), seconds, LINGER_TICK, bt -> {
             for (Enemy e : bt.targeting().inRadius(zx, zy, splash, layer, bt.enemies())) {
-                bt.strike(source, e, damage * LINGER_DAMAGE, false, onHit);
+                bt.strike(source, e, damage * LINGER_DAMAGE, false, onHit, false);
             }
         }, null));
     }
@@ -214,7 +286,7 @@ public final class Projectile {
     private void updateBee(Battle b, double dt) {
         timer -= dt;
         if (target == null || !target.alive) {
-            target = b.targeting().nearestExcept(x, y, 99, source.hitsAir(), hit, b.enemies());
+            target = b.targeting().nearestFor(source, x, y, 99, hit, b.enemies());
             if (target == null && !hit.isEmpty()) {
                 // Only already stung enemies are left: sting them again.
                 hit.clear();
@@ -253,9 +325,14 @@ public final class Projectile {
             tx = e.x;
             ty = e.y;
         }
+        double r = source.stats().get(Stat.SPLASH);
+        double leash = Math.max(0.4, source.range() - r), away = Math.hypot(tx - source.x(), ty - source.y());
+        if (away > leash) {
+            tx = source.x() + (tx - source.x()) * leash / away;
+            ty = source.y() + (ty - source.y()) * leash / away;
+        }
         advance(source.stats().get(Stat.PROJECTILE_SPEED) * dt);
         if (timer > 0) return;
-        double r = source.stats().get(Stat.SPLASH);
         List<Enemy> below = b.targeting().inRadius(x, y, r, source.hitsAir() ? 2 : 0, b.enemies());
         if (below.isEmpty()) return;
         timer = source.effectiveCooldown();
@@ -265,5 +342,62 @@ public final class Projectile {
             b.emit(Fx.line(Fx.Type.CHAIN, x, y - 0.6, e.x, e.y, source.def.color()));
             b.strike(source, e, dmg);
         }
+    }
+
+    // ------------------------------------------------------------------ walkers and carts
+
+    private void updateWalker(Battle b, double dt) {
+        List<Enemy> foes = b.targeting().inRadius(x, y, WALKER_REACH, 0, b.enemies());
+        if (foes.isEmpty()) {
+            double step = speed * dt;
+            laneDist -= step;
+            walked += step;
+            if (laneDist <= 0.3 || walked >= reach) {
+                crumble(b);
+                return;
+            }
+            place();
+            return;
+        }
+        double strain = 0;
+        for (Enemy e : foes) {
+            if (e.boss()) {
+                strain += 4; // bosses trample through
+            } else {
+                b.hold(e, 0.1);
+                strain += e.elite() ? 2 : 1;
+            }
+        }
+        toughness -= dt * Math.min(4, strain);
+        timer -= dt;
+        if (timer <= 0) {
+            timer = WALKER_SWING;
+            double dmg = source.effectiveDamage();
+            for (Enemy e : foes) b.strike(source, e, dmg);
+        }
+        if (toughness <= 0) crumble(b);
+    }
+
+    private void crumble(Battle b) {
+        alive = false;
+        b.emit(Fx.at(Fx.Type.DEATH, x, y, 0.35, source.def.color()));
+    }
+
+    private void updateCart(Battle b, double dt) {
+        double step = speed * dt;
+        laneDist -= step;
+        walked += step;
+        place();
+        int layer = source.hitsAir() ? 2 : 0;
+        for (Enemy e : b.targeting().inRadius(x, y, 0.45, layer, b.enemies())) {
+            if (hit.contains(e)) continue;
+            hit.add(e);
+            b.strike(source, e, damage, crit, onHit);
+        }
+        if (laneDist > 0.3 && walked < reach) return;
+        alive = false;
+        double r = Math.max(0.6, splash);
+        b.emit(Fx.at(Fx.Type.EXPLOSION, x, y, r, source.def.color()));
+        for (Enemy e : b.targeting().inRadius(x, y, r, layer, b.enemies())) b.strike(source, e, damage * 1.5, crit, onHit, true);
     }
 }

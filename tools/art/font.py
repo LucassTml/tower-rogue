@@ -1,14 +1,16 @@
 """Builds the game's pixel fonts (real TTFs) from the hand-drawn bitmaps in this file.
 
 Three designs, one font unit grid each (16 pixels per em, so size 16*k is always crisp):
-  ink_small  cap 7,  x-height 5   labels, also the art-pixel sized text when doubled
+  ink_small  cap 8,  x-height 6   labels, also the art-pixel sized text when doubled (drawn at cap 7, stretched)
   ink_body   cap 9,  x-height 7   paragraphs (bold = smeared one pixel to the right)
   ink_title  cap 12, x-height 9   chunky storybook slab for names and titles
 A glyph is "row/row/row" with '#' for ink; the last row sits on the baseline minus `drop`.
+Kerning pairs (KERN) go into a GPOS table; the game turns kerning on (ui/Theme.java).
 Run: python3 tools/art/font.py
 """
 import os
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -123,7 +125,7 @@ Z ######/.....#/....#./...#../..##../.#..../#...../#...../######
 > #.../.#../..#./...#/..#./.#../#.../....
 # .#.#./.#.#./#####/.#.#./.#.#./#####/.#.#./.#.#./.....
 $ ..#../.####/#.#../#.#../.###./..#.#/..#.#/####./..#..
-% ##...#/##..#./...#../...#../..#.../..#.../.#..##/#...##/......
+% .#...#/#.#..#/.#..#./....#./...#../..#.../.#..#./.#.#.#/#...#.
 & .##.../#..#../#..#../.##.../.##..#/#..##./#...#./#..##./.##..#
 @ ..####../.#....#./#..##.##/#.#..#.#/#.#..#.#/#.#..#.#/#..####./.#....../..####..
 ^ ..#../.#.#./#...#/...../...../...../...../...../.....
@@ -493,10 +495,51 @@ COMPOSED = {
     "Ó": "O´", "Ò": "O`", "Ô": "O^", "Õ": "O~", "Ö": "O¨", "Ú": "U´", "Ù": "U`", "Û": "U^", "Ü": "U¨", "Ñ": "N~", "Ç": "C¸",
 }
 ACCENTS = {
-    "small": {"´": "..#/.#.", "`": "#../.#.", "^": ".#./#.#", "~": ".#.#/#.#.", "¨": "#.#", "¸": ".#/##"},
-    "body": {"´": "..#/.#.", "`": "#../.#.", "^": ".#./#.#", "~": ".#.#/#.#.", "¨": "#.#", "¸": "..#/.##"},
+    "small": {"´": ".##/##.", "`": "##./.##", "^": ".##./#..#", "~": "##.#/#.##", "¨": "#.#", "¸": ".#/##"},
+    "body": {"´": ".##/##.", "`": "##./.##", "^": ".##./#..#", "~": ".##.#/#.##.", "¨": "#.#", "¸": "..#/.##"},
     "title": {"´": "..##/.##.", "`": "##../.##.", "^": ".##./#..#", "~": ".##.#/#.##.", "¨": "##.##/##.##", "¸": ".##./..##/.##."},
 }
+
+
+def stretch(design, xh, cap, fixed):
+    """Adds one row to every lowercase letter's x-height and every cap-height glyph (ink_small 5/7 -> 6/8).
+    The copied row is a repeated one nearest the middle of the zone; `fixed` holds hand-drawn results."""
+    out = {}
+    for ch, (rows, drop) in design.items():
+        if ch in fixed:
+            out[ch] = (fixed[ch].split("/"), drop)
+            continue
+        top = len(rows) - 1 - drop
+        zone = xh if ch.isalpha() and ch.islower() else cap if top >= cap - 1 else 0
+        if zone < 3:
+            out[ch] = (rows, drop)
+            continue
+        js = [len(rows) - 1 - drop - y for y in range(1, zone - 1)]
+        mid = len(rows) - 1 - drop - zone // 2
+        same = [j for j in js if rows[j] == rows[j + 1] or rows[j] == rows[j - 1]]
+        j = min(same or [mid], key=lambda j: (abs(j - mid), j))
+        out[ch] = (rows[:j] + [rows[j]] + rows[j:], drop)
+    return out
+
+
+SMALL_FIX = {
+    "a": ".##./...#/.###/#..#/#..#/.###", "e": ".##./#..#/#..#/####/#.../.###", "s": ".###/#.../.##./...#/...#/###.",
+    "z": "####/...#/..#./.#../#.../####", "x": "#..#/#..#/.##./.##./#..#/#..#", "k": "#.../#.../#..#/#.#./##../##../#.#./#..#",
+    "K": "#..#/#..#/#.#./##../##../#.#./#..#/#..#", "X": "#.#/#.#/#.#/.#./.#./#.#/#.#/#.#", "Z": "####/...#/..#./..#./.#../.#../#.../####",
+    "2": ".##./#..#/...#/...#/..#./.#../#.../####", "%": "#..#/...#/..#./..#./.#../.#../#.../#..#",
+}
+BOLD_SMALL_FIX = {"x": "##.##/##.##/.###./.###./##.##/##.##"}
+
+KERN_LOWER = "acdegmnopqrsuvwxyzáàâãéêíóôõúç"
+KERN = [("T", KERN_LOWER + ".,:;", -1), ("VWY", "aceoqsuáàâãéêóôõúç.,:;", -1), ("FP", ".,", -1), ("L", "TVWY'\"", -1),
+        ("A", "TVWY", -1), ("TVWY", "AÁÀÂÃ", -1), ("rvwy", ".,", -1), ("f", ".,", -1), ("'\"", "AÁÀÂÃ", -1)]
+
+
+def kerning(glyphs):
+    """OpenType feature text for the KERN pairs present in this design."""
+    name = lambda c: "uni%04X" % ord(c)
+    lines = [f"pos {name(a)} {name(b)} {v * PX};" for left, right, v in KERN for a in left for b in right if a in glyphs and b in glyphs]
+    return "languagesystem DFLT dflt;\nlanguagesystem latn dflt;\nfeature kern {\n" + "\n".join(lines) + "\n} kern;\n"
 
 
 def grid(entry):
@@ -602,16 +645,18 @@ def build(file, family, glyphs, bold, ascent, descent, space, x_height, cap):
     fb.setupOS2(sTypoAscender=ascent * PX, sTypoDescender=-descent * PX, sTypoLineGap=0, usWinAscent=ascent * PX, usWinDescent=descent * PX,
                 sxHeight=x_height * PX, sCapHeight=cap * PX, usWeightClass=400 if bold is None else 700)
     fb.setupPost()
+    addOpenTypeFeaturesFromString(fb.font, kerning(glyphs))
     os.makedirs(OUT_DIR, exist_ok=True)
     fb.save(os.path.join(OUT_DIR, file + ".ttf"))
 
 
 def main():
-    small = compose(SMALL, "small", 5)
+    small = compose(stretch(SMALL, 5, 7, SMALL_FIX), "small", 6)
     body = compose(BODY, "body", 7)
     title = compose(TITLE, "title", 9)
-    build("ink_small", "Rogue Ink Small", small, None, 9, 2, 3, 5, 7)
-    build("ink_small_bold", "Rogue Ink Small Bold", small, BOLD_SMALL, 9, 2, 3, 5, 7)
+    bold_small = stretch(BOLD_SMALL, 5, 7, BOLD_SMALL_FIX)
+    build("ink_small", "Rogue Ink Small", small, None, 10, 2, 3, 6, 8)
+    build("ink_small_bold", "Rogue Ink Small Bold", small, bold_small, 10, 2, 3, 6, 8)
     build("ink_body", "Rogue Ink", body, None, 12, 3, 4, 7, 9)
     build("ink_body_bold", "Rogue Ink Bold", body, BOLD_BODY, 12, 3, 4, 7, 9)
     build("ink_title", "Rogue Slab", title, None, 16, 4, 4, 9, 12)

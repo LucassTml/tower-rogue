@@ -33,7 +33,7 @@ public final class GameApp {
     private static final double DT = 1.0 / 60.0;
     private static final double MAX_FPS = 144;
 
-    private final JFrame frame = new JFrame("Tower Rogue");
+    private final JFrame frame = new JFrame("Twice Cursed");
     private final Canvas canvas = new Canvas();
     private final Input input = new Input();
     private final App app;
@@ -86,6 +86,7 @@ public final class GameApp {
         canvas.requestFocusInWindow();
         if (app.settings.fullscreen) toggleFullscreen();
         app.applyVolumes();
+        app.updater.start(app.settings.checkUpdates);
         Audio.start();
         Thread loop = new Thread(this::loop, "game-loop");
         loop.setDaemon(false);
@@ -131,6 +132,7 @@ public final class GameApp {
         }
         app.shutdown();
         Audio.stop();
+        app.updater.finish();
         SwingUtilities.invokeLater(() -> {
             frame.dispose();
             System.exit(0);

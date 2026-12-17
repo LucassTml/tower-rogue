@@ -15,6 +15,8 @@ public final class Hit {
     public double multiplier = 1.0;
     public boolean crit;
     public boolean dot;
+    /** Shells, blasts, mines, meteors and bursting corpses: the only thing some wards let through. */
+    public boolean explosive;
     public boolean ignoreArmor;
     public double armorPen;
 
@@ -23,6 +25,13 @@ public final class Hit {
         this.target = target;
         this.type = type;
         this.amount = amount;
+    }
+
+    /** Damage from something that blows up. */
+    public static Hit explosion(Tower source, Enemy target, DamageType type, double amount) {
+        Hit h = new Hit(source, target, type, amount);
+        h.explosive = true;
+        return h;
     }
 
     static Hit dot(Tower source, Enemy target, DamageType type, double amount) {

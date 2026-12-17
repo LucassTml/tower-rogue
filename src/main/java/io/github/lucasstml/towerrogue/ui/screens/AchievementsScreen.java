@@ -105,7 +105,7 @@ public final class AchievementsScreen implements Screen {
     }
 
     private void card(Graphics2D g, Ui ui, AchievementDef a, double x, double y, double w, double h) {
-        boolean done = has(a), secret = a.hidden() && !done;
+        boolean dev = app.settings.dev, done = has(a), secret = a.hidden() && !done && !dev;
         Draw.fillRound(g, x, y, w, h, 8, done ? Theme.alpha(Theme.GOLD, 0.13) : new Color(0, 0, 0, 90));
         if (done) Draw.strokeRound(g, x + 1, y + 1, w - 2, h - 2, 8, Theme.alpha(Theme.GOLD, 0.55), 2);
         Draw.fillRound(g, x + 10, y + 10, h - 20, h - 20, 6, done ? new Color(0, 0, 0, 110) : MetaUi.LOCKED);
@@ -115,9 +115,14 @@ public final class AchievementsScreen implements Screen {
 
         double tx = x + h + 4, tw = w - h - 18;
         double goal = secret ? 0 : goal(a), have = goal > 0 ? progress(a) : 0;
-        Draw.text(g, Draw.ellipsize(g, secret ? "???" : a.name(), Theme.bold(16), tw - 30), tx, y + 25, Theme.bold(16), done ? Theme.GOLD : Theme.TEXT);
+        boolean grant = dev && !done;
+        String title = secret ? "???" : a.hidden() && dev && !done ? a.name() + "  (hidden)" : a.name();
+        Draw.text(g, Draw.ellipsize(g, title, Theme.bold(16), tw - (grant ? 90 : 30)), tx, y + 25, Theme.bold(16), done ? Theme.GOLD : Theme.TEXT);
         if (done) Icons.sprite(g, "check", x + w - 20, y + 19, 18);
-        String what = secret ? "A secret. Play strangely and you may find it." : a.description();
+        if (grant && ui.button("Grant", x + w - 82, y + 8, 72, 26, true, Ui.Style.PRIMARY, Theme.bold(13))) {
+            io.github.lucasstml.towerrogue.ui.debug.DevActions.grant(app, a);
+        }
+        String what = secret ? (a.hint().isEmpty() ? "A secret. Play strangely and you may find it." : a.hint()) : a.description();
         Draw.text(g, Draw.ellipsize(g, what, Theme.font(13), tw), tx, y + 45, Theme.font(13), Theme.TEXT_DIM);
 
         String reward = secret ? "" : Pix.unlockList(app.content, a);

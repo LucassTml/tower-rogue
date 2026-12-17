@@ -5,9 +5,11 @@ import io.github.lucasstml.towerrogue.battle.BattleResult;
 import io.github.lucasstml.towerrogue.content.CharacterDef;
 import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.content.EncounterKind;
+import io.github.lucasstml.towerrogue.content.SkinDef;
 import io.github.lucasstml.towerrogue.core.SeedCodec;
 import io.github.lucasstml.towerrogue.core.Stats;
 import io.github.lucasstml.towerrogue.meta.Profile;
+import io.github.lucasstml.towerrogue.meta.TowerMastery;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunPhase;
 import io.github.lucasstml.towerrogue.run.RunState;
@@ -32,7 +34,7 @@ import java.util.List;
  *
  * <p>System properties: {@code shot.unlock} = none | half (default) | all, {@code shot.hero} = hero
  * id of the run, {@code shot.script} = steps run before the picture is taken, separated by ";":
- * {@code click x y}, {@code move x y}, {@code wheel n}, {@code key <VK code>}, {@code wait seconds}.
+ * {@code shot.dev} = true opens with dev mode unlocked. {@code click x y}, {@code move x y}, {@code wheel n}, {@code key <VK code>}, {@code type text}, {@code wait seconds}.
  */
 public final class Screenshots {
     private Screenshots() {
@@ -49,6 +51,7 @@ public final class Screenshots {
         var p = app.profile;
         String unlock = System.getProperty("shot.unlock", "half");
         if (!unlock.equals("none")) fillProfile(p, content, unlock.equals("all"));
+        app.settings.dev = Boolean.getBoolean("shot.dev"); // throwaway profile only; the game asks for the password
         switch (what) {
             case "menu" -> { }
             case "settings" -> app.openSettings();
@@ -116,6 +119,13 @@ public final class Screenshots {
         int i = 0;
         for (var t : content.towers()) if (i++ % 2 == 0) p.stats.add("damage.tower." + t.id(), 91000L / i);
         i = 0;
+        // every stage of tower mastery, from untouched to gold
+        for (var t : content.towers()) {
+            long xp = new long[]{1100, 0, 420, 2900, 150, 5300}[i++ % 6];
+            if (xp > 0) p.towerXp.put(t.id(), xp);
+            for (int k = SkinDef.COUNT; k > 0 && i % 2 == 1; k--) if (TowerMastery.equip(p, t.id(), k)) break;
+        }
+        i = 0;
         for (var e : content.enemies()) if (all || i++ % 2 == 0) p.stats.add("kill.enemy." + e.id(), e.boss() ? 3 : 140);
         if (all) for (var c : content.characters()) p.mastery.put(c.id(), c.mastery().size());
         content.perks().stream().limit(all ? 99 : 4).forEach(k -> p.perks.put(k.id(), all ? k.maxLevel() : 1));
@@ -140,6 +150,12 @@ public final class Screenshots {
                     int vk = Integer.parseInt(w[1]);
                     input.keyPressed(new KeyEvent(source, KeyEvent.KEY_PRESSED, 0, 0, vk, KeyEvent.CHAR_UNDEFINED));
                     input.keyReleased(new KeyEvent(source, KeyEvent.KEY_RELEASED, 0, 0, vk, KeyEvent.CHAR_UNDEFINED));
+                    poll(app, input);
+                }
+                case "type" -> {
+                    for (char ch : w[1].toCharArray()) {
+                        input.keyTyped(new KeyEvent(source, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, ch));
+                    }
                     poll(app, input);
                 }
                 case "wheel" -> {
@@ -194,7 +210,9 @@ public final class Screenshots {
             case "reward", "bossreward" -> {
                 s.battleKind = what.equals("reward") ? EncounterKind.ELITE : EncounterKind.BOSS;
                 s.phase = RunPhase.BATTLE;
-                run.finishBattle(new BattleResult(true, 41, 90, 2, 5400, 1, false, 5, 9000, new Stats()));
+                Stats st = new Stats();
+                for (var b : s.blueprints) st.add("waves.tower." + b.towerId, 130);
+                run.finishBattle(new BattleResult(true, 41, 90, 2, 5400, 1, false, 5, 9000, st));
             }
             case "shop", "rest" -> {
                 for (int seed = 0; seed < 400; seed++) {
@@ -206,6 +224,24 @@ public final class Screenshots {
                             }
                         }
                     }
+                }
+            }
+            case "crossroads", "doormap", "ending" -> { // the route beyond act 4; shot.ending = heaven | hell | lore | true
+                s.pathUnlocks.addAll(content.paths().unlocks());
+                s.keys.add(io.github.lucasstml.towerrogue.run.Paths.GATE_HALF);
+                s.finalAct = s.act;
+                if (what.equals("doormap")) {
+                    for (var n : run.map().nodes()) {
+                        if (n.type.name().equals("ELITE") && s.gatekeeperNode < 0) s.gatekeeperNode = n.id;
+                        if (n.type.name().equals("EVENT") && s.lockedDoorNode < 0) s.lockedDoorNode = n.id;
+                    }
+                } else if (what.equals("crossroads")) {
+                    s.doors.addAll(io.github.lucasstml.towerrogue.run.Paths.doorsAfter(content, s, s.act));
+                    s.phase = RunPhase.CROSSROADS;
+                } else {
+                    s.ending = System.getProperty("shot.ending", "heaven");
+                    s.phase = RunPhase.VICTORY;
+                    app.finishForScreenshot();
                 }
             }
             case "victory", "defeat" -> {
@@ -221,6 +257,12 @@ public final class Screenshots {
                 for (var b : s.blueprints) s.stats.add("damage.tower." + b.towerId, 24000 / ++j);
                 for (String t : new String[]{"physical", "fire", "frost", "arcane", "poison"}) s.stats.add("damage.type." + t, 9000 + t.hashCode() % 5000);
                 s.stats.add("seconds", 2280);
+                j = 0;
+                for (var b : s.blueprints) {
+                    long xp = 380 - 34L * j++;
+                    s.towerXp.put(b.towerId, xp);
+                    app.profile.towerXp.merge(b.towerId, xp, Long::sum);
+                }
                 s.kills = (int) kills;
                 s.damage = dmg;
                 s.floorsCleared = 24;
@@ -240,8 +282,10 @@ public final class Screenshots {
     }
 
     private static BufferedImage frame(App app) {
-        BufferedImage img = new BufferedImage(GameApp.WIDTH, GameApp.HEIGHT, BufferedImage.TYPE_INT_RGB);
+        double scale = Double.parseDouble(System.getProperty("shot.scale", "1"));
+        BufferedImage img = new BufferedImage((int) Math.round(GameApp.WIDTH * scale), (int) Math.round(GameApp.HEIGHT * scale), BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
+        g.scale(scale, scale);
         GameApp.applyHints(g);
         app.renderFrame(g, 1 / 60.0);
         g.dispose();

@@ -34,13 +34,15 @@ public final class Powers {
         REGISTRY.put("damage", p -> {
             DamageType type = damageType(p);
             double hpPct = p.getDouble("hpPct", 0);
-            boolean quiet = p.getBool("global", false);
+            boolean quiet = p.getBool("global", false), explosive = p.getBool("explosive", false);
             return (b, d, x, y) -> {
                 double dmg = scaled(b, p, "amount") * b.mods().powerMult();
                 if (!quiet) b.emit(Fx.at(Fx.Type.EXPLOSION, x, y, radius(p, d), d.color()));
                 for (Enemy e : targets(b, p, d, x, y)) {
                     double pct = hpPct * e.maxHp * (e.boss() ? BOSS_HP_PCT : 1) * b.mods().powerMult();
-                    b.damage(new Hit(null, e, type, dmg + pct));
+                    Hit h = new Hit(null, e, type, dmg + pct);
+                    h.explosive = explosive;
+                    b.damage(h);
                 }
             };
         });

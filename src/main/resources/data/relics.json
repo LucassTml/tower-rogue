@@ -28,6 +28,7 @@
 //   critApply      {status, magnitude, duration}
 //   onKillExplode  {status?, damage, hpPct, radius, damageType} | onKillSpread {status, magnitude, duration, stacks, radius}
 //   enemyStart     {target?, hpPct, maxHpPct, speedPct, armor, shieldPct}   changes enemies as they appear (hpPct -0.1 = arrives at 90% HP)
+//   (a boss that reaches the base ends the run: only "revive" survives it, aegis, ward, leakCap and shields do not)
 //   aegis          {charges, perWave?} | leakMult {mult} | leakCap {max} | revive {hp, charges?, push? tiles for all enemies, text?}
 //
 // ===== REACTIONS: {"type": "on", "trigger": T, ...filters, "do": action or [actions]} =====
@@ -95,7 +96,7 @@
     "description": "Gain 25 gold now. Shop prices are 10% lower.",
     "effects": [ { "type": "pickup", "outcomes": [ { "type": "gold", "amount": 25 } ] }, { "type": "shopDiscount", "pct": 0.1 } ] },
   { "id": "colander_helmet", "name": "Colander Helmet", "rarity": "common", "glyph": "h", "color": "#b8bec8",
-    "description": "+3 max HP. The first enemy to reach your base each battle deals no damage.",
+    "description": "+3 max HP. The first enemy to reach your base each battle deals no damage (bosses excepted).",
     "effects": [ { "type": "maxHp", "amount": 3 }, { "type": "aegis", "charges": 1 } ] },
   { "id": "paper_crown", "name": "Paper Crown", "rarity": "common", "glyph": "p", "color": "#f2dc8a",
     "description": "All damage +15% while you are at full HP.",
@@ -165,7 +166,7 @@
     "description": "When a wave is cleared, gain 10% of your unspent mana (max 30).",
     "effects": [ { "type": "interest", "pct": 0.1, "cap": 30 } ] },
   { "id": "aegis", "name": "Aegis Shard", "rarity": "uncommon", "glyph": "#", "color": "#5ab0ff",
-    "description": "The first 3 enemies to reach your base each battle deal no damage.",
+    "description": "The first 3 enemies to reach your base each battle deal no damage. Bosses do not count, or care.",
     "effects": [ { "type": "aegis", "charges": 3 } ] },
   { "id": "capacitor", "name": "Capacitor", "rarity": "uncommon", "glyph": "Z", "color": "#c08cff",
     "description": "Arcane towers chain +1 time and deal +10% damage.",
@@ -210,8 +211,8 @@
         { "text": "GENEROUS", "do": { "action": "mana", "amount": 25 } }, { "text": "SOOTHED", "do": { "action": "heal", "amount": 2 } } ] } ] },
   { "id": "rainbow_sticker", "name": "Rainbow Sticker", "rarity": "uncommon", "glyph": "q", "color": "#f08ad0",
     "locked": true,
-    "description": "All damage +4% per different tower type on the field (max +28%).",
-    "effects": [ { "type": "buff", "stat": "damage", "per": "towerTypes", "pct": 0.04, "cap": 0.28 } ] },
+    "description": "All damage +3% per different tower type on the field (max +27%).",
+    "effects": [ { "type": "buff", "stat": "damage", "per": "towerTypes", "pct": 0.03, "cap": 0.27 } ] },
   { "id": "overdue_grimoire", "name": "Overdue Grimoire", "rarity": "uncommon", "glyph": "G", "color": "#6a70d0",
     "description": "Using a power grants 15 mana and +20% attack speed for 6s. The late fee is eternal.",
     "effects": [ { "type": "on", "trigger": "cast", "do": [ { "action": "mana", "amount": 15 }, { "action": "boost", "speed": 0.2, "seconds": 6 } ] } ] },
@@ -283,7 +284,7 @@
                  { "type": "towerStat", "tag": "fire", "mods": [ { "stat": "damage", "pct": 0.2 } ] } ] },
   { "id": "borrowed_shell", "name": "Borrowed Shell", "rarity": "rare", "glyph": "S", "color": "#c0a080",
     "locked": true,
-    "description": "The first enemy to reach your base each WAVE deals no damage.",
+    "description": "The first enemy to reach your base each WAVE deals no damage. Bosses are too big for it.",
     "effects": [ { "type": "aegis", "charges": 1, "perWave": true } ] },
   { "id": "gold_tooth", "name": "Gold Tooth", "rarity": "rare", "glyph": "$", "color": "#f2c14e",
     "description": "+6% crit chance. Crits have a 10% chance to knock loose 1 gold (max 15 per battle), paid when you win.",
@@ -349,7 +350,7 @@
     "effects": [ { "type": "scaledStat", "per": "relics", "each": 1, "max": 20, "mods": [ { "stat": "attack_speed", "pct": 0.025 } ] } ] },
   { "id": "life_insurance", "name": "Life Insurance (Fine Print)", "rarity": "epic", "glyph": "R", "color": "#e8f0f8",
     "locked": true,
-    "description": "Once per battle, a killing blow leaves you at 1 HP instead and throws every enemy 3 tiles back.",
+    "description": "Once per battle, a killing blow, even a boss at the gate, leaves you at 1 HP instead and throws every enemy 3 tiles back.",
     "effects": [ { "type": "revive", "hp": 1, "push": 3, "text": "CLAIM APPROVED" } ] },
   { "id": "understudy_script", "name": "The Understudy's Script", "rarity": "epic", "glyph": "U", "color": "#c080a0",
     "locked": true,
@@ -410,7 +411,7 @@
     "effects": [ { "type": "towerStat", "mods": [ { "stat": "crit_chance", "add": 0.2 }, { "stat": "crit_mult", "add": 1 } ] }, { "type": "on", "trigger": "crit", "do": { "action": "status", "status": "poison", "magnitude": 10, "perAct": 8, "duration": 3 } } ] },
   { "id": "forbidden_snack", "name": "Forbidden Snack", "rarity": "legendary", "glyph": "N", "color": "#70e0a0",
     "locked": true,
-    "description": "+10 max HP. Nothing that reaches your base can ever deal more than 2 damage. Tastes like consequences.",
+    "description": "+10 max HP. No enemy that reaches your base can deal more than 2 damage. Bosses still end it all. Tastes like consequences.",
     "effects": [ { "type": "maxHp", "amount": 10 }, { "type": "leakCap", "max": 2 } ] },
   { "id": "angry_sun", "name": "Small Angry Sun", "rarity": "legendary", "glyph": "O", "color": "#ffb030",
     "locked": true,
@@ -450,6 +451,6 @@
     "effects": [ { "type": "powerCooldown", "pct": -0.5 }, { "type": "powerDamage", "pct": 0.4 }, { "type": "powerSlots", "amount": 1 }, { "type": "on", "trigger": "cast", "do": { "action": "hurt", "amount": 1 } } ] },
   { "id": "minimalist_manifesto", "name": "Minimalist Manifesto", "rarity": "boss", "glyph": "-", "color": "#f0f0f0",
     "locked": true,
-    "description": "With 7 towers or fewer on the field all damage is +75%. With more, towers attack 10% slower.",
-    "effects": [ { "type": "buff", "stat": "damage", "pct": 0.75, "when": "towersAtMost", "threshold": 7 }, { "type": "buff", "stat": "attack_speed", "pct": -0.1, "when": "towersAtLeast", "threshold": 8 } ] }
+    "description": "With 6 towers or fewer on the field all damage is +75%. With more, towers attack 10% slower.",
+    "effects": [ { "type": "buff", "stat": "damage", "pct": 0.75, "when": "towersAtMost", "threshold": 6 }, { "type": "buff", "stat": "attack_speed", "pct": -0.1, "when": "towersAtLeast", "threshold": 7 } ] }
 ]

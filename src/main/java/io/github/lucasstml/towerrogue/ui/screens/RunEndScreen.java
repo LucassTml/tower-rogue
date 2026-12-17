@@ -4,6 +4,7 @@ import io.github.lucasstml.towerrogue.content.AchievementDef;
 import io.github.lucasstml.towerrogue.content.CharacterDef;
 import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.content.DamageType;
+import io.github.lucasstml.towerrogue.content.PathDef;
 import io.github.lucasstml.towerrogue.content.PowerDef;
 import io.github.lucasstml.towerrogue.content.RelicDef;
 import io.github.lucasstml.towerrogue.content.RelicSetDef;
@@ -39,12 +40,15 @@ public final class RunEndScreen implements Screen {
     private final Content content;
     private final boolean won;
     private final RunChart chart;
+    private final TowerMasteryPanel mastery;
     private final List<Row> rows = new ArrayList<>();
     private final List<AchievementDef> earned = new ArrayList<>();
     private final int bonusEssence;
     private final Scroll scroll = new Scroll();
     private int tab;
     private double time;
+    /** The ending's own page comes first, until the player moves on. */
+    private boolean showEnding;
 
     /** @param record true when the value beats every earlier run */
     private record Row(String label, String value, boolean record) {
@@ -57,6 +61,7 @@ public final class RunEndScreen implements Screen {
         this.content = app.content;
         this.won = run.phase == RunPhase.VICTORY;
         this.chart = new RunChart(content, run);
+        this.mastery = new TowerMasteryPanel(content, app.profile, run);
         int bonus = 0;
         for (String id : run.earned) {
             AchievementDef a = content.achievement(id);
@@ -64,6 +69,7 @@ public final class RunEndScreen implements Screen {
             bonus += a.essence();
         }
         this.bonusEssence = bonus;
+        this.showEnding = won && run.ending != null && content.paths().endings().stream().anyMatch(e -> e.id().equals(run.ending));
         collectRows();
     }
 
@@ -104,11 +110,16 @@ public final class RunEndScreen implements Screen {
 
     @Override
     public void render(Graphics2D g, Ui ui, double frameDt) {
+        if (showEnding) {
+            ending(g, ui);
+            return;
+        }
         Color c = won ? Theme.GOLD : Theme.HP;
         Widgets.background(g, time, c);
         header(g, ui, c);
 
-        List<String> labels = List.of("Run graph", "Damage", "Final build", "Achievements" + (earned.isEmpty() ? "" : " (" + earned.size() + ")"));
+        List<String> labels = List.of("Run graph", "Damage", "Final build",
+                "Tower mastery" + (mastery.newSkins() == 0 ? "" : " (" + mastery.newSkins() + ")"), "Achievements" + (earned.isEmpty() ? "" : " (" + earned.size() + ")"));
         int old = tab;
         tab = MetaUi.tabs(g, ui, labels, tab, 30, 106, 1220);
         if (tab != old) scroll.reset();
@@ -122,6 +133,7 @@ public final class RunEndScreen implements Screen {
                 typeDamage(g, 784, TOP, 466, HEIGHT);
             }
             case 2 -> build(g, ui, 30, TOP, 1220, HEIGHT);
+            case 3 -> mastery.render(g, ui, 30, TOP, 1220, HEIGHT);
             default -> achievements(g, ui, 30, TOP, 1220, HEIGHT);
         }
 
@@ -129,6 +141,36 @@ public final class RunEndScreen implements Screen {
         if (ui.button("New run", 808, 656, 150, 46, true, Ui.Style.NORMAL)) app.toCharacterSelect();
         if (ui.button("Back to title", 534, 656, 262, 46, true, Ui.Style.PRIMARY, Theme.bold(17))
                 || ui.in.keyPressed(KeyEvent.VK_ENTER) || ui.in.keyPressed(KeyEvent.VK_ESCAPE)) app.toMainMenu();
+    }
+
+    /** The ending: its title, the picture, the words, and what it unlocked. */
+    private void ending(Graphics2D g, Ui ui) {
+        PathDef.Ending e = content.paths().ending(run.ending);
+        Color c = Theme.rgb(e.color());
+        Widgets.background(g, time, c);
+        int index = content.paths().endings().indexOf(e) + 1;
+        Draw.textCentered(g, "Ending " + index + " of " + content.paths().endings().size(), 640, 34, Theme.bold(15), Theme.TEXT_DIM);
+        Draw.shadowText(g, e.title(), 640, 72, Theme.title(42), c);
+        Draw.panel(g, 40, 112, 640, 470);
+        PathArt.ending(g, content, e.id(), content.character(run.character), 52, 124, 616, 446, time);
+        Draw.panel(g, 700, 112, 540, 470);
+        double y = 150 + Draw.paragraph(g, e.text(), 726, 150, 490, Theme.font(17), Theme.TEXT, 25);
+        List<AchievementDef> gained = new ArrayList<>();
+        for (AchievementDef a : earned) if (!a.unlocks().isEmpty()) gained.add(a);
+        if (!gained.isEmpty()) {
+            y += 18;
+            Draw.text(g, "Unlocked", 726, y, Theme.bold(16), Theme.GOLD);
+            for (int i = 0; i < gained.size() && y < 560; i++) {
+                y += 22;
+                Draw.text(g, Draw.ellipsize(g, gained.get(i).name() + ": " + Pix.unlockList(content, gained.get(i)), Theme.font(14), 490),
+                        726, y, Theme.font(14), Theme.TEXT_DIM);
+            }
+        }
+        if (ui.button("Continue", 540, 620, 200, 50, true, Ui.Style.PRIMARY, Theme.bold(18))
+                || ui.in.keyPressed(KeyEvent.VK_ENTER) || ui.in.keyPressed(KeyEvent.VK_ESCAPE)) {
+            showEnding = false;
+            ui.in.clearKeys();
+        }
     }
 
     private void header(Graphics2D g, Ui ui, Color c) {

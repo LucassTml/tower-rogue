@@ -26,7 +26,9 @@ public final class Content {
     /** Every biome; several may share an act number, and a run picks one of them per act. */
     private final List<ActDef> acts = new ArrayList<>();
     private final List<SynergyDef> synergies = new ArrayList<>();
-    private final Balance balance;
+    private final Map<String, SkinDef> skins = new LinkedHashMap<>();
+    private Balance balance;
+    private PathDef paths = PathDef.NONE;
 
     Content(Balance balance) {
         this.balance = balance;
@@ -43,8 +45,10 @@ public final class Content {
     void addSet(RelicSetDef d) { putUnique(sets, d.id(), d, "relic set"); }
     void addOmen(OmenDef d) { putUnique(omens, d.id(), d, "omen"); }
     void addAchievement(AchievementDef d) { putUnique(achievements, d.id(), d, "achievement"); }
+    void addSkins(SkinDef d) { putUnique(skins, d.tower(), d, "skins of tower"); }
     void addAct(ActDef d) { acts.add(d); }
     void addSynergy(SynergyDef d) { synergies.add(d); }
+    void setPaths(PathDef p) { paths = p; }
 
     private static <T> void putUnique(Map<String, T> map, String id, T value, String kind) {
         if (map.putIfAbsent(id, value) != null) throw new ContentException("duplicate " + kind + " id '" + id + "'");
@@ -70,6 +74,34 @@ public final class Content {
     public boolean hasTower(String id) { return towers.containsKey(id); }
     public boolean hasPerk(String id) { return perks.containsKey(id); }
     public boolean hasRelic(String id) { return relics.containsKey(id); }
+    public boolean hasEvent(String id) { return events.containsKey(id); }
+    public boolean hasAchievement(String id) { return achievements.containsKey(id); }
+    /** Doors, endings and key halves beyond act 4. */
+    public PathDef paths() { return paths; }
+    public boolean hasEnemy(String id) { return enemies.containsKey(id); }
+
+    /**
+     * Takes over every definition of a freshly loaded (and validated) registry: the dev panel's
+     * "Reload data". Objects already built from the old definitions (a running battle) keep them.
+     */
+    public synchronized void adopt(Content fresh) {
+        balance = fresh.balance;
+        towers.clear(); towers.putAll(fresh.towers);
+        enemies.clear(); enemies.putAll(fresh.enemies);
+        affixes.clear(); affixes.putAll(fresh.affixes);
+        relics.clear(); relics.putAll(fresh.relics);
+        events.clear(); events.putAll(fresh.events);
+        perks.clear(); perks.putAll(fresh.perks);
+        characters.clear(); characters.putAll(fresh.characters);
+        powers.clear(); powers.putAll(fresh.powers);
+        sets.clear(); sets.putAll(fresh.sets);
+        omens.clear(); omens.putAll(fresh.omens);
+        achievements.clear(); achievements.putAll(fresh.achievements);
+        acts.clear(); acts.addAll(fresh.acts);
+        synergies.clear(); synergies.addAll(fresh.synergies);
+        skins.clear(); skins.putAll(fresh.skins);
+        paths = fresh.paths;
+    }
 
     public Collection<TowerDef> towers() { return towers.values(); }
     public Collection<EnemyDef> enemies() { return enemies.values(); }
@@ -85,6 +117,14 @@ public final class Content {
     public Collection<RelicSetDef> sets() { return sets.values(); }
     public Collection<OmenDef> omens() { return omens.values(); }
     public Collection<AchievementDef> achievements() { return achievements.values(); }
+
+    public Collection<SkinDef> skins() { return skins.values(); }
+
+    /** Skin names of a tower; generic ones when {@code skins.json} does not list it. */
+    public SkinDef skins(String tower) {
+        SkinDef d = skins.get(tower);
+        return d != null ? d : new SkinDef(tower, List.of());
+    }
 
     /** Every tag used by a tower, in definition order. */
     public java.util.Set<String> towerTags() {
