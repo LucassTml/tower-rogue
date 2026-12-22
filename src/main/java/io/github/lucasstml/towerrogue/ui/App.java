@@ -263,6 +263,25 @@ public final class App {
         onRunChanged();
     }
 
+    // ================================================================== intro (ui/screens/IntroScreen)
+
+    /** Plays the intro now; it ends on the main menu (Space, Esc, Enter or a click skip it). */
+    public void playIntro() {
+        screens.replace(new io.github.lucasstml.towerrogue.ui.screens.IntroScreen(this, false));
+    }
+
+    /** Swaps in a screen without the cross-fade (the intro lands on a menu that is already on screen). */
+    public void showNow(Screen s) {
+        screens.replace(s);
+    }
+
+    /** Draws only the screen (no music choice, popups or overlays): the intro films throwaway games this way. */
+    void renderClip(Graphics2D g, double frameDt) {
+        ui.begin(g, time);
+        screens.render(g, ui, frameDt);
+        ui.end();
+    }
+
     public RunController run() {
         return run;
     }

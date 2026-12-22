@@ -93,7 +93,37 @@ public final class Audio {
             LAST.put(sfx, now);
             pitch *= 1 + (RANDOM.nextDouble() * 2 - 1) * sfx.spread;
         }
+        if (held) gain *= HELD_SFX;
         if (QUEUE.size() < 64) QUEUE.add(new Request(sfx, pitch, gain));
+    }
+
+    // ---- intro soundtrack (ui/screens/IntroScreen): pre-rendered pieces played back to back instead of the tunes
+    private static final ConcurrentLinkedQueue<float[]> TRACK = new ConcurrentLinkedQueue<>();
+    private static final double HELD_SFX = 0.45;
+    private static volatile boolean held, trackStarted;
+    private static volatile long heldFrames;
+
+    /** Starts (true) or ends (false) the intro soundtrack; while it runs the tunes stay silent and effects play softer. */
+    public static void holdMusic(boolean on) {
+        TRACK.clear();
+        trackStarted = false;
+        heldFrames = 0;
+        held = on;
+    }
+
+    /** Adds a piece (interleaved stereo at the synth rate) after the ones already queued. */
+    public static void queueTrack(float[] stereo) {
+        if (held) TRACK.add(stereo);
+    }
+
+    /** Seconds of the intro soundtrack played so far; 0 until its first piece starts. */
+    public static double trackSeconds() {
+        return heldFrames / (double) Synth.RATE;
+    }
+
+    /** True once the sound line is open and mixing. */
+    public static boolean playing() {
+        return running;
     }
 
     /**
@@ -173,6 +203,29 @@ public final class Audio {
             this.bank = bank;
         }
 
+        private float[] piece;
+        private int piecePos;
+
+        /** The intro soundtrack, at the player's music volume (1 = the default setting). */
+        private void track() {
+            if (!held) {
+                piece = null;
+                return;
+            }
+            double g = music / (0.6 * 0.6 * 1.6 * MUSIC_LEVEL) * 0.8;
+            for (int i = 0; i < BLOCK; i++) {
+                if (piece == null || piecePos + 1 >= piece.length) {
+                    piece = TRACK.poll();
+                    piecePos = 0;
+                    if (piece == null) break;
+                    trackStarted = true;
+                }
+                mix[i * 2] += (float) (piece[piecePos++] * g);
+                mix[i * 2 + 1] += (float) (piece[piecePos++] * g);
+            }
+            if (trackStarted) heldFrames += BLOCK;
+        }
+
         void block(byte[] out) {
             java.util.Arrays.fill(mix, 0);
             for (Request q = QUEUE.poll(); q != null; q = QUEUE.poll()) {
@@ -184,7 +237,7 @@ public final class Audio {
                 if (voices.size() >= MAX_VOICES) voices.remove(0);
                 voices.add(new Playing(data, q.pitch(), q.gain()));
             }
-            Song next = wanted;
+            Song next = held ? null : wanted;
             double step = BLOCK / (FADE_SECONDS * Synth.RATE), from = fade * music;
             boolean change = composer == null || composer.song != next;
             if (change) {
@@ -199,6 +252,7 @@ public final class Audio {
                 composer.targetIntensity = composer.song.battle() ? intensity : 1;
                 if (from > 1e-4 || fade * music > 1e-4) composer.render(mix, BLOCK, from, fade * music);
             }
+            track();
             for (int k = 0; k < voices.size(); k++) {
                 Playing v = voices.get(k);
                 for (int i = 0; i < BLOCK; i++) {

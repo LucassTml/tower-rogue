@@ -12,6 +12,7 @@ import io.github.lucasstml.towerrogue.update.Updater;
 import io.github.lucasstml.towerrogue.update.Version;
 
 import java.awt.Graphics2D;
+import java.util.List;
 import java.awt.event.KeyEvent;
 
 /** Title screen over a small animated siege. */
@@ -22,6 +23,7 @@ public final class MainMenuScreen implements Screen {
     private MenuBackdrop backdrop;
     private RunState saved;
     private ProfileSlots slots;
+    private final PatchNotes notes = new PatchNotes();
     private double time;
 
     public MainMenuScreen(App app) {
@@ -46,11 +48,11 @@ public final class MainMenuScreen implements Screen {
         app.textInputActive = false;
         Widgets.background(g, time, Theme.GOLD);
         if (backdrop != null) {
-            backdrop.interact(ui.in, slots.modal());
+            backdrop.interact(ui.in, modal());
             backdrop.render(g);
         }
 
-        boolean modal = slots.modal();
+        boolean modal = slots.modal() || notes.isOpen();
         ui.setBlocked(modal);
         slots.render(g, ui);
         Draw.shadowText(g, "TWICE CURSED", 640, 124, Theme.title(72), Theme.GOLD);
@@ -93,10 +95,26 @@ public final class MainMenuScreen implements Screen {
             int open = Math.min(p.maxDifficulty, app.content.balance().maxDifficulty());
             if (open > 0) Draw.text(g, "Hardest open: " + DifficultyBar.name(app, open), 24, 106, Theme.font(13), DifficultyBar.color(open));
         }
-        Draw.textRight(g, "Alpha v" + Version.current().label(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
+        String ver = "Alpha v" + Version.current().label();
+        double vw = Draw.width(g, ver, Theme.bold(14));
+        boolean verHot = !modal && ui.hover(1268 - vw - 6, 690, vw + 12, 26);
+        Draw.textRight(g, ver, 1268, 708, Theme.bold(14), verHot ? Theme.GOLD : Theme.TEXT_DIM);
+        if (verHot) {
+            Draw.line(g, 1268 - vw, 712, 1268, 712, Theme.GOLD, 1);
+            ui.tooltip("Patch notes", List.of("What changed in this version and the ones before."));
+            if (ui.in.clicked()) {
+                ui.in.consumeClick();
+                notes.open();
+            }
+        }
         update(g, ui);
         ui.setBlocked(false);
         slots.renderDialog(g, ui);
+        notes.render(g, ui);
+    }
+
+    private boolean modal() {
+        return slots.modal() || notes.isOpen();
     }
 
     /** The new version, if there is one. Nothing is fetched or installed without a click here. */

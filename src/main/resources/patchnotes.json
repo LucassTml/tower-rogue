@@ -1,0 +1,284 @@
+[
+ {
+  "version": "3.2.5",
+  "date": "2026-12-22",
+  "title": {
+   "en": "Intro, patch notes and pixel fonts",
+   "pt": "Abertura, notas de versão e fontes de pixel"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "An intro plays when the game starts: the studio card and a fast trailer of real battles. Space, Esc, Enter or a click skips it. It can be turned off in Settings (Play intro at start).",
+     "Patch notes: click the version number at the bottom of the title screen to read what changed, and scroll down for older updates.",
+     "Three more pixel fonts in Settings > Text font: Pixel spaced (more room between letters), Pixel italic and Pixel terminal (same-width letters)."
+    ],
+    "pt": [
+     "Uma abertura toca quando o jogo começa: o cartão do estúdio e um trailer rápido de batalhas de verdade. Espaço, Esc, Enter ou um clique pulam. Dá para desligar em Configurações (Abertura ao iniciar).",
+     "Notas de versão: clique no número da versão embaixo da tela inicial para ver o que mudou, e role para ver as atualizações antigas.",
+     "Mais três fontes de pixel em Configurações > Fonte do texto: Pixel espaçada (mais espaço entre as letras), Pixel itálica e Pixel terminal (letras da mesma largura)."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.2.4",
+  "date": "2026-12-22",
+  "title": {
+   "en": "Fonts and a playful title screen",
+   "pt": "Fontes e uma tela inicial divertida"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "Settings > Text font: Pixel (original), Pixel bold, Clean (smooth, sharp at 1080p) and Readable large (bigger letters with more spacing).",
+     "Title screen toy: grab enemies and towers with the mouse, carry them and throw them. Enemies dropped from high up go splat; click your hero to make it hop."
+    ],
+    "pt": [
+     "Configurações > Fonte do texto: Pixel (original), Pixel em negrito, Limpa (suave, nítida em 1080p) e Legível grande (letras maiores e mais espaçadas).",
+     "Brinquedo na tela inicial: pegue inimigos e torres com o mouse, carregue e jogue. Inimigos soltos do alto viram meleca; clique no herói para ele pular."
+    ]
+   },
+   {
+    "kind": "change",
+    "en": [
+     "The full version (for example Alpha v3.2.4) shows at the bottom of the title screen; the update notice moved down there instead of covering the profile badge.",
+     "Profile badge redrawn as a small pixel bust, with the slot number in a corner chip."
+    ],
+    "pt": [
+     "A versão completa (por exemplo Alpha v3.2.4) aparece embaixo da tela inicial; o aviso de atualização foi para lá em vez de cobrir o ícone de perfil.",
+     "Ícone de perfil redesenhado como um pequeno busto de pixel, com o número do espaço num cantinho."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.2.3",
+  "date": "2026-12-22",
+  "title": {
+   "en": "Guide, portraits and the anvil",
+   "pt": "Guia, retratos e a bigorna"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "A complete guide in Portuguese (docs/GUIA.md): every rule, area, path, ending, hero, tower, relic, event, enemy, boss and achievement, and how to unlock each.",
+     "Blueprint upgrades from events, the forge and treasure show the tower on an anvil, struck three times, with its stats before and after.",
+     "Dev panel: size, opacity, drag by the title, and a live mode that keeps the game running behind it."
+    ],
+    "pt": [
+     "Um guia completo em português (docs/GUIA.md): todas as regras, áreas, caminhos, finais, heróis, torres, relíquias, eventos, inimigos, chefes e conquistas, e como desbloquear cada um.",
+     "Melhorias de projeto vindas de eventos, da forja e de tesouros mostram a torre numa bigorna, levando três marteladas, com os números de antes e depois.",
+     "Painel de desenvolvedor: tamanho, opacidade, arrastar pelo título e um modo ativo que deixa o jogo rodando atrás."
+    ]
+   },
+   {
+    "kind": "change",
+    "en": [
+     "Profile slots fold into a badge in the corner of the title screen and slide down when clicked.",
+     "Hero select close-up: every hero redrawn nearer the face, in the same pixel style."
+    ],
+    "pt": [
+     "Os espaços de perfil ficam guardados num ícone no canto da tela inicial e descem quando clicados.",
+     "Retrato na tela de heróis: cada herói redesenhado mais perto do rosto, no mesmo estilo de pixel."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.2.2",
+  "date": "2026-12-22",
+  "title": {
+   "en": "Update 2: profiles, difficulty, sieges and gambling",
+   "pt": "Atualização 2: perfis, dificuldade, cercos e apostas"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "Three profile slots, each with its own progress and run.",
+     "Ascension is replaced by four difficulty levels (Normal, Hard, Cursed, Damned): winning on one opens the next. 5x battle speed opens after 15 wins.",
+     "Bosses that reach the castle lay siege to it and keep hitting until they die or the castle falls, instead of ending the run at once.",
+     "A Got through alert lists enemies that passed because nothing could hurt them; hover to see what would have worked.",
+     "Gambling events: blackjack against the Dealer of Bones, the Bone Wheel roulette, Under or Over Seven dice and the Hungry Machine slots, all animated with true odds.",
+     "Mr. Nibbles, a hamster boss in the Carnival. Match history page. The Collection shows how each thing was unlocked.",
+     "19 new music tracks. Castle icon on the window and taskbar. Dev mode inspect tools."
+    ],
+    "pt": [
+     "Três espaços de perfil, cada um com seu progresso e sua partida.",
+     "A Ascensão virou quatro níveis de dificuldade (Normal, Difícil, Amaldiçoado, Condenado): vencer num abre o próximo. A velocidade 5x abre depois de 15 vitórias.",
+     "Chefes que chegam ao castelo fazem cerco e continuam batendo até morrer ou o castelo cair, em vez de acabar a partida na hora.",
+     "O alerta Passou direto mostra inimigos que passaram porque nada podia feri-los; passe o mouse para ver o que teria funcionado.",
+     "Eventos de aposta: vinte e um contra o Crupiê de Ossos, a roleta Roda de Ossos, os dados Abaixo ou Acima de Sete e a Máquina Faminta, todos animados e com as chances verdadeiras.",
+     "Sr. Mordisco, um chefe hamster no Parque. Página de histórico de partidas. A Coleção mostra como cada coisa foi desbloqueada.",
+     "19 músicas novas. Ícone do castelo na janela e na barra de tarefas. Ferramentas de inspeção no modo dev."
+    ]
+   },
+   {
+    "kind": "nerf",
+    "en": [
+     "Battle gold about 20% lower: normal 18-28 > 14-22, elite 35-45 > 28-37, boss 80-100 > 64-82.",
+     "Shop prices up: blueprints 70/110/160/240/340 > 85/130/190/280/400, relics 120/165/230/310/420 > 140/195/270/360/480, powers 90/130/190/260/360 > 105/150/220/300/420. Forge 60 (+25) > 75 (+30), healer 50 > 60.",
+     "Kill mana: slightly less from act 3 on (98%, 96%, 94%, 92%), less while holding more than 350 x the act multiplier (down to 25%) and after 140 kills in one battle (down to 60%).",
+     "Sunforge: damage 10 > 9, ramp 0.03 > 0.025, ramp cap +600% > +400%, kill blast 15% > 10%; its final form costs 450 > 480 and its bonuses were halved.",
+     "Cloning Vat: damage +30% > +15%, twins 40% > 30% chance, and twins no longer pay mana.",
+     "Used Bandage: 1 HP every wave > 1 HP every 3rd wave cleared, at most 2 per battle.",
+     "War Drum: mana per wave 25 > 12.",
+     "Calling waves early is removed (and with it its bonus mana)."
+    ],
+    "pt": [
+     "Ouro das batalhas cerca de 20% menor: comum 18-28 > 14-22, elite 35-45 > 28-37, chefe 80-100 > 64-82.",
+     "Preços da loja subiram: projetos 70/110/160/240/340 > 85/130/190/280/400, relíquias 120/165/230/310/420 > 140/195/270/360/480, poderes 90/130/190/260/360 > 105/150/220/300/420. Forja 60 (+25) > 75 (+30), curandeiro 50 > 60.",
+     "Mana por abate: um pouco menos a partir do ato 3 (98%, 96%, 94%, 92%), menos com mais de 350 x o multiplicador do ato guardado (até 25%) e depois de 140 abates numa batalha (até 60%).",
+     "Forja Solar: dano 10 > 9, aquecimento 0,03 > 0,025, limite +600% > +400%, explosão ao matar 15% > 10%; a forma final custa 450 > 480 e seus bônus caíram pela metade.",
+     "Tanque de Clonagem: dano +30% > +15%, gêmeos 40% > 30% de chance, e gêmeos não dão mais mana.",
+     "Curativo Usado: 1 PV por onda > 1 PV a cada 3 ondas vencidas, no máximo 2 por batalha.",
+     "Tambor de Guerra: mana por onda 25 > 12.",
+     "Chamar ondas antes do tempo foi removido (e a mana extra junto)."
+    ]
+   },
+   {
+    "kind": "buff",
+    "en": [
+     "Wave clear mana 20 > 26.",
+     "Late bosses: The Jailer 15000 > 13500 HP, Abyss Maw 10285 > 8370, Archbishop 6428 > 5400, Archon 18000 > 16200, Heart of Dread 27880 > 25090, The First Draft 46000 > 41400.",
+     "Midas: gold damage bonus 25% > 30%, per 80 gold instead of 100. Tilda: +5% per stack (was 4%), cap 50% (was 40%). Twisted Isolde eased.",
+     "Sanctum perks: Fortified Walls +5 HP per level (was 4) and a 4th level, Mana Well +20 (was 15), War Chest +35 gold (was 30), Herbalist +10% (was 8%), cheaper Second Thoughts, Warm Soup, Scholar, Heirloom and Old Sketches, and a new Bounty Hunter perk."
+    ],
+    "pt": [
+     "Mana por onda vencida 20 > 26.",
+     "Chefes finais: O Carcereiro 15000 > 13500 PV, Bocarra do Abismo 10285 > 8370, Arcebispo 6428 > 5400, Arconte 18000 > 16200, Coração do Pavor 27880 > 25090, O Primeiro Rascunho 46000 > 41400.",
+     "Midas: bônus de dano por ouro 25% > 30%, a cada 80 de ouro em vez de 100. Tilda: +5% por acúmulo (era 4%), limite 50% (era 40%). Isolde distorcida mais fácil.",
+     "Melhorias do Santuário: Muralhas Fortificadas +5 PV por nível (era 4) e um 4º nível, Poço de Mana +20 (era 15), Baú de Guerra +35 de ouro (era 30), Herborista +10% (era 8%), Segundas Ideias, Sopa Quente, Erudito, Herança e Rascunhos Velhos mais baratos, e a nova melhoria Caçador de Recompensas."
+    ]
+   },
+   {
+    "kind": "change",
+    "en": [
+     "Towers can no longer be bought with Essence: every locked tower is unlocked by an achievement.",
+     "Cog reworked: towers 15% cheaper (was 12%), spare parts every 5th tower, assembly line every 4th wave, interlocking +2% per tower type up to 16%.",
+     "Rude Doorbell: +6 mana and a speed boost when a wave starts. Old saves move into profile slot 1."
+    ],
+    "pt": [
+     "Torres não são mais compradas com Essência: toda torre trancada abre por conquista.",
+     "Cog refeito: torres 15% mais baratas (era 12%), peças sobressalentes a cada 5ª torre, linha de montagem a cada 4ª onda, encaixe +2% por tipo de torre até 16%.",
+     "Campainha Grosseira: +6 de mana e um impulso de velocidade quando a onda começa. Saves antigos vão para o espaço de perfil 1."
+    ]
+   },
+   {
+    "kind": "fix",
+    "en": [
+     "Clicking twisted Bram no longer crashes the game. The catapult's face is no longer cut off. Other cards on the reward screen stay clickable until you confirm."
+    ],
+    "pt": [
+     "Clicar em Bram distorcido não trava mais o jogo. O rosto da catapulta não está mais cortado. As outras cartas da tela de recompensa continuam clicáveis até você confirmar."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.2.1",
+  "date": "2026-12-17",
+  "title": {
+   "en": "Sharper text",
+   "pt": "Texto mais nítido"
+  },
+  "sections": [
+   {
+    "kind": "change",
+    "en": [
+     "Text at in-between window sizes (like 1.46x) is drawn at screen resolution with sharp edges, slightly heavier, with a one-pixel shadow."
+    ],
+    "pt": [
+     "Texto em tamanhos de janela intermediários (como 1,46x) é desenhado na resolução da tela com bordas nítidas, um pouco mais grosso, com uma sombra de um pixel."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.2.0",
+  "date": "2026-12-16",
+  "title": {
+   "en": "Alpha 3.2: paths, endings and Twice Cursed",
+   "pt": "Alpha 3.2: caminhos, finais e Twice Cursed"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "The game is now called Twice Cursed.",
+     "Isaac-style progression: act 4, the Crossroads with the Ascent and the Descent, the Bleeding Door, two key halves and the Margin, with Heaven, Hell, Lore and True endings.",
+     "20 new towers (some unlocked only by achievements), 5 new areas with their enemies and bosses, 8 new heroes, hidden achievements with hints.",
+     "Tower mastery: using a tower type earns XP and unlocks 3 skins per tower.",
+     "Carrier enemies that release others when they die, and warded enemies only one damage type can hurt.",
+     "Animated gambling events, an item pickup animation, clearing rocks with mana, flyers that weave toward the castle.",
+     "Dev mode, automatic updates that keep your saves, Import save, a menu on every in-run screen."
+    ],
+    "pt": [
+     "O jogo agora se chama Twice Cursed.",
+     "Progresso no estilo Isaac: ato 4, a Encruzilhada com a Subida e a Descida, a Porta que Sangra, duas metades de chave e a Margem, com os finais do Céu, Inferno, Lore e Verdadeiro.",
+     "20 torres novas (algumas só por conquista), 5 áreas novas com inimigos e chefes, 8 heróis novos, conquistas secretas com dicas.",
+     "Maestria de torre: usar um tipo de torre dá XP e desbloqueia 3 visuais por torre.",
+     "Inimigos que carregam outros e os soltam ao morrer, e inimigos protegidos que só um tipo de dano fere.",
+     "Eventos de aposta animados, animação ao ganhar item, quebrar pedras com mana, voadores que ondulam até o castelo.",
+     "Modo dev, atualização automática que mantém os saves, Importar save, menu em todas as telas da partida."
+    ]
+   },
+   {
+    "kind": "nerf",
+    "en": [
+     "Storm Caller range 4.5 > 2.9.",
+     "Prism: damage 6 > 3.4, range 2.8 > 2.6, ramp 0.03 > 0.02, ramp cap +120% > +60%; its final forms were halved.",
+     "At most 2 towers of the same type at once. More waves per battle and a harder game overall.",
+     "Rainbow Sticker +4% > +3% per colour; Midas gold bonus 8% > 4%; twisted Rowan 50% > 40%."
+    ],
+    "pt": [
+     "Alcance do Invocador de Tempestade 4,5 > 2,9.",
+     "Prisma: dano 6 > 3,4, alcance 2,8 > 2,6, aquecimento 0,03 > 0,02, limite +120% > +60%; as formas finais caíram pela metade.",
+     "No máximo 2 torres do mesmo tipo ao mesmo tempo. Mais ondas por batalha e um jogo mais difícil no geral.",
+     "Adesivo Arco-Íris +4% > +3% por cor; bônus de ouro de Midas 8% > 4%; Rowan distorcido 50% > 40%."
+    ]
+   },
+   {
+    "kind": "buff",
+    "en": [
+     "Twisted Morrow 28 > 44 HP, twisted Sylva 34 > 44 HP, twisted Midas 42 > 52 HP and 650 > 760 gold, twisted Mortis 4 > 6 charges, Nyx powers stronger (25% > 30%), Minimalist Manifesto works with 6 towers (was 7)."
+    ],
+    "pt": [
+     "Morrow distorcido 28 > 44 PV, Sylva distorcida 34 > 44 PV, Midas distorcido 42 > 52 PV e 650 > 760 de ouro, Mortis distorcido 4 > 6 cargas, poderes de Nyx mais fortes (25% > 30%), Manifesto Minimalista funciona com 6 torres (eram 7)."
+    ]
+   },
+   {
+    "kind": "fix",
+    "en": [
+     "Upgrading a tower to level 3 no longer crashes the game."
+    ],
+    "pt": [
+     "Melhorar uma torre para o nível 3 não trava mais o jogo."
+    ]
+   }
+  ]
+ },
+ {
+  "version": "3.0",
+  "date": "2026-11-30",
+  "title": {
+   "en": "Tower Rogue v3: the roguelike rework",
+   "pt": "Tower Rogue v3: a reforma roguelike"
+  },
+  "sections": [
+   {
+    "kind": "new",
+    "en": [
+     "Heroes with twisted versions and masteries, a random loadout before each run with rare cards, chained bosses that turn into other bosses, a run graph at the end, achievements that unlock content, Isaac-style pixel art, synthesized music and sound, Portuguese and English."
+    ],
+    "pt": [
+     "Heróis com versões distorcidas e maestrias, um conjunto inicial aleatório com cartas raras antes de cada partida, chefes que viram outros chefes, gráfico da partida no fim, conquistas que desbloqueiam conteúdo, pixel art no estilo Isaac, música e sons sintetizados, português e inglês."
+    ]
+   }
+  ]
+ }
+]

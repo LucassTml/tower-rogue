@@ -22,6 +22,15 @@ final class ScreenManager {
         }
     }
 
+    /** Shows a screen at once, without the cross-fade. */
+    void replace(Screen screen) {
+        current = screen;
+        next = null;
+        fade = 0;
+        direction = 0;
+        screen.enter();
+    }
+
     Screen current() {
         return current;
     }

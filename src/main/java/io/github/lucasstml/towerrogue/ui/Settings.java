@@ -44,6 +44,8 @@ public final class Settings {
     public boolean fullscreen;
     /** Look for a new version when the game starts. Installing one always takes a click. */
     public boolean checkUpdates = true;
+    /** Play the intro (ui/screens/IntroScreen) when the game starts. */
+    public boolean intro = true;
     /** Developer tools unlocked with the owner's password, see {@link #unlockDev(String)}. */
     public boolean dev;
     /** Dev panel look: size (0.4-1), opacity (0.25-1), top-left corner, and whether the game keeps running behind it. */
@@ -83,6 +85,7 @@ public final class Settings {
         pauseOnFocusLoss = o.getBool("pauseOnFocusLoss", pauseOnFocusLoss);
         fullscreen = o.getBool("fullscreen", fullscreen);
         checkUpdates = o.getBool("checkUpdates", checkUpdates);
+        intro = o.getBool("intro", intro);
         dev = o.getBool("dev", dev);
         devScale = Math.max(0.4, Math.min(1, o.getDouble("devScale", devScale)));
         devAlpha = Math.max(0.25, Math.min(1, o.getDouble("devAlpha", devAlpha)));
@@ -128,6 +131,7 @@ public final class Settings {
                 .put("pauseOnFocusLoss", pauseOnFocusLoss)
                 .put("fullscreen", fullscreen)
                 .put("checkUpdates", checkUpdates)
+                .put("intro", intro)
                 .put("dev", dev)
                 .put("devScale", devScale)
                 .put("devAlpha", devAlpha)

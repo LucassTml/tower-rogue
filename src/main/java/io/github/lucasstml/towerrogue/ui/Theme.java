@@ -45,9 +45,28 @@ public final class Theme {
     /** DejaVu Sans (free licence, fonts/DEJAVU-LICENSE.txt): smooth faces that stay sharp at any window size. */
     private static final Font SANS_FONT = load("dejavu_sans"), SANS_FONT_BOLD = load("dejavu_sans_bold");
     /** Text font choices in Settings, in order. */
-    public static final List<String> FONT_NAMES = List.of("Pixel (original)", "Pixel bold", "Clean", "Readable, large");
+    public static final List<String> FONT_NAMES = List.of("Pixel (original)", "Pixel bold", "Clean", "Readable, large",
+            "Pixel spaced", "Pixel italic", "Pixel terminal");
     public static final List<String> FONT_NOTES = List.of("The game's pixel letters", "Heavier pixel letters",
-            "Smooth, sharp at 1080p", "Bigger, more spaced letters");
+            "Smooth, sharp at 1080p", "Bigger, more spaced letters", "Pixel letters with more room",
+            "Slanted pixel letters", "Same-width letters, old monitor look");
+    /** Pixel variants (tools/art/font.py): regular small, bold small, regular body, bold body, per style 4-6. */
+    private static final Font[][] VARIANTS = {variant("spaced"), variant("italic"), variant("mono")};
+
+    private static Font[] variant(String suffix) {
+        return new Font[]{load("ink_small_" + suffix), load("ink_small_bold_" + suffix), load("ink_body_" + suffix), load("ink_body_bold_" + suffix)};
+    }
+
+    private static boolean smoothStyle(int s) {
+        return s == 2 || s == 3;
+    }
+
+    /** The pixel face for this slot in the chosen style (0 small, 1 small bold, 2 body, 3 body bold). */
+    private static Font face(int slot, Font original) {
+        if (fontStyle < 4) return original;
+        Font f = VARIANTS[fontStyle - 4][slot];
+        return f != null ? f : original;
+    }
     private static int fontStyle;
     private static final Map<Integer, Font> CACHE = new HashMap<>();
     private static final Map<Float, Map<Font, Font>> RESIZED = new HashMap<>();
@@ -90,7 +109,7 @@ public final class Theme {
     /** Switches every text to one of {@link #FONT_NAMES}; titles keep the pixel slab in every style. */
     public static synchronized void useFont(int style) {
         style = Math.max(0, Math.min(FONT_NAMES.size() - 1, style));
-        if (style >= 2 && SANS_FONT == null) style = 0;
+        if (smoothStyle(style) && SANS_FONT == null) style = 0;
         if (style == fontStyle) return;
         fontStyle = style;
         CACHE.clear();
@@ -107,16 +126,16 @@ public final class Theme {
     }
 
     public static Font font(int size) {
-        if (fontStyle >= 2) return CACHE.computeIfAbsent(size * 4, x -> smooth(false, size));
+        if (smoothStyle(fontStyle)) return CACHE.computeIfAbsent(size * 4, x -> smooth(false, size));
         if (fontStyle == 1) return bold(size);
-        Font f = size <= 11 ? SMALL : size <= 18 ? BODY : size <= 22 ? SMALL : size <= 31 ? BODY : SMALL;
+        Font f = size <= 11 ? face(0, SMALL) : size <= 18 ? face(2, BODY) : size <= 22 ? face(0, SMALL) : size <= 31 ? face(2, BODY) : face(0, SMALL);
         int k = size <= 18 ? 1 : size <= 31 ? 2 : Math.max(3, Math.round(size * 0.714f / 7));
         return get(f, SANS, Font.PLAIN, size, k, 0);
     }
 
     public static Font bold(int size) {
-        if (fontStyle >= 2) return CACHE.computeIfAbsent(size * 4 + 1, x -> smooth(true, size));
-        Font f = size <= 11 ? SMALL_BOLD : size <= 15 ? BODY_BOLD : size <= 22 ? SLAB : size <= 30 ? BODY_BOLD : SLAB;
+        if (smoothStyle(fontStyle)) return CACHE.computeIfAbsent(size * 4 + 1, x -> smooth(true, size));
+        Font f = size <= 11 ? face(1, SMALL_BOLD) : size <= 15 ? face(3, BODY_BOLD) : size <= 22 ? SLAB : size <= 30 ? face(3, BODY_BOLD) : SLAB;
         int k = size <= 22 ? 1 : size <= 30 ? 2 : Math.max(2, Math.round(size * 0.7f / 12));
         return get(f, SANS, Font.BOLD, size, k, 1);
     }

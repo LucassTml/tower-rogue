@@ -104,6 +104,7 @@ public final class GameApp {
         app.applyVolumes();
         app.updater.start(app.settings.checkUpdates);
         Audio.start();
+        if (app.settings.intro) app.playIntro();
         Thread loop = new Thread(this::loop, "game-loop");
         loop.setDaemon(false);
         loop.start();

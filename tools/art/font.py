@@ -650,6 +650,44 @@ def build(file, family, glyphs, bold, ascent, descent, space, x_height, cap):
     fb.save(os.path.join(OUT_DIR, file + ".ttf"))
 
 
+def bolden(glyphs, exceptions, x_height):
+    """The bold rule of build() applied ahead of time, so a bold face can be leant afterwards."""
+    out = {}
+    for ch, (ink, w) in glyphs.items():
+        if ch in exceptions:
+            out[ch] = grid(exceptions[ch])
+            continue
+        top = max(y for _, y in glyphs[COMPOSED[ch][0]][0]) if ch in COMPOSED else 99
+        out[ch] = (ink | {(x + 1, y) for x, y in ink if y <= top}, w + 1)
+    return out
+
+
+def spaced(glyphs, extra=1):
+    """Same letters, one more pixel between them: easier to read, still pixel art."""
+    return {ch: (ink, w + extra) for ch, (ink, w) in glyphs.items()}
+
+
+def italic(glyphs):
+    """Leans every glyph one pixel per four rows (descenders lean back), like a slanted pixel hand."""
+    out = {}
+    for ch, (ink, w) in glyphs.items():
+        moved = {(x + (y + 2) // 4, y) for x, y in ink}
+        shift = -min([0] + [x for x, _ in moved])
+        moved = {(x + shift, y) for x, y in moved}
+        out[ch] = (moved, max(w + 1, max([0] + [x + 1 for x, _ in moved])))
+    return out
+
+
+def mono(glyphs):
+    """Every glyph in a cell of the same width, centred: an old terminal look."""
+    cell = max(w for ch, (ink, w) in glyphs.items() if ch.isalnum())
+    out = {}
+    for ch, (ink, w) in glyphs.items():
+        dx = max(0, (cell - w) // 2)
+        out[ch] = ({(x + dx, y) for x, y in ink}, max(cell, w))
+    return out
+
+
 def main():
     small = compose(stretch(SMALL, 5, 7, SMALL_FIX), "small", 6)
     body = compose(BODY, "body", 7)
@@ -660,6 +698,14 @@ def main():
     build("ink_body", "Rogue Ink", body, None, 12, 3, 4, 7, 9)
     build("ink_body_bold", "Rogue Ink Bold", body, BOLD_BODY, 12, 3, 4, 7, 9)
     build("ink_title", "Rogue Slab", title, None, 16, 4, 4, 9, 12)
+    # Variants for the "Text font" setting, made from the same designs so they keep the look.
+    for suffix, fam, fn in (("spaced", "Spaced", spaced), ("italic", "Italic", italic), ("mono", "Mono", mono)):
+        build("ink_small_" + suffix, "Rogue Ink Small " + fam, fn(small), None, 10, 2, 3, 6, 8)
+        build("ink_small_bold_" + suffix, "Rogue Ink Small Bold " + fam, fn(small), None if fn is italic else bold_small, 10, 2, 3, 6, 8) \
+            if fn is not italic else build("ink_small_bold_" + suffix, "Rogue Ink Small Bold " + fam, italic(bolden(small, bold_small, 6)), None, 10, 2, 3, 6, 8)
+        build("ink_body_" + suffix, "Rogue Ink " + fam, fn(body), None, 12, 3, 4, 7, 9)
+        build("ink_body_bold_" + suffix, "Rogue Ink Bold " + fam, fn(body), BOLD_BODY, 12, 3, 4, 7, 9) \
+            if fn is not italic else build("ink_body_bold_" + suffix, "Rogue Ink Bold " + fam, italic(bolden(body, BOLD_BODY, 7)), None, 12, 3, 4, 7, 9)
 
 
 if __name__ == "__main__":

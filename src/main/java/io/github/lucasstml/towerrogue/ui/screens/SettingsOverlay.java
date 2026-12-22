@@ -67,6 +67,7 @@ public final class SettingsOverlay {
         s.autoWaves = toggle(g, ui, y += ROW, "Auto-start waves", "Call the next wave by itself", s.autoWaves);
         s.pauseOnFocusLoss = toggle(g, ui, y += ROW, "Pause in background", "Pause when the window loses focus", s.pauseOnFocusLoss);
         s.fullscreen = toggle(g, ui, y += ROW, "Start in fullscreen", "F11 switches at any time", s.fullscreen);
+        s.intro = intro(g, ui, y += ROW, app, s.intro);
         s.checkUpdates = updates(g, ui, y += ROW, app.updater, s.checkUpdates);
         importSave(g, ui, y += ROW, app);
         developer(g, ui, y + ROW, app);
@@ -120,6 +121,19 @@ public final class SettingsOverlay {
             return null;
         }
         return out[0];
+    }
+
+    /** "Play intro at start" on or off, and a button to watch it now (closes the dialog). */
+    private boolean intro(Graphics2D g, Ui ui, double y, App app, boolean on) {
+        boolean next = toggle(g, ui, y, "Play intro at start", "Space skips it at any time", on);
+        boolean fromMenu = app.screenShown() instanceof MainMenuScreen; // never in the middle of a run
+        if (ui.button("Watch", X + W - 254, y + 4, 100, 32, fromMenu, Ui.Style.GHOST)) {
+            open = false;
+            app.settings.intro = next;
+            app.settingsChanged();
+            app.playIntro();
+        }
+        return next;
     }
 
     private static boolean toggle(Graphics2D g, Ui ui, double y, String name, String hint, boolean on) {
