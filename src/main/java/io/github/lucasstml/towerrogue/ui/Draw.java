@@ -263,8 +263,14 @@ public final class Draw {
         AffineTransform t = g.getTransform();
         double sc = t.getScaleX(), px = sc * f.getSize2D() / 16;
         if (!Theme.pixel(f) || t.getShearX() != 0 || t.getShearY() != 0 || t.getScaleY() != sc || px < 0.95) {
+            // Smooth faces: antialiased with fractional metrics, so they stay sharp at any window size.
+            Object oldAa = g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING), oldFm = g.getRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             g.setFont(f);
             g.drawString(s, (float) x, (float) y);
+            if (oldAa != null) g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, oldAa);
+            if (oldFm != null) g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, oldFm);
             return;
         }
         Font use = f;

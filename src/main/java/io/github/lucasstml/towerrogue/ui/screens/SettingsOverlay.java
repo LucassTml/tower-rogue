@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Settings dialog, opened with {@link App#openSettings()} above any screen. */
 public final class SettingsOverlay {
-    private static final double X = 330, W = 620, Y = 12, H = 696, ROW = 38;
+    private static final double X = 330, W = 620, Y = 12, H = 696, ROW = 36;
 
     private boolean open;
     private final StringBuilder password = new StringBuilder();
@@ -50,6 +50,8 @@ public final class SettingsOverlay {
         double y = Y + 62;
         s.language = language(g, ui, y, s.language);
         Lang.use(s.language);
+        s.font = font(g, ui, y += ROW, s.font);
+        Theme.useFont(s.font);
         s.music = slider(g, ui, y += ROW, "Music", "M silences everything", s.music);
         double before = s.sounds;
         s.sounds = slider(g, ui, y += ROW, "Sound effects", "Battle, menus and jingles", s.sounds);
@@ -221,6 +223,16 @@ public final class SettingsOverlay {
             if (ui.button(Lang.NAMES.get(i), x, y + 4, 106, 32, true, on ? Ui.Style.PRIMARY : Ui.Style.GHOST)) code = Lang.CODES.get(i);
         }
         return code;
+    }
+
+    /** Text font: arrows step through the choices, the name is written in that font. */
+    private static int font(Graphics2D g, Ui ui, double y, int v) {
+        label(g, y, "Text font", Theme.FONT_NOTES.get(v));
+        double right = X + W - 44, bx = right - 268;
+        if (ui.button("<", bx, y + 4, 32, 28, true, Ui.Style.GHOST)) v = (v + Theme.FONT_NAMES.size() - 1) % Theme.FONT_NAMES.size();
+        if (ui.button(">", right - 32, y + 4, 32, 28, true, Ui.Style.GHOST)) v = (v + 1) % Theme.FONT_NAMES.size();
+        Draw.textCentered(g, Theme.FONT_NAMES.get(v), (bx + 32 + right - 32) / 2, y + 18, Theme.bold(14), Theme.GOLD);
+        return v;
     }
 
     private static int speed(Graphics2D g, Ui ui, double y, int v, boolean fast, int wins) {

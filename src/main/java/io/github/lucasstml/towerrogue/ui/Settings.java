@@ -21,6 +21,8 @@ public final class Settings {
 
     /** One of {@link Lang#CODES}; starts as the system language. */
     public String language = Lang.systemDefault();
+    /** Text font, an index into {@link Theme#FONT_NAMES}. */
+    public int font;
     /** Volumes, 0 (off) to 1. */
     public double music = 0.6;
     public double sounds = 0.8;
@@ -69,6 +71,7 @@ public final class Settings {
         damageNumbers = o.getBool("damageNumbers", damageNumbers);
         String l = o.getString("language", language);
         if (Lang.CODES.contains(l)) language = l;
+        font = Math.max(0, Math.min(Theme.FONT_NAMES.size() - 1, o.getInt("font", font)));
         music = clamp(o.getDouble("music", music));
         sounds = clamp(o.getDouble("sounds", sounds));
         muteInBackground = o.getBool("muteInBackground", muteInBackground);
@@ -113,6 +116,7 @@ public final class Settings {
         JsonObject o = new JsonObject()
                 .put("damageNumbers", damageNumbers)
                 .put("language", language)
+                .put("font", font)
                 .put("music", music)
                 .put("sounds", sounds)
                 .put("muteInBackground", muteInBackground)

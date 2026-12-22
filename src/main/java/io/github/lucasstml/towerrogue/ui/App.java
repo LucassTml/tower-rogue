@@ -87,6 +87,8 @@ public final class App {
         this.popups = new AchievementPopups(content);
         this.updater = new Updater(saves.directory());
         Lang.use(settings.language);
+        if (Integer.getInteger("shot.font") != null) settings.font = Integer.getInteger("shot.font"); // screenshots of each font
+        Theme.useFont(settings.font);
         screens.set(new MainMenuScreen(this));
     }
 

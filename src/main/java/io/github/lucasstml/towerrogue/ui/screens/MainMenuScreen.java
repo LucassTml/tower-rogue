@@ -45,7 +45,10 @@ public final class MainMenuScreen implements Screen {
     public void render(Graphics2D g, Ui ui, double frameDt) {
         app.textInputActive = false;
         Widgets.background(g, time, Theme.GOLD);
-        if (backdrop != null) backdrop.render(g);
+        if (backdrop != null) {
+            backdrop.interact(ui.in, slots.modal());
+            backdrop.render(g);
+        }
 
         boolean modal = slots.modal();
         ui.setBlocked(modal);
@@ -90,7 +93,7 @@ public final class MainMenuScreen implements Screen {
             int open = Math.min(p.maxDifficulty, app.content.balance().maxDifficulty());
             if (open > 0) Draw.text(g, "Hardest open: " + DifficultyBar.name(app, open), 24, 106, Theme.font(13), DifficultyBar.color(open));
         }
-        Draw.textRight(g, "Alpha v" + Version.current().shortLabel(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
+        Draw.textRight(g, "Alpha v" + Version.current().label(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
         update(g, ui);
         ui.setBlocked(false);
         slots.renderDialog(g, ui);
@@ -99,7 +102,7 @@ public final class MainMenuScreen implements Screen {
     /** The new version, if there is one. Nothing is fetched or installed without a click here. */
     private void update(Graphics2D g, Ui ui) {
         Updater.Status u = app.updater.status();
-        double w = 300, x = 1260 - w, y = 44;
+        double w = 300, x = 1268 - w, y = 590;
         String line = u.text();
         switch (u.state()) {
             case AVAILABLE -> {
@@ -121,7 +124,10 @@ public final class MainMenuScreen implements Screen {
                 }
                 if (line == null) line = "Or play on: it is installed when you close the game.";
             }
-            case IDLE, CURRENT -> y -= 48;
+            case IDLE, CURRENT -> {
+                if (line != null) Draw.textRight(g, line, 1268, 688, Theme.font(13), Theme.TEXT_FAINT);
+                return;
+            }
             case OFF, CHECKING, UNKNOWN -> {
                 return;
             }
@@ -129,7 +135,7 @@ public final class MainMenuScreen implements Screen {
         if (line == null) return;
         y += 58;
         for (String part : Draw.wrap(g, line, Theme.font(13), w)) {
-            Draw.textRight(g, part, 1260, y, Theme.font(13), Theme.TEXT_DIM);
+            Draw.textRight(g, part, 1268, y, Theme.font(13), Theme.TEXT_DIM);
             y += 18;
         }
     }

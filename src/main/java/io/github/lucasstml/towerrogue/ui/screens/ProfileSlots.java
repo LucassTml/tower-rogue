@@ -132,14 +132,31 @@ final class ProfileSlots {
         double s = BS * pop, x = BX + (BS - s) / 2, y = BY + (BS - s) / 2;
         Draw.fillRound(g, x, y, s, s, 10, shown ? new Color(0x48352B) : new Color(0, 0, 0, hover ? 170 : 120));
         Draw.strokeRound(g, x + 0.5, y + 0.5, s - 1, s - 1, 10, shown || hover ? Theme.GOLD : Theme.BORDER_LIGHT, 2);
-        Color c = shown || hover ? Theme.GOLD : Theme.TEXT_DIM;
-        double cx = x + s / 2 - 4, u = s / 13;
-        // head and shoulders on a 2px-like grid
-        g.setColor(c);
-        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 2 * u, y + 2.5 * u, 4 * u, 4 * u));
-        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 4 * u, y + 7.5 * u, 8 * u, 3.5 * u));
-        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 3 * u, y + 6.8 * u, 6 * u, 1 * u));
-        Draw.textCentered(g, String.valueOf(app.saves.slot()), x + s - 11, y + s - 10, Theme.bold(16), Theme.TEXT);
+        Color c = shown || hover ? Theme.GOLD : Theme.TEXT_DIM, dark = Theme.shade(c, 0.55), light = Theme.shade(c, 1.25);
+        // a little pixel bust: round head, neck, rounded shoulders; one shade darker on the right, a highlight top-left
+        String[] bust = {
+                "...####...",
+                "..######..",
+                "..######..",
+                "..######..",
+                "...####...",
+                "....##....",
+                ".########.",
+                "##########",
+                "##########",
+        };
+        double u = Math.round(s / 15.0), bw = 10 * u, ox = Math.round(x + (s - bw) / 2 - u), oy = Math.round(y + s * 0.2);
+        for (int r = 0; r < bust.length; r++) {
+            for (int col = 0; col < bust[r].length(); col++) {
+                if (bust[r].charAt(col) != '#') continue;
+                Color px = col >= 6 || (r >= 7 && col >= 7) ? dark : c;
+                if ((r == 1 && col == 3) || (r == 2 && col == 3) || (r == 6 && col == 2)) px = light;
+                Pix.box(g, ox + col * u, oy + r * u, u, u, px);
+            }
+        }
+        Pix.box(g, x + s - 19, y + s - 19, 16, 16, new Color(0x1E1418));
+        Pix.box(g, x + s - 19, y + s - 19, 16, 2, shown || hover ? Theme.GOLD : Theme.BORDER_LIGHT);
+        Draw.textCentered(g, String.valueOf(app.saves.slot()), x + s - 11, y + s - 11, Theme.bold(12), Theme.TEXT);
         if (hover && !shown) {
             String name = label(app.profile, app.saves.slot());
             Draw.textRight(g, name, BX - 8, BY + BS / 2 + 5, Theme.bold(14), Theme.GOLD);

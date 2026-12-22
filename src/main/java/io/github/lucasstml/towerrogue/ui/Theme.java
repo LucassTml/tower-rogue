@@ -8,6 +8,7 @@ import java.awt.font.TextAttribute;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -41,6 +42,13 @@ public final class Theme {
     /** Pixel designs (tools/art/font.py), all drawn on a 16-pixel em so size 16·k is crisp. Null when missing. */
     private static final Font SMALL = load("ink_small"), SMALL_BOLD = load("ink_small_bold"),
             BODY = load("ink_body"), BODY_BOLD = load("ink_body_bold"), SLAB = load("ink_title");
+    /** DejaVu Sans (free licence, fonts/DEJAVU-LICENSE.txt): smooth faces that stay sharp at any window size. */
+    private static final Font SANS_FONT = load("dejavu_sans"), SANS_FONT_BOLD = load("dejavu_sans_bold");
+    /** Text font choices in Settings, in order. */
+    public static final List<String> FONT_NAMES = List.of("Pixel (original)", "Pixel bold", "Clean", "Readable, large");
+    public static final List<String> FONT_NOTES = List.of("The game's pixel letters", "Heavier pixel letters",
+            "Smooth, sharp at 1080p", "Bigger, more spaced letters");
+    private static int fontStyle;
     private static final Map<Integer, Font> CACHE = new HashMap<>();
     private static final Map<Float, Map<Font, Font>> RESIZED = new HashMap<>();
 
@@ -75,13 +83,39 @@ public final class Theme {
         return f.isBold() || n.contains("bold") || n.contains("title");
     }
 
+    public static int fontStyle() {
+        return fontStyle;
+    }
+
+    /** Switches every text to one of {@link #FONT_NAMES}; titles keep the pixel slab in every style. */
+    public static synchronized void useFont(int style) {
+        style = Math.max(0, Math.min(FONT_NAMES.size() - 1, style));
+        if (style >= 2 && SANS_FONT == null) style = 0;
+        if (style == fontStyle) return;
+        fontStyle = style;
+        CACHE.clear();
+    }
+
+    private static Font smooth(boolean bold, int size) {
+        boolean big = fontStyle == 3;
+        float sz = size * (big ? 1.0f : 0.92f);
+        Map<TextAttribute, Object> a = new HashMap<>();
+        a.put(TextAttribute.SIZE, sz);
+        a.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
+        if (big) a.put(TextAttribute.TRACKING, 0.035f);
+        return (bold && SANS_FONT_BOLD != null ? SANS_FONT_BOLD : SANS_FONT).deriveFont(a);
+    }
+
     public static Font font(int size) {
+        if (fontStyle >= 2) return CACHE.computeIfAbsent(size * 4, x -> smooth(false, size));
+        if (fontStyle == 1) return bold(size);
         Font f = size <= 11 ? SMALL : size <= 18 ? BODY : size <= 22 ? SMALL : size <= 31 ? BODY : SMALL;
         int k = size <= 18 ? 1 : size <= 31 ? 2 : Math.max(3, Math.round(size * 0.714f / 7));
         return get(f, SANS, Font.PLAIN, size, k, 0);
     }
 
     public static Font bold(int size) {
+        if (fontStyle >= 2) return CACHE.computeIfAbsent(size * 4 + 1, x -> smooth(true, size));
         Font f = size <= 11 ? SMALL_BOLD : size <= 15 ? BODY_BOLD : size <= 22 ? SLAB : size <= 30 ? BODY_BOLD : SLAB;
         int k = size <= 22 ? 1 : size <= 30 ? 2 : Math.max(2, Math.round(size * 0.7f / 12));
         return get(f, SANS, Font.BOLD, size, k, 1);

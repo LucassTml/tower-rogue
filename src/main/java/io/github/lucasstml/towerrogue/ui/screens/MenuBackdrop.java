@@ -10,6 +10,10 @@ import io.github.lucasstml.towerrogue.ui.Particles;
 import io.github.lucasstml.towerrogue.ui.Theme;
 import io.github.lucasstml.towerrogue.ui.pixel.Sprites;
 
+import io.github.lucasstml.towerrogue.audio.Audio;
+import io.github.lucasstml.towerrogue.audio.Sfx;
+import io.github.lucasstml.towerrogue.ui.Input;
+import io.github.lucasstml.towerrogue.ui.Draw;
 import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
@@ -27,6 +31,9 @@ final class MenuBackdrop {
         EnemyDef def;
         double x;
         double hp = 6;
+        /** Height above its road (picked up or falling), vertical and sideways speed while airborne. */
+        double lift, vy, vx;
+        boolean held;
     }
 
     private static final class Shot {
@@ -35,8 +42,29 @@ final class MenuBackdrop {
         TowerDef tower;
     }
 
-    private record Post(TowerDef def, double x) {
+    /** A tower on the hill; the player may pick it up and drop it somewhere else. */
+    private static final class Post {
+        final TowerDef def;
+        double x, lift, vy;
+        boolean held;
+
+        Post(TowerDef def, double x) {
+            this.def = def;
+            this.x = x;
+        }
+
+        TowerDef def() {
+            return def;
+        }
+
+        double x() {
+            return x;
+        }
     }
+
+    private Walker heldWalker;
+    private Post heldPost;
+    private double grabDx, grabDy, lastMx, throwVx, heroHop;
 
     private final App app;
     private final Random rnd;
@@ -78,7 +106,45 @@ final class MenuBackdrop {
             w.x = -40;
             walkers.add(w);
         }
+        heroHop = Math.max(0, heroHop - dt);
+        for (Post p : posts) {
+            if (p.held || (p.lift <= 0 && p.vy == 0)) continue;
+            p.vy -= 1500 * dt;
+            p.lift += p.vy * dt;
+            if (p.lift <= 0) {
+                p.lift = 0;
+                if (p.vy < -260) {
+                    p.vy = -p.vy * 0.3;
+                    fx.burst(p.x, GRASS + 50, Theme.rgb(biome.theme().grass()), 10, 90, 3, 0.4);
+                    Audio.play(Sfx.BUILD);
+                } else {
+                    p.vy = 0;
+                }
+            }
+        }
         for (Walker w : walkers) {
+            if (w.held) continue;
+            if (w.lift > 0 || w.vy != 0) {
+                w.vy -= 1500 * dt;
+                w.lift += w.vy * dt;
+                w.x += w.vx * dt;
+                w.vx *= Math.pow(0.4, dt);
+                if (w.lift <= 0) {
+                    w.lift = 0;
+                    if (w.vy < -900) { // dropped from high up: splat
+                        w.hp = 0;
+                        puff(w);
+                        Audio.play(Sfx.DEATH);
+                    } else if (w.vy < -220) {
+                        w.vy = -w.vy * 0.35;
+                        Audio.play(Sfx.HIT);
+                    } else {
+                        w.vy = 0;
+                        w.vx = 0;
+                    }
+                }
+                continue;
+            }
             w.x += dt * (34 + 26 * Math.min(2, w.def.speed()));
             if (w.x > GATE - 20) {
                 w.hp = 0;
@@ -90,6 +156,7 @@ final class MenuBackdrop {
             AttackKind kind = posts.get(i).def().kind();
             if (reload[i] > 0 || kind == AttackKind.SUPPORT || kind == AttackKind.GENERATOR) continue;
             Walker best = null;
+            if (posts.get(i).held || posts.get(i).lift > 0) continue;
             for (Walker w : walkers) {
                 double d = Math.abs(w.x - posts.get(i).x());
                 if (w.x > 20 && d < 170 && (best == null || d < Math.abs(best.x - posts.get(i).x()))) best = w;
@@ -98,7 +165,7 @@ final class MenuBackdrop {
             reload[i] = 1.8 + rnd.nextDouble() * 1.4;
             Shot s = new Shot();
             s.x = posts.get(i).x();
-            s.y = GRASS + 14;
+            s.y = GRASS + 14 - posts.get(i).lift;
             s.target = best;
             s.tower = posts.get(i).def();
             shots.add(s);
@@ -107,11 +174,78 @@ final class MenuBackdrop {
             s.t += dt / 0.35;
             if (s.t < 1) continue;
             s.target.hp--;
-            fx.burst(s.target.x, feet(s.target) - 20, Theme.rgb(s.tower.color()), 6, 90, 2.5, 0.35);
+            fx.burst(s.target.x, feet(s.target) - 20 - s.target.lift, Theme.rgb(s.tower.color()), 6, 90, 2.5, 0.35);
             if (s.target.hp == 0) puff(s.target);
         }
         shots.removeIf(s -> s.t >= 1);
-        walkers.removeIf(w -> w.hp <= 0);
+        walkers.removeIf(w -> w.hp <= 0 && !w.held);
+        if (heldWalker != null && heldWalker.hp <= 0) heldWalker = null;
+    }
+
+    /** A little toy: enemies and towers can be picked up, carried and thrown; the hero hops when clicked. */
+    void interact(Input in, boolean blocked) {
+        double mx = in.mx, my = in.my;
+        double step = mx - lastMx;
+        lastMx = mx;
+        throwVx = throwVx * 0.6 + step * 60 * 0.4;
+        if (heldWalker != null) {
+            Walker w = heldWalker;
+            if (in.leftDown && mx > -500) {
+                w.x = Math.max(-20, Math.min(GATE - 40, mx + grabDx));
+                w.lift = Math.max(0, feet(w) - 24 - (my + grabDy));
+            } else {
+                w.held = false;
+                w.vy = 0;
+                w.vx = Math.max(-900, Math.min(900, throwVx));
+                heldWalker = null;
+            }
+            return;
+        }
+        if (heldPost != null) {
+            Post p = heldPost;
+            if (in.leftDown && mx > -500) {
+                p.x = Math.max(30, Math.min(GATE - 70, mx + grabDx));
+                p.lift = Math.max(0, GRASS + 20 - (my + grabDy));
+            } else {
+                p.held = false;
+                p.vy = 0;
+                heldPost = null;
+            }
+            return;
+        }
+        if (blocked || !in.clicked()) return;
+        for (int i = walkers.size() - 1; i >= 0; i--) {
+            Walker w = walkers.get(i);
+            double cy = feet(w) - 24 - w.lift;
+            if (Math.abs(mx - w.x) < 26 && Math.abs(my - cy) < 28) {
+                in.consumeClick();
+                heldWalker = w;
+                w.held = true;
+                w.vx = w.vy = 0;
+                grabDx = w.x - mx;
+                grabDy = cy - my;
+                Audio.play(Sfx.GAMBLE_CHEW);
+                return;
+            }
+        }
+        for (Post p : posts) {
+            double cy = GRASS + 20 - p.lift;
+            if (Math.abs(mx - p.x) < 30 && Math.abs(my - cy) < 36) {
+                in.consumeClick();
+                heldPost = p;
+                p.held = true;
+                p.vy = 0;
+                grabDx = p.x - mx;
+                grabDy = cy - my;
+                Audio.play(Sfx.CLICK);
+                return;
+            }
+        }
+        if (Math.abs(mx - (GATE - 34)) < 30 && Math.abs(my - (ROAD + 34)) < 34) {
+            in.consumeClick();
+            heroHop = 0.45;
+            Audio.play(Sfx.BLINK);
+        }
     }
 
     private void puff(Walker w) {
@@ -155,16 +289,20 @@ final class MenuBackdrop {
         }
         Pix.sprite(g, "tiles/castle", 48, GATE + 44, ROAD - 8, 144, time, false, false);
         for (int i = 0; i < posts.size(); i++) {
-            Pix.tower(g, posts.get(i).def(), posts.get(i).x(), GRASS + 20 - (reload[i] > 1.7 ? 2 : 0), 80, time + i * 0.37, false);
+            Post p = posts.get(i);
+            if (p.lift > 4) Draw.circle(g, p.x, GRASS + 52, Math.max(6, 22 - p.lift * 0.05), new Color(0, 0, 0, 70));
+            Pix.tower(g, p.def(), p.x(), GRASS + 20 - p.lift - (reload[i] > 1.7 ? 2 : 0), 80, time + i * 0.37, false);
         }
         for (Walker w : walkers) {
             double bob = w.def.flying() ? Math.sin(time * 4 + w.x * 0.02) * 4 : 0;
-            Pix.enemy(g, w.def, w.x, feet(w) - 24 + bob, 48, time * 1.4 + w.hp, false, false);
+            if (w.lift > 4) Draw.circle(g, w.x, feet(w) - 2, Math.max(5, 16 - w.lift * 0.04), new Color(0, 0, 0, 70));
+            double wig = w.held ? Math.sin(time * 30) * 3 : 0;
+            Pix.enemy(g, w.def, w.x + wig, feet(w) - 24 + bob - w.lift, 48, time * 1.4 + w.hp, false, false);
         }
         app.content.characters().stream().filter(c -> c.id().equals(app.profile.lastCharacter)).findFirst()
-                .ifPresent(c -> Pix.hero(g, c, GATE - 34, ROAD + 34, 64, time, false));
+                .ifPresent(c -> Pix.hero(g, c, GATE - 34, ROAD + 34 - Math.sin(Math.PI * heroHop / 0.45) * 30, 64, time, false));
         for (Shot s : shots) {
-            double tx = s.target.x, ty = feet(s.target) - 22, x = s.x + (tx - s.x) * s.t, y = s.y + (ty - s.y) * s.t - Math.sin(s.t * Math.PI) * 18;
+            double tx = s.target.x, ty = feet(s.target) - 22 - s.target.lift, x = s.x + (tx - s.x) * s.t, y = s.y + (ty - s.y) * s.t - Math.sin(s.t * Math.PI) * 18;
             if (!Pix.sprite(g, "projectiles/" + s.tower.id(), 12, x, y, 24, time, false, tx < s.x)) {
                 Pix.box(g, x - 4, y - 4, 8, 8, Theme.rgb(s.tower.color()));
             }
