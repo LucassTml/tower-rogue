@@ -529,7 +529,10 @@ public final class RunController {
             case POWER -> gainPower(o.id);
             case UPGRADE_TOWER -> {
                 Blueprint b = run.blueprint(o.id);
-                if (b != null && b.canUpgrade()) b.tier++;
+                if (b != null && b.canUpgrade()) {
+                    b.tier++;
+                    noteUpgrade(b);
+                }
             }
             case RELIC -> gainRelic(o.id);
             case GOLD -> changeGold(o.amount);
@@ -596,6 +599,7 @@ public final class RunController {
         if (run.gold < s.forgePrice) return false;
         spend(s.forgePrice);
         b.tier++;
+        noteUpgrade(b);
         run.forgeUses++;
         s.forgeUsed = true;
         changed();
@@ -653,6 +657,11 @@ public final class RunController {
     /** Relics and powers gained since the UI last looked, for the pickup moment; the UI empties it. Not saved. */
     public List<String> gained() {
         return gained;
+    }
+
+    /** A blueprint went up a tier: the UI shows it as "upgrade:towerId:newTier" in the pickup moment. */
+    void noteUpgrade(Blueprint b) {
+        gained.add("upgrade:" + b.towerId + ":" + b.tier);
     }
 
     /** Gambles of the last event choice that the player has not seen yet; the screen empties it. Not saved. */
@@ -950,6 +959,7 @@ public final class RunController {
         if (up.isEmpty()) return null;
         Blueprint b = run.eventRng.pick(up);
         b.tier++;
+        noteUpgrade(b);
         return b;
     }
 

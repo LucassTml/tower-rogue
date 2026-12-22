@@ -3444,3 +3444,13 @@ Wound tight and getting tighter. Towers attack 5% faster each wave of a battle (
 Mainspring: +8 mana every wave. = Mola real: +8 de mana a cada onda.
 Interlocking: +2% damage for every different kind of tower standing (max 16%). = Encaixe: +2% de dano para cada tipo diferente de torre em pé (máx. 16%).
 +1% damage per missing HP = +1% de dano por PV perdido
+Mixes first, asks never. Poison stacks 3 higher, poisoned enemies burst into a toxic cloud when they die, and every event gamble is 8% likelier to go well. = Mistura primeiro, pergunta nunca. Veneno acumula 3 a mais, inimigos envenenados viram uma nuvem tóxica ao morrer e toda aposta de evento tem 8% mais chance de dar certo.
+Size = Tamanho
+Opacity = Opacidade
+Game live = Jogo ativo
+Game paused = Jogo pausado
+Game behind the panel = Jogo atrás do painel
+Live: the game keeps running and takes clicks outside the panel. = Ativo: o jogo continua rodando e recebe cliques fora do painel.
+Drag the panel by its title. Small + live + see-through works like an overlay. = Arraste o painel pelo título. Pequeno + ativo + transparente funciona como sobreposição.
+Blueprint upgraded = Projeto melhorado
+Upgrading... = Melhorando...

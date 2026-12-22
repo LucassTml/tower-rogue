@@ -1,5 +1,7 @@
 package io.github.lucasstml.towerrogue.ui;
 
+import io.github.lucasstml.towerrogue.ui.debug.DevPanel;
+
 import io.github.lucasstml.towerrogue.run.RunPhase;
 import io.github.lucasstml.towerrogue.audio.Sfx;
 import io.github.lucasstml.towerrogue.audio.Audio;
@@ -58,7 +60,7 @@ public final class App {
     private final Ui ui;
     private final HelpOverlay help = new HelpOverlay();
     private final SettingsOverlay settingsOverlay = new SettingsOverlay();
-    private final io.github.lucasstml.towerrogue.ui.debug.DevPanel devPanel = new io.github.lucasstml.towerrogue.ui.debug.DevPanel();
+    private final DevPanel devPanel = new DevPanel();
     private RunController run;
     private boolean runRecorded;
     /** Toggled with M, not stored. */
@@ -294,7 +296,7 @@ public final class App {
 
     void update(double dt) {
         time += dt;
-        if (crash == null && !help.isOpen() && !settingsOverlay.isOpen() && !devPanel.isOpen()) screens.update(dt);
+        if (crash == null && !help.isOpen() && !settingsOverlay.isOpen() && (!devPanel.isOpen() || DevPanel.live(this))) screens.update(dt);
     }
 
     // ================================================================== developer tools
@@ -382,6 +384,8 @@ public final class App {
             input.clearKeys();
         }
         boolean devOpen = devPanel.isOpen();
+        // A live dev panel lets the game below take the mouse and keys wherever the panel is not.
+        boolean devBlocks = devOpen && (!DevPanel.live(this) || DevPanel.covers(this, input.mx, input.my) || textInputActive);
         boolean settingsOpen = settingsOverlay.isOpen();
         if (!textInputActive && !settingsOpen && !devOpen && input.keyPressed(KeyEvent.VK_H)) {
             help.toggle();
@@ -392,7 +396,7 @@ public final class App {
         boolean escape = input.keyPressed(KeyEvent.VK_ESCAPE);
         boolean picking = !helpOpen && !settingsOpen && !devOpen && pickup.poll(screens.target(), input);
         boolean menuShown = gameMenu && !helpOpen && !settingsOpen && !devOpen && !picking;
-        boolean modal = helpOpen || settingsOpen || devOpen || picking || menuShown;
+        boolean modal = helpOpen || settingsOpen || devBlocks || picking || menuShown;
         String typed = input.typed();
         boolean enter = input.keyPressed(KeyEvent.VK_ENTER);
         double mx = input.mx, my = input.my;

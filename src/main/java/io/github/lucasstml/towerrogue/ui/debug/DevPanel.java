@@ -10,6 +10,7 @@ import io.github.lucasstml.towerrogue.run.RunMap;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.ui.App;
 import io.github.lucasstml.towerrogue.ui.Draw;
+import io.github.lucasstml.towerrogue.ui.Settings;
 import io.github.lucasstml.towerrogue.ui.Theme;
 import io.github.lucasstml.towerrogue.ui.Ui;
 import io.github.lucasstml.towerrogue.ui.screens.BattleScreen;
@@ -78,9 +79,94 @@ public final class DevPanel {
         return ui.clicked(x, y, w + 4, h);
     }
 
+    // ================================================================== size, opacity and dragging
+
+    private boolean dragging;
+    private double grabX, grabY;
+
+    /** Where the panel sits on screen right now (virtual pixels). */
+    public static double[] rect(App app) {
+        double s = app.settings.devScale, w = W * s, h = H * s;
+        double x = Math.max(-w + 80, Math.min(1280 - 80, app.settings.devX));
+        double y = Math.max(0, Math.min(720 - 40, app.settings.devY));
+        return new double[]{x, y, w, h};
+    }
+
+    /** The game keeps running and takes input outside the panel. */
+    public static boolean live(App app) {
+        return app.settings.devLive;
+    }
+
+    public static boolean covers(App app, double mx, double my) {
+        double[] r = rect(app);
+        return mx >= r[0] && my >= r[1] && mx < r[0] + r[2] && my < r[1] + r[3];
+    }
+
     public void render(Graphics2D g, Ui ui, App app, boolean closeKey) {
-        g.setColor(new Color(5, 6, 10, 170));
-        g.fillRect(0, 0, 1280, 720);
+        double[] r = rect(app);
+        double s = app.settings.devScale;
+        if (!app.settings.devLive && s >= 0.99) {
+            g.setColor(new Color(5, 6, 10, 170));
+            g.fillRect(0, 0, 1280, 720);
+        }
+        java.awt.geom.AffineTransform keep = g.getTransform();
+        java.awt.Composite comp = g.getComposite();
+        double mx = ui.in.mx, my = ui.in.my;
+        // drag by the title bar, in screen coordinates
+        boolean overTitle = mx >= r[0] && mx < r[0] + r[2] * 0.42 && my >= r[1] && my < r[1] + 40 * s;
+        if (!dragging && overTitle && ui.in.clicked()) {
+            dragging = true;
+            grabX = mx - r[0];
+            grabY = my - r[1];
+            ui.in.consumeClick();
+        }
+        if (dragging) {
+            if (ui.in.leftDown) {
+                app.settings.devX = mx - grabX;
+                app.settings.devY = my - grabY;
+                r = rect(app);
+            } else {
+                dragging = false;
+                app.settings.save();
+            }
+        }
+        g.translate(r[0], r[1]);
+        g.scale(s, s);
+        g.translate(-X, -Y);
+        g.setComposite(java.awt.AlphaComposite.SrcOver.derive((float) app.settings.devAlpha));
+        boolean inside = covers(app, mx, my);
+        ui.in.mx = inside ? (mx - r[0]) / s + X : -1000;
+        ui.in.my = inside ? (my - r[1]) / s + Y : -1000;
+        try {
+            body(g, ui, app, closeKey);
+        } finally {
+            ui.in.mx = mx;
+            ui.in.my = my;
+            g.setComposite(comp);
+            g.setTransform(keep);
+        }
+    }
+
+    /** Size, opacity and "game live" controls in the header. */
+    private void viewControls(Ui ui, App app) {
+        Settings st = app.settings;
+        double x = X + W - 520, y = Y + 12;
+        Draw.textRight(ui.g(), "Size", x - 6, y + 18, BTN, Theme.TEXT_FAINT);
+        if (ui.button("-", x, y, 26, 28, st.devScale > 0.41, Ui.Style.GHOST, BTN)) st.devScale = Math.max(0.4, st.devScale - 0.1);
+        Draw.textCentered(ui.g(), Math.round(st.devScale * 100) + "%", x + 52, y + 14, BTN, Theme.TEXT);
+        if (ui.button("+", x + 78, y, 26, 28, st.devScale < 0.99, Ui.Style.GHOST, BTN)) st.devScale = Math.min(1, st.devScale + 0.1);
+        x += 150;
+        Draw.textRight(ui.g(), "Opacity", x - 6, y + 18, BTN, Theme.TEXT_FAINT);
+        if (ui.button("-", x, y, 26, 28, st.devAlpha > 0.26, Ui.Style.GHOST, BTN)) st.devAlpha = Math.max(0.25, st.devAlpha - 0.15);
+        Draw.textCentered(ui.g(), Math.round(st.devAlpha * 100) + "%", x + 52, y + 14, BTN, Theme.TEXT);
+        if (ui.button("+", x + 78, y, 26, 28, st.devAlpha < 0.99, Ui.Style.GHOST, BTN)) st.devAlpha = Math.min(1, st.devAlpha + 0.15);
+        x += 116;
+        if (ui.button(st.devLive ? "Game live" : "Game paused", x, y, 100, 28, true, st.devLive ? Ui.Style.PRIMARY : Ui.Style.GHOST, BTN)) st.devLive = !st.devLive;
+        if (ui.hover(x, y, 100, 28)) ui.tooltip("Game behind the panel", List.of("Live: the game keeps running and takes clicks outside the panel.",
+                "Drag the panel by its title. Small + live + see-through works like an overlay."));
+    }
+
+    private void body(Graphics2D g, Ui ui, App app, boolean closeKey) {
         Draw.panel(g, X, Y, W, H);
         Draw.text(g, "Developer", X + 20, Y + 34, Theme.title(24), Theme.GOLD);
         RunController run = app.run();
@@ -98,7 +184,11 @@ public final class DevPanel {
             }
             tx += w + 6;
         }
-        if (ui.button("Close  (F1)", X + W - 130, Y + 12, 112, 28, true, Ui.Style.GHOST, BTN) || closeKey) close();
+        if (ui.button("Close  (F1)", X + W - 130, Y + 12, 112, 28, true, Ui.Style.GHOST, BTN) || closeKey) {
+            app.settings.save();
+            close();
+        }
+        viewControls(ui, app);
         Draw.line(g, X + 14, TOP - 2, X + W - 14, TOP - 2, Theme.BORDER, 1);
         switch (tab) {
             case 0 -> give(g, ui, app);

@@ -32,6 +32,8 @@ Twice Cursed mixes **tower defense** battles with a **roguelike** journey in the
 | **Shop** | **Event** | **Sanctum** |
 | ![Shop](docs/screenshots/shop.png) | ![Event](docs/screenshots/event.png) | ![Sanctum](docs/screenshots/sanctum.png) |
 
+**Complete guide** (in Portuguese): every rule, area, path, ending, hero, tower, relic, event, enemy and achievement, and how to unlock each one: **[docs/GUIA.md](docs/GUIA.md)**.
+
 ### Download and play
 
 1. Open the **[latest release](https://github.com/LucassTml/tower-rogue/releases/latest)** and download the zip for your system.
@@ -72,6 +74,8 @@ Twice Cursed mistura batalhas de **tower defense** com uma jornada **roguelike**
 - **Níveis de dificuldade** liberados um a um, um **Santuário** de melhorias permanentes e **3 perfis**.
 - **Pixel art própria** e **música original sintetizada pelo próprio jogo**: cada ato, região, o mapa, a loja, a fogueira, os eventos, a encruzilhada, cada final e cada forma de chefe tem sua música.
 - **Seeds**: digite qualquer texto como seed para repetir uma jornada ou desafiar um amigo.
+
+**Guia completo:** todas as regras, áreas, caminhos, finais, heróis, torres, relíquias, eventos, inimigos e conquistas, e como desbloquear cada um: **[docs/GUIA.md](docs/GUIA.md)**.
 
 ### Baixar e jogar
 

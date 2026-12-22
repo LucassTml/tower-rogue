@@ -1,33 +1,36 @@
-"""Hero select close-ups: a 21x21 head-and-shoulders crop of each 32x32 hero sprite (idle frame 2,
-mirrored), so the second picture on the hero screen keeps the exact pixel grid of the big one
-(both draw at 6 screen pixels per sprite pixel). Run after heroes.py and world3_heroes.py.
+"""Hero select close-ups: each hero is drawn again, zoomed on the face (1.3x the battle sprite),
+in its portrait pose (frame 1, the extra portrait details on, mirrored), on a 30x30 canvas with the
+same outline rules, so it reads as the same pixel art seen closer. Run after heroes.py and
+world3_heroes.py.
 """
 import os
 import sys
 
 from PIL import Image
 
+import heroes as H
+import world3_heroes as W
 from pixelkit import ROOT
 
-SIZE = 21
+SIZE, ZOOM, FACE_Y = 30, 1.3, 13.2
 
 
 def bust(name):
-    strip = Image.open(os.path.join(ROOT, "heroes", name + ".png")).convert("RGBA")
-    frame = strip.crop((64, 0, 96, 32)) if strip.width >= 96 else strip.crop((0, 0, 32, 32))
-    frame = frame.transpose(Image.FLIP_LEFT_RIGHT)
-    l, t, r, b = frame.getbbox()
-    cx = (l + r) // 2
-    x0 = max(0, min(32 - SIZE, cx - SIZE // 2))
-    y0 = max(0, min(32 - SIZE, t - 1))
-    out = frame.crop((x0, y0, x0 + SIZE, y0 + SIZE))
-    out.save(os.path.join(ROOT, "heroes", name + "_bust.png"))
+    mod = W if name.split("_")[0] in W.BASE else H
+    fn = getattr(mod, name)
+    alt = name.endswith("_alt")
+    mod.REMAP.clear()
+    mod.REMAP.update(mod.ALT_RAMPS[name[:-4]] if alt else {})
+    c = mod.Art(SIZE, SIZE, ZOOM, SIZE / 2 - 16 * ZOOM, SIZE / 2 + 1 - FACE_Y * ZOOM)
+    c.noeyes = alt
+    fn(c, 1, 0, True)
+    c.outline()
+    mod.REMAP.clear()
+    c.img.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(ROOT, "heroes", name + "_bust.png"))
 
 
 if __name__ == "__main__":
-    d = os.path.join(ROOT, "heroes")
-    names = sorted(f[:-4] for f in os.listdir(d)
-                   if f.endswith(".png") and not f.endswith(("_portrait.png", "_bust.png")))
+    names = [n for b in H.BASE + W.BASE for n in (b, b + "_alt")]
     for n in names:
         if len(sys.argv) < 2 or n in sys.argv[1:]:
             bust(n)

@@ -246,25 +246,30 @@ public final class CharacterSelectScreen implements Screen {
      * The close-up beside the big hero: a 21x21 crop of the same sprite on a pixel medallion, drawn on the
      * same 6-pixel grid as the stage picture so both read as one art style.
      */
+    /** The close-up: the hero redrawn nearer the face (30x30 at 4 screen pixels a pixel) in a pixel frame. */
     private void bust(Graphics2D g, CharacterDef d, double cx, double cy, boolean open) {
-        int n = 21, u = 6;
+        int n = 34, u = 4;
         double x0 = Math.round(cx - n * u / 2.0), y0 = Math.round(cy - n * u / 2.0);
         boolean twisted = d.variantOf() != null;
         Color base = open ? Theme.rgb(d.color()) : Theme.BORDER;
-        Color deep = Theme.shade(base, 0.3), mid = Theme.shade(base, 0.45), rim = Theme.shade(base, twisted ? 0.55 : 0.7);
-        double c = (n - 1) / 2.0;
+        Color deep = Theme.shade(base, 0.26), mid = Theme.shade(base, 0.38), rim = Theme.shade(base, twisted ? 0.55 : 0.75);
+        Color dark = new Color(0x120A0E);
         for (int j = 0; j < n; j++) {
             for (int i = 0; i < n; i++) {
-                double r = Math.hypot(i - c, j - c);
-                Color col = null;
-                if (r <= 8.6) col = (i + j) % 2 == 0 && r > 6.4 ? mid : deep;
-                else if (r <= 9.9) col = rim;
-                if (twisted && col == deep && (i * 7 + j * 3) % 11 == 0) col = mid; // twisted: cracked, speckled glow
-                if (col != null) Pix.box(g, x0 + i * u, y0 + j * u, u, u, col);
+                boolean corner = (i == 0 || i == n - 1) && (j == 0 || j == n - 1);
+                if (corner) continue;
+                Color col;
+                if (i == 0 || j == 0 || i == n - 1 || j == n - 1) col = dark;
+                else if (i == 1 || j == 1 || i == n - 2 || j == n - 2) col = rim;
+                else {
+                    double r = Math.hypot(i - n / 2.0, (j - n * 0.42));
+                    col = r < 11 ? mid : (i + j) % 2 == 0 && r < 14 ? mid : deep;
+                    if (twisted && (i * 7 + j * 3) % 13 == 0) col = Theme.shade(base, 0.5);
+                }
+                Pix.box(g, x0 + i * u, y0 + j * u, u, u, col);
             }
         }
-        if (open && !twisted) for (int[] p : new int[][]{{4, 5}, {16, 4}, {17, 14}}) Pix.box(g, x0 + p[0] * u, y0 + p[1] * u, u, u, Theme.shade(base, 1.4));
-        if (!Pix.sprite(g, "heroes/" + d.id() + "_bust", 0, cx, cy, n * u, time, !open, false)) Pix.portrait(g, d, cx, cy, 128, time, !open);
+        if (!Pix.sprite(g, "heroes/" + d.id() + "_bust", 0, cx, cy, 30 * u, time, !open, false)) Pix.portrait(g, d, cx, cy, 120, time, !open);
     }
 
     private static void stat(Graphics2D g, double x, double y, double w, String label, String value, Color c) {

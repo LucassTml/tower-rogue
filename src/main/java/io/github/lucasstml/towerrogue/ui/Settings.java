@@ -44,6 +44,9 @@ public final class Settings {
     public boolean checkUpdates = true;
     /** Developer tools unlocked with the owner's password, see {@link #unlockDev(String)}. */
     public boolean dev;
+    /** Dev panel look: size (0.4-1), opacity (0.25-1), top-left corner, and whether the game keeps running behind it. */
+    public double devScale = 1, devAlpha = 1, devX = 30, devY = 24;
+    public boolean devLive;
 
     private final Path file;
 
@@ -78,6 +81,11 @@ public final class Settings {
         fullscreen = o.getBool("fullscreen", fullscreen);
         checkUpdates = o.getBool("checkUpdates", checkUpdates);
         dev = o.getBool("dev", dev);
+        devScale = Math.max(0.4, Math.min(1, o.getDouble("devScale", devScale)));
+        devAlpha = Math.max(0.25, Math.min(1, o.getDouble("devAlpha", devAlpha)));
+        devX = o.getDouble("devX", devX);
+        devY = o.getDouble("devY", devY);
+        devLive = o.getBool("devLive", devLive);
     }
 
     /** SHA-256 of the owner's password; the password itself is not stored anywhere. */
@@ -116,7 +124,12 @@ public final class Settings {
                 .put("pauseOnFocusLoss", pauseOnFocusLoss)
                 .put("fullscreen", fullscreen)
                 .put("checkUpdates", checkUpdates)
-                .put("dev", dev);
+                .put("dev", dev)
+                .put("devScale", devScale)
+                .put("devAlpha", devAlpha)
+                .put("devX", devX)
+                .put("devY", devY)
+                .put("devLive", devLive);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, JsonWriter.write(o, true), StandardCharsets.UTF_8);

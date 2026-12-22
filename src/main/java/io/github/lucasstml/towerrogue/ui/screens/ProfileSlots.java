@@ -71,14 +71,34 @@ final class ProfileSlots {
         return run ? s + " · run going" : s;
     }
 
+    /** The strip is folded into a small badge in the top-right corner and slides down when clicked. */
+    private boolean shown = Boolean.getBoolean("shot.slots");
+    private double anim = shown ? 1 : 0;
+    private long last = System.nanoTime();
+    private static final double BX = 1214, BY = 10, BS = 52;
+
     void render(Graphics2D g, Ui ui) {
+        long now = System.nanoTime();
+        double dt = Math.min(0.1, (now - last) / 1e9);
+        last = now;
+        anim = Math.max(0, Math.min(1, anim + (shown ? dt : -dt) * 5));
+        badge(g, ui);
+        if (anim <= 0) return;
+        double e = 1 - Math.pow(1 - anim, 3);
         int n = profiles.size();
         double w = n <= 3 ? 200 : Math.max(118, 640.0 / n - 6), gap = 6, total = n * w + (n - 1) * gap, x0 = 640 - total / 2;
+        double panelH = H + 46, off = -(panelH + 16) * (1 - e);
+        java.awt.Composite old = g.getComposite();
+        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, (float) Math.min(1, e * 1.2)));
+        g.translate(0, off);
+        Draw.fillRound(g, x0 - 12, Y - 4, total + 24, panelH + 4, 10, new Color(0x1E1418));
+        Draw.strokeRound(g, x0 - 11.5, Y - 3.5, total + 23, panelH + 3, 10, Theme.BORDER_LIGHT, 1.5);
+        boolean live = anim >= 1;
         for (int i = 0; i < n; i++) {
             int slot = i + 1;
             double x = x0 + i * (w + gap);
             Profile p = profiles.get(i);
-            boolean current = slot == app.saves.slot(), hover = ui.hover(x, Y, w, H);
+            boolean current = slot == app.saves.slot(), hover = live && ui.hover(x, Y + off, w, H);
             Draw.fillRound(g, x, Y, w, H, 8, current ? new Color(0x48352B) : new Color(0, 0, 0, hover ? 150 : 110));
             Draw.strokeRound(g, x + 0.5, Y + 0.5, w - 1, H - 1, 8, current ? Theme.GOLD : hover ? Theme.BORDER_LIGHT : Theme.BORDER, current ? 2 : 1.2);
             String title = slot + "  " + label(p, slot);
@@ -90,10 +110,44 @@ final class ProfileSlots {
                 else switchTo(slot);
             }
         }
+        g.translate(0, -off);
         Profile p = app.profile;
-        double bx = 640 - 105, by = Y + H + 5;
-        if (ui.button("Rename", bx, by, 100, 22, true, Ui.Style.GHOST, Theme.font(12))) open(Mode.RENAME, app.saves.slot(), p.name);
-        if (ui.button("Delete", bx + 110, by, 100, 22, true, Ui.Style.GHOST, Theme.font(12))) open(Mode.DELETE, app.saves.slot(), "");
+        double bx = 640 - 105, by = Y + H + 10 + off;
+        if (live) {
+            if (ui.button("Rename", bx, by, 100, 24, true, Ui.Style.GHOST, Theme.font(12))) open(Mode.RENAME, app.saves.slot(), p.name);
+            if (ui.button("Delete", bx + 110, by, 100, 24, true, Ui.Style.GHOST, Theme.font(12))) open(Mode.DELETE, app.saves.slot(), "");
+            // A click anywhere outside the panel and the badge folds it away again.
+            if (ui.in.clicked() && !ui.hover(x0 - 12, Y - 4, total + 24, panelH + 4) && !ui.hover(BX, BY, BS, BS)) shown = false;
+        } else {
+            Draw.fillRound(g, bx, by, 100, 24, 6, new Color(0, 0, 0, 90));
+            Draw.fillRound(g, bx + 110, by, 100, 24, 6, new Color(0, 0, 0, 90));
+        }
+        g.setComposite(old);
+    }
+
+    /** The folded badge: a little pixel bust with the slot number; hover shows the profile's name. */
+    private void badge(Graphics2D g, Ui ui) {
+        boolean hover = ui.hover(BX, BY, BS, BS);
+        double pop = 1 + 0.08 * Math.sin(anim * Math.PI);
+        double s = BS * pop, x = BX + (BS - s) / 2, y = BY + (BS - s) / 2;
+        Draw.fillRound(g, x, y, s, s, 10, shown ? new Color(0x48352B) : new Color(0, 0, 0, hover ? 170 : 120));
+        Draw.strokeRound(g, x + 0.5, y + 0.5, s - 1, s - 1, 10, shown || hover ? Theme.GOLD : Theme.BORDER_LIGHT, 2);
+        Color c = shown || hover ? Theme.GOLD : Theme.TEXT_DIM;
+        double cx = x + s / 2 - 4, u = s / 13;
+        // head and shoulders on a 2px-like grid
+        g.setColor(c);
+        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 2 * u, y + 2.5 * u, 4 * u, 4 * u));
+        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 4 * u, y + 7.5 * u, 8 * u, 3.5 * u));
+        g.fill(new java.awt.geom.Rectangle2D.Double(cx - 3 * u, y + 6.8 * u, 6 * u, 1 * u));
+        Draw.textCentered(g, String.valueOf(app.saves.slot()), x + s - 11, y + s - 10, Theme.bold(16), Theme.TEXT);
+        if (hover && !shown) {
+            String name = label(app.profile, app.saves.slot());
+            Draw.textRight(g, name, BX - 8, BY + BS / 2 + 5, Theme.bold(14), Theme.GOLD);
+        }
+        if (hover && ui.in.clicked()) {
+            ui.in.consumeClick();
+            shown = !shown;
+        }
     }
 
     private void open(Mode m, int slot, String start) {

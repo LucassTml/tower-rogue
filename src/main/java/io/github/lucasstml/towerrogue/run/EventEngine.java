@@ -243,6 +243,7 @@ final class EventEngine {
                 int n = 0;
                 for (Blueprint b : run.upgradeableBlueprints()) {
                     b.tier++;
+                    ctl.noteUpgrade(b);
                     n++;
                 }
                 log.add(n > 0 ? "Upgraded " + n + " blueprints." : "All blueprints are already fully upgraded.");
