@@ -109,7 +109,7 @@ public final class Achievements {
                 for (var b : run.blueprints) if (!b.canUpgrade()) n++;
                 yield n;
             }
-            case "ascension" -> run.ascension;
+            case "difficulty" -> run.difficulty;
             case "keys" -> run.keys.size();
             case "door" -> run.route.contains(id) ? 1 : 0;
             case "act" -> run.act;
@@ -176,8 +176,9 @@ public final class Achievements {
             life.add("wins.act" + run.finalAct, 1);
             life.set("streak", life.get("streak") + 1);
             life.max("streak", life.get("streak"));
-            life.max("ascension.won", run.ascension);
-            life.max("ascension.won." + run.character, run.ascension);
+            life.max("difficulty.won", run.difficulty);
+            life.max("difficulty.won." + run.character, run.difficulty);
+            life.add("difficulty.wins." + run.difficulty, 1);
         } else {
             life.add("defeats", 1);
             life.set("streak", 0);

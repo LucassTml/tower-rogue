@@ -177,8 +177,8 @@ public final class RunEndScreen implements Screen {
         CharacterDef hero = content.character(run.character);
         Pix.hero(g, hero, 72, 54, 80, won ? time : 0, false);
         Draw.text(g, Draw.ellipsize(g, hero.name(), Theme.bold(17), 250), 122, 46, Theme.bold(17), Theme.rgb(hero.color()));
-        String sub = run.ascension > 0 ? "Ascension " + run.ascension : Draw.ellipsize(g, hero.title(), Theme.font(13), 250);
-        Draw.text(g, sub, 122, 66, Theme.font(13), run.ascension > 0 ? Theme.BOSS : Theme.TEXT_DIM);
+        String sub = run.difficulty > 0 ? DifficultyBar.name(app, run.difficulty) : Draw.ellipsize(g, hero.title(), Theme.font(13), 250);
+        Draw.text(g, sub, 122, 66, Theme.font(13), run.difficulty > 0 ? DifficultyBar.color(run.difficulty) : Theme.TEXT_DIM);
         Draw.text(g, "Seed " + SeedCodec.encode(run.seed), 122, 85, Theme.font(12), Theme.TEXT_FAINT);
 
         Draw.shadowText(g, won ? "VICTORY" : "DEFEAT", 640, 36, Theme.title(48), c);
@@ -189,17 +189,17 @@ public final class RunEndScreen implements Screen {
         Draw.textLeftMid(g, gain, 1250 - w, 40, Theme.bold(22), MetaUi.ESSENCE);
         Icons.essence(g, 1250 - w - 20, 39, 28);
         String detail = bonusEssence > 0 ? essence + " from the run, " + bonusEssence + " from achievements" : "Spend it in the Sanctum.";
-        if (newAscension()) detail = "Ascension " + app.profile.maxAscension + " unlocked!";
-        Draw.textRight(g, detail, 1250, 72, Theme.font(13), newAscension() ? Theme.BOSS : Theme.TEXT_DIM);
-        if (newAscension() && ui.hover(1000, 20, 250, 62)) {
-            ui.tooltip("Ascension " + app.profile.maxAscension, Theme.BOSS, List.of("A harder difficulty is open on the hero screen.",
+        if (newDifficulty()) detail = DifficultyBar.name(app, app.profile.maxDifficulty) + " difficulty unlocked!";
+        Draw.textRight(g, detail, 1250, 72, Theme.font(13), newDifficulty() ? DifficultyBar.color(app.profile.maxDifficulty) : Theme.TEXT_DIM);
+        if (newDifficulty() && ui.hover(1000, 20, 250, 62)) {
+            ui.tooltip(DifficultyBar.name(app, app.profile.maxDifficulty), DifficultyBar.color(app.profile.maxDifficulty), List.of("A harder difficulty is open on the hero screen.",
                     essence + " Essence from the run, " + bonusEssence + " from achievements."));
         }
     }
 
-    private boolean newAscension() {
-        if (!won || run.ascension + 1 != app.profile.maxAscension) return false;
-        for (Profile.HistoryEntry e : past()) if (e.won() && e.ascension() == run.ascension) return false;
+    private boolean newDifficulty() {
+        if (!won || run.difficulty + 1 != app.profile.maxDifficulty) return false;
+        for (Profile.HistoryEntry e : past()) if (e.won() && e.difficulty() == run.difficulty) return false;
         return true;
     }
 
@@ -285,8 +285,8 @@ public final class RunEndScreen implements Screen {
         Draw.textRight(g, MetaUi.exact(run.stats.get("shatters")), x + w - 18, ry + 34, Theme.bold(15), Theme.TEXT);
         Draw.text(g, "Flying enemies shot down", x + 18, ry + 62, Theme.font(14), Theme.TEXT_DIM);
         Draw.textRight(g, MetaUi.exact(run.stats.get("kills.flying")), x + w - 18, ry + 62, Theme.bold(15), Theme.TEXT);
-        Draw.text(g, "Waves called early", x + 18, ry + 90, Theme.font(14), Theme.TEXT_DIM);
-        Draw.textRight(g, MetaUi.exact(run.stats.get("waves.early")), x + w - 18, ry + 90, Theme.bold(15), Theme.TEXT);
+        Draw.text(g, "Flawless waves", x + 18, ry + 90, Theme.font(14), Theme.TEXT_DIM);
+        Draw.textRight(g, MetaUi.exact(run.stats.get("waves.flawless")), x + w - 18, ry + 90, Theme.bold(15), Theme.TEXT);
     }
 
     private static String percent(long v, long total) {

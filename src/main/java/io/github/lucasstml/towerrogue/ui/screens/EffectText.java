@@ -123,15 +123,19 @@ final class EffectText {
     }
 
     private static String reaction(JsonObject p) {
-        JsonObject d = p.getObject("do");
-        int every = p.getInt("every", 1), n = d.getInt("amount", 1);
-        String what = switch (d.getString("action")) {
-            case "heal" -> "heals " + n + " HP";
-            case "hurt" -> "costs " + n + " HP";
-            case "jam" -> "stops " + d.getInt("count", 1) + " towers for " + Widgets.fmt(d.getDouble("seconds")) + "s";
-            case "ward" -> "blocks a future leak (holds " + d.getInt("max", 1) + ")";
-            default -> null;
-        };
+        // "do" is one action object or an array of them (BattleActions.createAll)
+        List<JsonObject> actions = new ArrayList<>();
+        if (p.get("do") instanceof io.github.lucasstml.towerrogue.json.JsonArray arr) {
+            for (int i = 0; i < arr.size(); i++) if (arr.get(i) instanceof JsonObject o) actions.add(o);
+        } else actions.add(p.getObject("do"));
+        if (actions.isEmpty()) return null;
+        JsonObject d = actions.get(0);
+        int every = p.getInt("every", 1);
+        String what = null;
+        for (JsonObject a : actions) {
+            String one = action(a);
+            if (one != null) what = what == null ? one : what + " and " + one;
+        }
         if ("status".equals(d.getString("action")) && "spawn".equals(p.getString("trigger")) && every == 1) {
             return "Enemies arrive with " + d.getString("status") + " on them";
         }
@@ -142,6 +146,20 @@ final class EffectText {
             default -> null;
         };
         return what == null || when == null ? null : when + " " + what;
+    }
+
+    private static String action(JsonObject d) {
+        int n = d.getInt("amount", 1);
+        return switch (d.getString("action")) {
+            case "heal" -> "heals " + n + " HP";
+            case "hurt" -> "costs " + n + " HP";
+            case "ward" -> "blocks a future leak (holds " + d.getInt("max", 1) + ")";
+            case "jam" -> d.getInt("count", 1) == 1 ? "stops a random tower for " + Widgets.fmt(d.getDouble("seconds")) + "s"
+                    : "stops " + d.getInt("count", 1) + " towers for " + Widgets.fmt(d.getDouble("seconds")) + "s";
+            case "status" -> ("freeze".equals(d.getString("status", "")) ? "freezes " : "puts " + d.getString("status", "") + " on ")
+                    + ("all".equals(d.getString("to", "")) ? "every enemy" : "enemies") + (d.has("duration") ? " for " + Widgets.fmt(d.getDouble("duration")) + "s" : "");
+            default -> null;
+        };
     }
 
     private static String signed(double v) {

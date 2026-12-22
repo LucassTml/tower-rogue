@@ -38,6 +38,9 @@ abstract class GambleAct {
             case "vending" -> new Vending(show, false);
             case "kick" -> new Vending(show, true);
             case "mimic" -> new Mimic(show);
+            case "roulette" -> new TableActs.Roulette(show);
+            case "slots" -> new TableActs.Slots(show);
+            case "sevens" -> new Dice(show);
             default -> new Wheel(show);
         };
     }
@@ -47,6 +50,11 @@ abstract class GambleAct {
 
     /** Draws the moment {@code t}; it keeps running after {@link #length}. */
     abstract void draw(PixelBuffer b, double t);
+
+    /** Words above the props at moment {@code t} (the bet, then what came out), or null. */
+    String caption(double t) {
+        return null;
+    }
 
     /** Where the result bursts out. */
     double focusX() {
@@ -98,11 +106,18 @@ abstract class GambleAct {
         Dice(GambleShow show) {
             super(show);
             boolean snake = show.roll.result().outcomes().toString().contains("Snake eyes");
-            int[] pair = snake ? LOW[0] : (show.won() ? HIGH : LOW)[show.rnd.nextInt(6)];
+            int[] pair = show.roll.faces() != null ? show.roll.faces() : snake ? LOW[0] : (show.won() ? HIGH : LOW)[show.rnd.nextInt(6)];
             first = pair[0];
             second = pair[1];
-            rival = show.won() ? 1 : 6;
+            rival = show.roll.faces() != null ? (second <= 3 ? second + 3 : second - 3) : show.won() ? 1 : 6;
             length = 2.15;
+        }
+
+        @Override
+        String caption(double t) {
+            if (show.roll.faces() == null) return null;
+            if (t < length) return "Your bet: " + TableActs.bet(show.roll.table().getString("bet", ""));
+            return first + " + " + second + " = " + (first + second);
         }
 
         @Override

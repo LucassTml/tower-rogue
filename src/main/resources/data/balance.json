@@ -5,7 +5,7 @@
   "starterTowers": ["archer", "cannon", "frost"],
 
   "battle": {
-    "waveClearMana": 20,
+    "waveClearMana": 26,
     "waveClearManaPerWave": 6,
     "earlyCallMana": 15,
     "sellRefund": 0.7,
@@ -21,6 +21,16 @@
     // The boss warning shows once a boss has walked this share of its road.
     "bossWarning": 0.72
   },
+
+  // A boss that reaches the castle deals its "leak" damage once, then stays at the gate and hammers it:
+  // castle HP per second = (dps + perAct * (act - 1)) * (1 + perForm * form) * elite. Frozen or held bosses stop.
+  // Minions a sieging boss calls land summonGap tiles before the gate, so they can still be stopped.
+  "siege": { "dps": 1.2, "perAct": 0.45, "perForm": 0.35, "elite": 1.25, "summonGap": 3 },
+
+  // Mana from kills: enemy mana * act manaMult * actMult[act - 1], then two brakes so a winning player cannot float huge mana:
+  // while more than hoard * act manaMult mana is in hand a kill pays hoard * manaMult / mana of that (never under hoardMin),
+  // and after freeKills kills in a battle every further kill pays 1 / (1 + (kills - freeKills) / halfKills) (never under minMult).
+  "killMana": { "actMult": [1, 1, 0.98, 0.96, 0.94, 0.92], "hoard": 350, "hoardMin": 0.25, "freeKills": 140, "halfKills": 160, "minMult": 0.6 },
 
   // The battlefield: rocks, runes and the price of clearing a rock with mana.
   "battlefield": {
@@ -95,7 +105,7 @@
   "loadout": { "towers": 3, "relics": 1, "powers": 1, "rerolls": 2, "weights": [58, 28, 11, 2.6, 0.4] },
 
   "rewards": {
-    "gold": { "normal": [18, 28], "elite": [35, 45], "boss": [80, 100] },
+    "gold": { "normal": [14, 22], "elite": [28, 37], "boss": [64, 82] },
     // [common, uncommon, rare, epic, legendary] weights per encounter kind.
     "rarityWeights": { "normal": [64, 27, 7.6, 1.25, 0.15], "elite": [42, 37, 17, 3.5, 0.5], "boss": [0, 30, 51, 17, 2] },
     "relicWeights": [52, 30, 14, 3.6, 0.4],
@@ -107,33 +117,41 @@
   },
 
   "shop": {
-    "towerPrice": { "common": 70, "uncommon": 110, "rare": 160, "epic": 240, "legendary": 340 },
-    "relicPrice": { "common": 120, "uncommon": 165, "rare": 230, "epic": 310, "legendary": 420, "boss": 300 },
-    "powerPrice": { "common": 90, "uncommon": 130, "rare": 190, "epic": 260, "legendary": 360 },
-    "forgePriceBase": 60,
-    "forgePriceStep": 25,
-    "healPrice": 50,
+    "towerPrice": { "common": 85, "uncommon": 130, "rare": 190, "epic": 280, "legendary": 400 },
+    "relicPrice": { "common": 140, "uncommon": 195, "rare": 270, "epic": 360, "legendary": 480, "boss": 350 },
+    "powerPrice": { "common": 105, "uncommon": 150, "rare": 220, "epic": 300, "legendary": 420 },
+    "forgePriceBase": 75,
+    "forgePriceStep": 30,
+    "healPrice": 60,
     "healServicePct": 0.3
   },
 
-  "essence": { "perFloor": 2, "perElite": 5, "perBoss": 15, "win": 35, "ascensionBonus": 0.1 },
+  "essence": { "perFloor": 2, "perElite": 5, "perBoss": 15, "win": 35 },
 
-  // Ascension levels are cumulative: level 3 includes the effects of 1 and 2.
-  "ascension": [
-    { "level": 1, "text": "Enemies have 8% more HP.", "effects": { "enemyHp": 0.08 } },
-    { "level": 2, "text": "Start with 5 less max HP.", "effects": { "maxHp": -5 } },
-    { "level": 3, "text": "Elite enemies gain an extra affix.", "effects": { "eliteAffixes": 1 } },
-    { "level": 4, "text": "Battles grant 15% less gold.", "effects": { "goldMult": -0.15 } },
-    { "level": 5, "text": "Campfires heal 10% less.", "effects": { "restHeal": -0.1 } },
-    { "level": 6, "text": "Enemies move 6% faster.", "effects": { "enemySpeed": 0.06 } },
-    { "level": 7, "text": "Shop prices are 15% higher.", "effects": { "shopPrice": 0.15 } },
-    { "level": 8, "text": "Start each battle with 20 less mana.", "effects": { "startMana": -20 } },
-    { "level": 9, "text": "Bosses have 20% more HP.", "effects": { "bossHp": 0.2 } },
-    { "level": 10, "text": "Every leak deals 1 extra damage.", "effects": { "leakDamage": 1 } },
-    { "level": 11, "text": "Bosses are 25% more likely to turn into something worse.", "effects": { "bossForms": 0.25 } },
-    { "level": 12, "text": "Tower drafts offer one card less.", "effects": { "draftChoices": -1 } },
-    { "level": 13, "text": "Omens are more common, and every one of them is a curse.", "effects": { "omenChance": 0.2, "onlyCurses": 1 } },
-    { "level": 14, "text": "Everything in battle costs 8% more mana. One loadout reroll less.", "effects": { "towerCost": 0.08, "rerolls": -1 } },
-    { "level": 15, "text": "Dread: enemies have 12% more HP, bosses 15% more, and they rarely stay dead.", "effects": { "enemyHp": 0.12, "bossHp": 0.15, "bossForms": 0.25 } }
-  ]
+  // Difficulty levels, chosen on the hero screen. Each level lists ALL of its effects (they do not stack
+  // with the levels below). Level 0 is open from the start; winning a run on level N opens level N + 1.
+  // "essence" is the Essence bonus for runs on that level. Effect keys: rules/Modifiers.applyDifficulty.
+  "difficulty": [
+    { "level": 0, "name": "Normal", "essence": 0, "effects": {},
+      "rules": ["The game as it is meant to be played first."] },
+    { "level": 1, "name": "Hard", "essence": 0.25,
+      "effects": { "enemyHp": 0.1, "eliteAffixes": 1, "goldMult": -0.1 },
+      "rules": ["Enemies have 10% more HP.", "Elite enemies gain an extra affix.", "Battles grant 10% less gold."] },
+    { "level": 2, "name": "Cursed", "essence": 0.5,
+      "effects": { "enemyHp": 0.2, "bossHp": 0.15, "eliteAffixes": 1, "maxHp": -5, "goldMult": -0.15, "shopPrice": 0.1,
+                   "restHeal": -0.1, "enemySpeed": 0.05 },
+      "rules": ["Enemies have 20% more HP, bosses 15% more on top.", "Elite enemies gain an extra affix.", "Start with 5 less max HP.",
+                "Battles grant 15% less gold and shops cost 10% more.", "Campfires heal 10% less.", "Enemies move 5% faster."] },
+    { "level": 3, "name": "Damned", "essence": 1.0,
+      "effects": { "enemyHp": 0.32, "bossHp": 0.3, "eliteAffixes": 1, "maxHp": -8, "goldMult": -0.2, "shopPrice": 0.15,
+                   "restHeal": -0.15, "enemySpeed": 0.08, "startMana": -20, "leakDamage": 1, "bossForms": 0.35,
+                   "omenChance": 0.2, "onlyCurses": 1, "draftChoices": -1 },
+      "rules": ["Enemies have 32% more HP, bosses 30% more on top.", "Elite enemies gain an extra affix.", "Start with 8 less max HP.",
+                "Battles grant 20% less gold and shops cost 15% more.", "Campfires heal 15% less.", "Enemies move 8% faster.",
+                "Start each battle with 20 less mana. Every leak deals 1 extra damage.",
+                "Bosses are likelier to turn into something worse.", "Omens are more common, and every one is a curse.",
+                "Tower drafts offer one card less."] }
+  ],
+  // Total run wins that open the 5x battle speed.
+  "fastSpeedWins": 15
 }

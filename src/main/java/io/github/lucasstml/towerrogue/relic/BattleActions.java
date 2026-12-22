@@ -108,7 +108,11 @@ final class BattleActions {
         REGISTRY.put("twin", p -> {
             int count = p.getInt("count", 1);
             return c -> {
-                if (c.enemy() != null && !c.enemy().boss()) c.battle().summon(c.enemy(), c.enemy().def.id(), count);
+                if (c.enemy() == null || c.enemy().boss()) return;
+                int before = c.battle().enemies().size();
+                c.battle().summon(c.enemy(), c.enemy().def.id(), count);
+                // Twins are copies: they pay no mana when killed.
+                for (int i = before; i < c.battle().enemies().size(); i++) c.battle().enemies().get(i).barren = true;
             };
         });
         REGISTRY.put("boost", TimedBoost::new);

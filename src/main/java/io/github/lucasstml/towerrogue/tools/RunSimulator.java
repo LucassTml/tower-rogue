@@ -35,8 +35,8 @@ import java.util.TreeMap;
  * Plays whole runs with bots ({@code --simulate-runs n [character|all] [unlock-all]}): exercises
  * loadouts, events, shops, bosses, saves and achievements without a window.
  *
- * <p>Options as system properties: {@code -Dsim.acts=3} caps the run length, {@code -Dsim.ascension=n}
- * fixes the Ascension level (default 0; "climb" lets each hero climb as it wins) and
+ * <p>Options as system properties: {@code -Dsim.acts=3} caps the run length, {@code -Dsim.difficulty=n}
+ * fixes the difficulty level (default 0; "climb" lets each hero climb as it wins) and
  * {@code -Dsim.mastery=n} gives every hero that mastery level. {@code -Dsim.towers=true} prints tower XP per run.
  */
 public final class RunSimulator {
@@ -48,7 +48,7 @@ public final class RunSimulator {
         SaveManager saves = new SaveManager(content, tmp);
         Stats deaths = new Stats();
         int acts = Integer.getInteger("sim.acts", 5), mastery = Integer.getInteger("sim.mastery", 0);
-        String ascension = System.getProperty("sim.ascension", "0");
+        String difficulty = System.getProperty("sim.difficulty", "0");
         System.out.println("hero              win  past act 1/2/3/4        floors  minutes  essence  forms  achievements");
         for (CharacterDef hero : content.characters()) {
             if (!who.equals("all") && !who.equals(hero.id())) continue;
@@ -62,7 +62,7 @@ public final class RunSimulator {
             for (int i = 0; i < n; i++) {
                 if (acts < 5) p.unlocked.remove("act5");
                 if (acts < 4) p.unlocked.remove("act4");
-                if (!ascension.equals("climb")) p.maxAscension = Integer.parseInt(ascension);
+                if (!difficulty.equals("climb")) p.maxDifficulty = Integer.parseInt(difficulty);
                 RunState s = play(content, p, Rng.deriveSeed(i, "sim:" + hero.id()), hero.id(), saves);
                 if (Boolean.getBoolean("sim.towers")) printMastery(p, s, i + 1);
                 if (s.phase == RunPhase.VICTORY) wins++;
@@ -157,7 +157,7 @@ public final class RunSimulator {
 
     /** Plays one run to the end, saving and reloading at every step to prove saves are complete. */
     static RunState play(Content content, Profile p, long seed, String hero, SaveManager saves) throws Exception {
-        RunController run = new RunController(content, MetaProgression.startRun(content, p, seed, p.maxAscension, hero));
+        RunController run = new RunController(content, MetaProgression.startRun(content, p, seed, p.maxDifficulty, hero));
         Rng rng = Rng.derive(seed, "bot");
         for (int guard = 0; guard < 400 && !run.state().phase.finished(); guard++) {
             saves.saveRun(run.state());
@@ -211,7 +211,10 @@ public final class RunSimulator {
                 else run.restForge(rng.pick(s.upgradeableBlueprints()).towerId);
             }
             case EVENT -> {
-                if (s.eventResolved) run.continueEvent();
+                if (s.eventGame != null) { // a blackjack hand: textbook play, then the payout
+                    var hand = io.github.lucasstml.towerrogue.run.Blackjack.parse(s.eventGame);
+                    run.playEvent(hand.over() ? "settle" : String.valueOf(hand.advice()));
+                } else if (s.eventResolved) run.continueEvent();
                 else {
                     var choices = run.currentEvent().choices();
                     int c = rng.nextInt(choices.size());

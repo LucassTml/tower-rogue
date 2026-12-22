@@ -21,7 +21,7 @@ public record AchievementDef(String id, String name, String description, String 
      * @param scope "battle" (the battle that just ended), "run", "life" (all runs), "own"
      *              (stat is "relic:id", "tower:id", "power:id", "set:id", "omen:id", "omen", "relics",
      *              "towers", "powers", "sets", "epic", "legendary", "bossRelics", "upgraded", "maxTier",
-     *              "ascension", "act", "hp", "maxHp", "gold", "defeated", "keys" (key halves held), "door:id" (door taken))
+     *              "difficulty", "act", "hp", "maxHp", "gold", "defeated", "keys" (key halves held), "door:id" (door taken))
      *              or "meta" ("heroes.won", "heroes.unlocked", "heroes.mastered", "mastery", "achievements", "essence",
      *              "endings" (different endings reached))
      */

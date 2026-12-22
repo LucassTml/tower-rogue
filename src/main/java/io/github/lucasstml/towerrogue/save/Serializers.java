@@ -1,5 +1,6 @@
 package io.github.lucasstml.towerrogue.save;
 
+import io.github.lucasstml.towerrogue.content.Balance;
 import io.github.lucasstml.towerrogue.content.Content;
 import io.github.lucasstml.towerrogue.content.EncounterKind;
 import io.github.lucasstml.towerrogue.content.Rarity;
@@ -17,7 +18,9 @@ import io.github.lucasstml.towerrogue.run.RunPhase;
 import io.github.lucasstml.towerrogue.run.RunState;
 import io.github.lucasstml.towerrogue.run.ShopStock;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -26,8 +29,8 @@ import java.util.Map;
  * {@code version} and branching.
  */
 final class Serializers {
-    static final int RUN_VERSION = 4;
-    static final int PROFILE_VERSION = 3;
+    static final int RUN_VERSION = 5;
+    static final int PROFILE_VERSION = 4;
 
     /** Floors per act of every map saved before version 3. */
     private static final int CLASSIC_FLOORS = 7;
@@ -41,7 +44,7 @@ final class Serializers {
         JsonObject o = new JsonObject()
                 .put("version", RUN_VERSION)
                 .put("seed", r.seed)
-                .put("ascension", r.ascension)
+                .put("difficulty", r.difficulty)
                 .put("character", r.character)
                 .put("mastery", r.mastery)
                 .put("finalAct", r.finalAct)
@@ -82,6 +85,7 @@ final class Serializers {
                 .put("eventId", r.eventId)
                 .put("eventResolved", r.eventResolved)
                 .put("eventBattlePending", r.eventBattlePending)
+                .put("eventGame", r.eventGame)
                 .put("eventLog", strings(r.eventLog))
                 .put("pathUnlocks", strings(r.pathUnlocks))
                 .put("route", strings(r.route))
@@ -103,14 +107,7 @@ final class Serializers {
             loadout.add(new JsonObject().put("kind", c.kind.name()).put("id", c.id).put("rarity", c.rarity.name()).put("rerolled", c.rerolled));
         }
         o.put("loadout", loadout);
-        JsonArray timeline = new JsonArray();
-        for (Snapshot s : r.timeline) {
-            timeline.add(new JsonObject().put("act", s.act()).put("floor", s.floor()).put("label", s.label())
-                    .put("hp", s.hp()).put("maxHp", s.maxHp()).put("gold", s.gold()).put("kills", s.kills())
-                    .put("damage", s.damage()).put("leaks", s.leaks()).put("relics", s.relics())
-                    .put("towers", s.towers()).put("seconds", s.seconds()));
-        }
-        o.put("timeline", timeline);
+        o.put("timeline", timeline(r.timeline));
 
         JsonArray rewards = new JsonArray();
         for (RewardOption ro : r.rewards) {
@@ -139,7 +136,8 @@ final class Serializers {
         // Before version 3 every map used the classic layout, whose node ids the save refers to.
         if (version < 1 || version > RUN_VERSION) throw new JsonException("unsupported run save version " + version);
         RunState r = new RunState(o.getLong("seed"));
-        r.ascension = o.getInt("ascension");
+        // Version 5 replaced the 15 Ascension levels with 4 difficulty levels.
+        r.difficulty = version >= 5 ? o.getInt("difficulty", 0) : Balance.difficultyOfAscension(o.getInt("ascension", 0));
         r.act = o.getInt("act");
         r.mapStyle = o.getInt("mapStyle", RunMapGenerator.STYLE_CLASSIC);
         r.mapFloors = o.getInt("mapFloors", CLASSIC_FLOORS);
@@ -169,11 +167,7 @@ final class Serializers {
             card.rerolled = c.getInt("rerolled", 0);
             r.loadout.add(card);
         }
-        for (JsonObject s : o.optArray("timeline").objects()) {
-            r.timeline.add(new Snapshot(s.getInt("act"), s.getInt("floor"), s.getString("label"), s.getInt("hp"),
-                    s.getInt("maxHp"), s.getInt("gold"), s.getLong("kills"), s.getLong("damage"), s.getLong("leaks"),
-                    s.getInt("relics"), s.getInt("towers"), s.getLong("seconds")));
-        }
+        r.timeline.addAll(readTimeline(o.optArray("timeline")));
         r.currentNode = o.getInt("currentNode");
         r.visited.addAll(o.getArray("visited").ints());
         r.hp = o.getInt("hp");
@@ -203,6 +197,7 @@ final class Serializers {
         if (r.eventId != null) content.event(r.eventId);
         r.eventResolved = o.getBool("eventResolved", false);
         r.eventBattlePending = o.getBool("eventBattlePending", false);
+        r.eventGame = o.getString("eventGame", null);
         r.eventLog.addAll(o.optArray("eventLog").strings());
         // Version 4 added the route beyond act 4; older runs have none and keep their act count.
         r.pathUnlocks.addAll(o.optArray("pathUnlocks").strings());
@@ -275,6 +270,11 @@ final class Serializers {
 
     // ================================================================== profile
 
+    /** A deep copy of a profile, through the save format. */
+    public static Profile copyProfile(Profile p) {
+        return readProfile(writeProfile(p));
+    }
+
     static JsonObject writeProfile(Profile p) {
         JsonObject perks = new JsonObject();
         p.perks.forEach(perks::put);
@@ -284,10 +284,18 @@ final class Serializers {
         p.skins.forEach(skins::put);
         JsonArray history = new JsonArray();
         for (Profile.HistoryEntry h : p.history) {
-            history.add(new JsonObject().put("seed", h.seed()).put("ascension", h.ascension()).put("won", h.won())
+            history.add(new JsonObject().put("seed", h.seed()).put("difficulty", h.difficulty()).put("won", h.won())
                     .put("act", h.act()).put("floors", h.floors()).put("essence", h.essence()).put("date", h.date()).put("character", h.character())
                     .put("kills", h.kills()).put("damage", h.damage()).put("seconds", h.seconds()));
-            if (h.dev()) history.getObject(history.size() - 1).put("dev", true);
+            JsonObject last = history.getObject(history.size() - 1);
+            if (h.dev()) last.put("dev", true);
+            Profile.RunDetail d = h.detail();
+            if (d != null) {
+                last.put("detail", new JsonObject().put("relics", strings(d.relics())).put("towers", strings(d.towers()))
+                        .put("powers", strings(d.powers())).put("biomes", strings(d.biomes())).put("finalAct", d.finalAct())
+                        .put("ending", d.ending()).put("leaks", d.leaks()).put("bosses", d.bosses())
+                        .put("timeline", timeline(d.timeline())));
+            }
         }
         return new JsonObject()
                 .put("version", PROFILE_VERSION)
@@ -301,7 +309,8 @@ final class Serializers {
                 .put("achievements", strings(p.achievements))
                 .put("counters", stats(p.stats))
                 .put("lastCharacter", p.lastCharacter)
-                .put("maxAscension", p.maxAscension)
+                .put("name", p.name)
+                .put("maxDifficulty", p.maxDifficulty)
                 .put("runs", p.runs)
                 .put("wins", p.wins)
                 .put("bestFloor", p.bestFloor)
@@ -325,18 +334,33 @@ final class Serializers {
         p.achievements.addAll(o.optArray("achievements").strings());
         readStats(o.optObject("counters"), p.stats);
         p.lastCharacter = o.getString("lastCharacter", "warden");
-        p.maxAscension = o.getInt("maxAscension", 0);
+        int version = o.getInt("version", 1);
+        p.name = o.getString("name", "");
+        // Version 4 replaced the 15 Ascension levels with 4 difficulty levels: winning Ascension n opened n + 1,
+        // so the highest level won maps to a difficulty and the one above it opens.
+        p.maxDifficulty = version >= 4 ? o.getInt("maxDifficulty", 0)
+                : o.getInt("maxAscension", 0) <= 0 ? 0 : Math.min(3, Balance.difficultyOfAscension(o.getInt("maxAscension", 0) - 1) + 1);
         p.runs = o.getInt("runs", 0);
         p.wins = o.getInt("wins", 0);
         p.bestFloor = o.getInt("bestFloor", 0);
         p.totalKills = o.getInt("totalKills", 0);
         p.bossesKilled = o.getInt("bossesKilled", 0);
-        if (o.getInt("version", 1) < 2) seedCounters(p);
+        if (version < 2) seedCounters(p);
+        if (version < 4) fromAscension(p);
         for (JsonObject h : o.optArray("history").objects()) {
-            p.history.add(new Profile.HistoryEntry(h.getString("seed"), h.getInt("ascension"), h.getBool("won", false),
+            int level = h.has("difficulty") ? h.getInt("difficulty") : Balance.difficultyOfAscension(h.getInt("ascension", 0));
+            Profile.RunDetail detail = null;
+            if (h.has("detail")) {
+                JsonObject d = h.getObject("detail");
+                detail = new Profile.RunDetail(List.copyOf(d.optArray("relics").strings()), List.copyOf(d.optArray("towers").strings()),
+                        List.copyOf(d.optArray("powers").strings()), List.copyOf(d.optArray("biomes").strings()),
+                        readTimeline(d.optArray("timeline")), d.getInt("finalAct", 3), d.getString("ending", ""),
+                        d.getLong("leaks", 0), d.getLong("bosses", 0));
+            }
+            p.history.add(new Profile.HistoryEntry(h.getString("seed"), level, h.getBool("won", false),
                     h.getInt("act"), h.getInt("floors"), h.getInt("essence"), h.getString("date", ""),
                     h.getString("character", "warden"), h.getLong("kills", 0), h.getLong("damage", 0), h.getLong("seconds", 0),
-                    h.getBool("dev", false)));
+                    h.getBool("dev", false), detail));
         }
         return p;
     }
@@ -353,8 +377,39 @@ final class Serializers {
         s.set("kills", p.totalKills);
         s.set("kills.boss", p.bossesKilled);
         s.max("floors", p.bestFloor);
-        // Winning at level N unlocked level N + 1.
-        if (p.maxAscension > 0) s.max("ascension.won", p.maxAscension - 1);
+    }
+
+    /** Ascension counters and achievements of version 3 profiles, as difficulty levels. */
+    private static void fromAscension(Profile p) {
+        Stats s = p.stats;
+        for (var e : s.withPrefix("max.ascension.won").entrySet()) {
+            s.max("difficulty.won" + e.getKey(), Balance.difficultyOfAscension((int) (long) e.getValue()));
+        }
+        // The Ascension achievements are gone; what they unlocked stays unlocked.
+        p.achievements.removeIf(a -> a.startsWith("ascension_"));
+        if (p.maxDifficulty >= 2) p.achievements.add("win_hard");
+        if (p.maxDifficulty >= 3) p.achievements.add("win_cursed");
+    }
+
+    static JsonArray timeline(List<Snapshot> points) {
+        JsonArray timeline = new JsonArray();
+        for (Snapshot s : points) {
+            timeline.add(new JsonObject().put("act", s.act()).put("floor", s.floor()).put("label", s.label())
+                    .put("hp", s.hp()).put("maxHp", s.maxHp()).put("gold", s.gold()).put("kills", s.kills())
+                    .put("damage", s.damage()).put("leaks", s.leaks()).put("relics", s.relics())
+                    .put("towers", s.towers()).put("seconds", s.seconds()));
+        }
+        return timeline;
+    }
+
+    static List<Snapshot> readTimeline(JsonArray a) {
+        List<Snapshot> out = new ArrayList<>();
+        for (JsonObject s : a.objects()) {
+            out.add(new Snapshot(s.getInt("act"), s.getInt("floor"), s.getString("label"), s.getInt("hp"),
+                    s.getInt("maxHp"), s.getInt("gold"), s.getLong("kills"), s.getLong("damage"), s.getLong("leaks"),
+                    s.getInt("relics"), s.getInt("towers"), s.getLong("seconds")));
+        }
+        return out;
     }
 
     private static JsonObject longs(Map<String, Long> values) {

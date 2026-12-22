@@ -33,17 +33,18 @@ final class BuildPanel {
     private final App app;
     private final BattleScreen screen;
     private final Battle battle;
-    private final List<String> ids;
+    private List<String> ids;
     private int page;
 
     BuildPanel(App app, BattleScreen screen) {
         this.app = app;
         this.screen = screen;
         this.battle = screen.battle();
-        this.ids = new ArrayList<>(battle.config().blueprints().keySet());
+        this.ids = battle.blueprintIds();
     }
 
     void handleKeys(Ui ui) {
+        ids = battle.blueprintIds(); // dev tools can add blueprints mid-battle
         for (int i = 0; i < 9 && page * PAGE + i < ids.size(); i++) {
             if (ui.in.keyPressed(KeyEvent.VK_1 + i)) screen.pick(ids.get(page * PAGE + i));
         }
@@ -55,7 +56,9 @@ final class BuildPanel {
     }
 
     void render(Graphics2D g, Ui ui, double x, double y, double w, double bottom) {
+        ids = battle.blueprintIds();
         int pages = pages();
+        page = Math.min(page, pages - 1);
         Draw.textLeftMid(g, "Blueprints", x, y + 8, Theme.bold(14), Theme.TEXT_DIM);
         double right = x + w;
         if (pages > 1) {

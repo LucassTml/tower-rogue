@@ -41,10 +41,20 @@ public final class RunMapScreen implements Screen {
     private double time;
     private boolean menuOpen;
     private boolean confirmAbandon;
+    /** Non-null when opened from a run menu to look at the map only; Back calls it. */
+    private final Runnable back;
+    private final RunMenu views;
 
     public RunMapScreen(App app) {
+        this(app, null);
+    }
+
+    /** {@code back} != null: view only (from a run menu, a battle too), nothing can be chosen. */
+    RunMapScreen(App app, Runnable back) {
         this.app = app;
         this.run = app.run();
+        this.back = back;
+        this.views = back == null ? new RunMenu(app) : null;
         paintLand();
     }
 
@@ -68,6 +78,7 @@ public final class RunMapScreen implements Screen {
 
     @Override
     public void render(Graphics2D g, Ui ui, double frameDt) {
+        if (views != null && views.cover(g, ui, frameDt)) return;
         RunState s = run.state();
         ActDef act = run.biome();
         Widgets.background(g, time, Theme.rgb(act.theme().accent()));
@@ -83,6 +94,11 @@ public final class RunMapScreen implements Screen {
         ui.setBlocked(false);
 
         boolean escape = ui.in.keyPressed(KeyEvent.VK_ESCAPE);
+        if (back != null) {
+            Draw.shadowText(g, "Viewing the map", CX, 686, Theme.bold(15), Theme.GOLD);
+            if (ui.button("Back", 24, 680, 100, 30, true, Ui.Style.PRIMARY) || escape) back.run();
+            return;
+        }
         if (menuOpen) drawMenu(g, ui, escape);
         else if (escape) menuOpen = true;
     }
@@ -194,13 +210,13 @@ public final class RunMapScreen implements Screen {
             lines.add(describe(hovered.type));
             if (hovered.id == s.gatekeeperNode) lines.add("The Gatekeeper waits here. He carries half of a key.");
             if (hovered.id == s.lockedDoorNode) lines.add("A door stands here, attached to nothing.");
-            lines.add(canGo ? "+ Click to travel here." : s.visited.contains(hovered.id) ? "You have been here." : "Not reachable from your position.");
+            lines.add(canGo && back == null ? "+ Click to travel here." : canGo ? "You can travel here next." : s.visited.contains(hovered.id) ? "You have been here." : "Not reachable from your position.");
             ui.tooltip(boss ? b.name() : hovered.type.label, nodeColor(hovered.type), lines);
-            if (canGo && ui.clicked(nx(hovered) - 54, ny(hovered) - 54, 108, 108)) {
+            if (canGo && back == null && ui.clicked(nx(hovered) - 54, ny(hovered) - 54, 108, 108)) {
                 if (run.chooseNode(hovered.id)) app.showRunPhase();
             }
         }
-        if (s.currentNode < 0) Draw.shadowText(g, "Choose a starting point", CX, 686, Theme.bold(15), Theme.GOLD);
+        if (s.currentNode < 0 && back == null) Draw.shadowText(g, "Choose a starting point", CX, 686, Theme.bold(15), Theme.GOLD);
     }
 
     /** Footprints between two nodes. */
@@ -407,16 +423,17 @@ public final class RunMapScreen implements Screen {
     private void drawMenu(Graphics2D g, Ui ui, boolean escape) {
         g.setColor(new Color(10, 5, 12, 180));
         g.fillRect(0, 0, 1280, 720);
-        double w = 360, h = 330, x = 640 - w / 2, y = 360 - h / 2;
+        double w = 360, h = 384, x = 640 - w / 2, y = 360 - h / 2;
         Draw.panel(g, x, y, w, h);
         Draw.shadowText(g, "Menu", 640, y + 40, Theme.title(28), Theme.TEXT);
         if (ui.button("Resume", x + 40, y + 74, w - 80, 44, true, Ui.Style.PRIMARY) || escape) {
             menuOpen = false;
             confirmAbandon = false;
         }
-        if (ui.button("Settings", x + 40, y + 128, w - 80, 44, true)) app.openSettings();
-        if (ui.button("Save & quit to menu", x + 40, y + 182, w - 80, 44, true)) app.toMainMenu();
-        if (ui.button(confirmAbandon ? "Click again to abandon" : "Abandon run", x + 40, y + 236, w - 80, 44, true, Ui.Style.DANGER)) {
+        if (ui.button("Collection", x + 40, y + 128, w - 80, 44, true)) views.openCollection();
+        if (ui.button("Settings", x + 40, y + 182, w - 80, 44, true)) app.openSettings();
+        if (ui.button("Save & quit to menu", x + 40, y + 236, w - 80, 44, true)) app.toMainMenu();
+        if (ui.button(confirmAbandon ? "Click again to abandon" : "Abandon run", x + 40, y + 290, w - 80, 44, true, Ui.Style.DANGER)) {
             if (confirmAbandon) {
                 run.abandon();
                 app.showRunPhase();

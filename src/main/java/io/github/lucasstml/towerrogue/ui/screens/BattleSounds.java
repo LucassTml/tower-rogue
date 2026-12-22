@@ -44,6 +44,7 @@ final class BattleSounds {
 
     Audio.Scene scene() {
         if (!bossAlive) return Audio.Scene.BATTLE;
+        if (transformed) return lastStretch ? Audio.Scene.LAST_FORM : Audio.Scene.BOSS_FORM; // second form, own tune
         return lastStretch ? Audio.Scene.LAST_BOSS : Audio.Scene.BOSS;
     }
 

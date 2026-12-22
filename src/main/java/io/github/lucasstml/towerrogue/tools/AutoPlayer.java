@@ -27,7 +27,7 @@ import java.util.Set;
  * tower it could build (at most two of a type) with every upgrade and specialization it could buy and
  * takes the one that adds the most damage per mana, saving up when something much better is close.
  * It casts powers at the densest group and starts waves as soon as the last one is dead. It never
- * sells, never aims and never calls early, so it is "average": if the bot can win a fight, a
+ * sells and never aims, so it is "average": if the bot can win a fight, a
  * thoughtful player can too.
  */
 public final class AutoPlayer {
@@ -75,18 +75,7 @@ public final class AutoPlayer {
         for (Enemy e : battle.enemies()) if (Ward.of(e.def) != null) wards.add(Ward.of(e.def));
         if (s == Battle.State.WAVE) castPowers();
         buildAndUpgrade();
-        if (battle.canStartWave() && (s == Battle.State.PREP || mopUp())) submit(new BattleCommand.StartWave());
-    }
-
-    /** Like most players: the stragglers of a wave are no reason to wait, unless a boss is about. */
-    private boolean mopUp() {
-        int alive = 0;
-        for (Enemy e : battle.enemies()) {
-            if (!e.alive) continue;
-            if (e.boss() || e.progress() > 0.6) return false;
-            alive++;
-        }
-        return alive <= 3 && battle.wavesStarted() < battle.totalWaves() - 1;
+        if (battle.canStartWave()) submit(new BattleCommand.StartWave());
     }
 
     // ------------------------------------------------------------------ powers

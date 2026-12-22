@@ -56,7 +56,7 @@ Run: gold.earned, gold.spent, max.gold, relics.gained, towers.gained, powers.gai
 biome.<biome> (its boss was beaten), acts.flawless (whole act without a leak), omens.curse, omens.blessing (acts beaten under one),
 loadout.<rarity>, loadout.rerolls.
 Lifetime only: runs, runs.<hero>, wins, wins.<hero>, wins.act<n>, defeats, streak, max.streak (wins in a row), max.floors,
-max.ascension.won, max.ascension.won.<hero>.
+max.difficulty.won, max.difficulty.won.<hero> (hardest difficulty level won, 0-3), difficulty.wins.<level>.
 Other achievement scopes: `own` (state of the run now) and `meta` (profile facts), see content/AchievementDef.java.
 
 ## Sprites (src/main/resources/sprites/<folder>/<id>.png)
@@ -130,3 +130,39 @@ Some achievements are hidden: shown as ??? with a hint line ("hint" field). Dev 
 
 ## Item gained
 Relics and powers gained outside the reward screen (events, treasure, shops) play a short Isaac-style pickup moment: the hero lifts the item, its sprite, name and description.
+
+# alpha 3.2 update 2 contract (December 2026)
+
+Work is split by area; each area owns its files and only makes small additive edits elsewhere (re-read before editing).
+
+## A. Profiles and progression (chat "Profiles, difficulty and unlocks")
+Owns: save/*, meta/*, update/SaveBackup.java, ui/App.java, ui/Settings.java, ui/screens/{MainMenuScreen,SanctumScreen,CollectionScreen,AchievementsScreen,SettingsOverlay}.java, new screens for history and dev profiles, data/{perks,achievements,balance(ascension and difficulty sections only)}.json, docs/COMO_DESBLOQUEAR.md.
+- 3 profile slots, chosen at the top of the main menu; each slot has its own profile and run; settings stay shared. Existing saves become slot 1. Import save imports into the current slot. Dev mode may create more slots and has a screen to create a customised profile (unlocks, Essence, wins, mastery) or start from zero.
+- Ascension is removed. Four difficulty levels, unlocked one by one (start with the first; the area decides the unlock points). After many wins a 5x battle speed unlocks.
+- Towers can no longer be bought with Essence in the Sanctum; every locked tower is unlocked by an achievement. The Sanctum gets better options and amounts.
+- Collection shows how each thing was unlocked (also on twisted heroes). A match history page shows stats of past runs.
+- docs/COMO_DESBLOQUEAR.md (pt-BR): how to unlock everything (items, heroes, twisted forms, areas, paths, endings), plus items, sets and synergies explained.
+
+## B. Gambling and events (chat "Gambling and events")
+Owns: run/{EventEngine,GambleRoll}.java, data/events.json, ui/screens/{EventScreen,GambleShow,GambleAct}.java and new minigame files, tools/art/gamble*.py, sprites/gamble/.
+- Blackjack as a random gamble event, plus other games of chance (roulette, dice and more), animated, seeded and save-safe like the existing gambles.
+- Event result texts show the relic or power obtained (name and icon).
+
+## C. Art, music and screens (chat "Art, music and screens")
+Owns: audio/*, ui/GameApp.java, ui/screens/{CharacterSelectScreen,RewardScreen,RunMapScreen,ShopScreen,RestScreen,LoadoutScreen}.java, tools/art/* except gamble*, sprites/* except gamble/, README.md, packaging/*.
+- Hero select: the right-hand art becomes a variation in the same pixel-art style as the main left one. Fix the crash when clicking twisted Bram.
+- More music, with different tracks for different parts of the game.
+- Window and taskbar icon is the game's castle icon, as on the exe.
+- Catapult sprite: face no longer cut off.
+- Reward screen: other cards stay clickable; the last one clicked is the choice until confirmed.
+- During a run the menu can open the map and the Collection (read only).
+- README for players: features and how to get the game, no Java instructions.
+
+## D. Battle and balance (subagent)
+Owns: battle/*, relic/*, rules/*, tools/*, ui/debug/*, run/DevTools.java, ui/screens/{BattleScreen,BuildPanel,Battlefield,BattleFx,BossMoments,PowerBar}.java, data/{towers,enemies,acts,relics,powers,affixes,characters,synergies}.json, data/balance.json (except ascension/difficulty).
+- A boss that reaches the castle stays there and keeps damaging it until it dies or the castle falls.
+- Side alert listing enemies that got through because nothing could hurt them (e.g. explosion-only); hover shows the enemy's traits.
+- Calling a wave early is removed.
+- Less mana from kills late in a run, less gold overall, higher prices. Nerf Cloning Vat, Sunforge, Used Bandage. Piggy bank shows what it holds.
+- A hamster boss variant.
+- Dev mode: given towers usable immediately in the current battle, battle speed set in dev persists across battles, more inspect and edit tools.

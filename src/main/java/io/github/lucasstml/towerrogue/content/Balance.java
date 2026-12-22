@@ -50,12 +50,15 @@ public final class Balance {
     public final int essencePerElite;
     public final int essencePerBoss;
     public final int essenceWin;
-    public final double essenceAscensionBonus;
-    public final List<AscensionLevel> ascension;
+    /** Difficulty levels by index; level 0 is open from the start. */
+    public final List<DifficultyLevel> difficulty;
+    /** Total run wins that open the 5x battle speed. */
+    public final int fastSpeedWins;
     /** The whole file: systems read their own sections from it with defaults ({@link #section}). */
     public final JsonObject raw;
 
-    public record AscensionLevel(int level, String text, JsonObject effects) {
+    /** @param essence Essence bonus of runs on this level (0.5 = +50%) */
+    public record DifficultyLevel(int level, String name, List<String> rules, double essence, JsonObject effects) {
     }
 
     public Balance(JsonObject o) {
@@ -117,13 +120,14 @@ public final class Balance {
         essencePerElite = ess.getInt("perElite");
         essencePerBoss = ess.getInt("perBoss");
         essenceWin = ess.getInt("win");
-        essenceAscensionBonus = ess.getDouble("ascensionBonus");
 
-        List<AscensionLevel> asc = new ArrayList<>();
-        for (JsonObject a : o.getArray("ascension").objects()) {
-            asc.add(new AscensionLevel(a.getInt("level"), a.getString("text"), a.getObject("effects")));
+        List<DifficultyLevel> levels = new ArrayList<>();
+        for (JsonObject a : o.getArray("difficulty").objects()) {
+            levels.add(new DifficultyLevel(a.getInt("level"), a.getString("name"), List.copyOf(a.getArray("rules").strings()),
+                    a.getDouble("essence", 0), a.getObject("effects")));
         }
-        ascension = List.copyOf(asc);
+        difficulty = List.copyOf(levels);
+        fastSpeedWins = o.getInt("fastSpeedWins", 15);
         raw = o;
     }
 
@@ -132,11 +136,19 @@ public final class Balance {
         return raw.optObject(name);
     }
 
-    /** Sum of one ascension effect over levels 1..level. */
-    public double ascensionTotal(String effect, int level) {
-        double total = 0;
-        for (AscensionLevel a : ascension) if (a.level() <= level) total += a.effects().getDouble(effect, 0);
-        return total;
+    /** One effect of a difficulty level (levels do not stack: each lists all of its effects). */
+    public double difficultyTotal(String effect, int level) {
+        return level(level).effects().getDouble(effect, 0);
+    }
+
+    /** The difficulty level, clamped to the ones that exist. */
+    public DifficultyLevel level(int level) {
+        return difficulty.get(Math.max(0, Math.min(level, difficulty.size() - 1)));
+    }
+
+    /** Difficulty level that matches a level of the old Ascension ladder (0-15), for old saves. */
+    public static int difficultyOfAscension(int ascension) {
+        return ascension <= 0 ? 0 : ascension <= 4 ? 1 : ascension <= 9 ? 2 : 3;
     }
 
     private static double[] doubles(JsonArray a) {
@@ -151,7 +163,8 @@ public final class Balance {
         return m;
     }
 
-    public int maxAscension() {
-        return ascension.size();
+    /** Highest difficulty level. */
+    public int maxDifficulty() {
+        return difficulty.size() - 1;
     }
 }

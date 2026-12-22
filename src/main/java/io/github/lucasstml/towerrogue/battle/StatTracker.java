@@ -38,7 +38,6 @@ final class StatTracker {
         b.bus().subscribe(BattleEvents.WaveStarted.class, e -> {
             leakedThisWave = false;
             stats.add("waves.started", 1);
-            if (e.early()) stats.add("waves.early", 1);
         });
         b.bus().subscribe(BattleEvents.WaveCleared.class, e -> {
             stats.add("waves.cleared", 1);

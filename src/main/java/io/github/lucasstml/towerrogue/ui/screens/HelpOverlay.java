@@ -28,7 +28,7 @@ public final class HelpOverlay {
             "Hover over anything to see what it does.",
     };
     private static final String[][] KEYS = {
-            {"1-9", "Choose a tower"}, {"Shift+click", "Keep building"}, {"Right-click", "Cancel"}, {"Space", "Start or call a wave"},
+            {"1-9", "Choose a tower"}, {"Shift+click", "Keep building"}, {"Right-click", "Cancel"}, {"Space", "Start the next wave"},
             {"Q W E R", "Powers"}, {"U / S / T", "Upgrade / sell / target"}, {"P / F", "Pause / speed"}, {"M / F11", "Mute / fullscreen"},
             {"Esc / H", "Menu / this help"},
     };

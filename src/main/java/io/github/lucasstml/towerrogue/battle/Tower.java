@@ -178,6 +178,24 @@ public final class Tower {
 
     public double boostTime() { return boostTime; }
 
+    /** Dev inspector: the temporary multipliers and counters on top of the stat sheet. */
+    public List<String> debugState() {
+        List<String> out = new ArrayList<>();
+        if (auraDamage != 0 || auraSpeed != 0 || auraRange != 0) out.add(String.format(java.util.Locale.ROOT, "Auras: %+.0f%% damage, %+.0f%% speed, %+.0f%% range", auraDamage * 100, auraSpeed * 100, auraRange * 100));
+        if (boostTime > 0) out.add(String.format(java.util.Locale.ROOT, "Boost: %+.0f%% damage, %+.0f%% speed for %.1fs", boostDamage * 100, boostSpeed * 100, boostTime));
+        if (slowTime > 0) out.add(String.format(java.util.Locale.ROOT, "Slowed: -%.0f%% speed for %.1fs", slowPct * 100, slowTime));
+        if (hookSpeed != 0) out.add(String.format(java.util.Locale.ROOT, "Relic speed: %+.0f%%", hookSpeed * 100));
+        if (lunarTime > 0) out.add(String.format(java.util.Locale.ROOT, "Moon: %+.0f%% damage, %+.0f%% speed", lunarDamage * 100, lunarSpeed * 100));
+        if (mirrorUntil >= 0) out.add(String.format(java.util.Locale.ROOT, "Mirror split: %.0f%%", mirrorPct * 100));
+        if (disabled > 0) out.add(String.format(java.util.Locale.ROOT, "Disabled for %.1fs", disabled));
+        if (growth() != 1) out.add(String.format(java.util.Locale.ROOT, "Growth: x%.2f (%d waves)", growth(), wavesGrown));
+        if (beamHits > 0) out.add("Beam hits on target: " + beamHits + String.format(java.util.Locale.ROOT, " (ramp %.0f%%)", beamHeat() * 100));
+        if (stored > 0) out.add("Piggy bank holds " + (int) stored + " mana");
+        if (souls > 0) out.add("Souls: " + souls);
+        out.add(String.format(java.util.Locale.ROOT, "Next attack in %.2fs · invested %d mana · target %s", Math.max(0, cooldown), invested, targetMode.label));
+        return out;
+    }
+
     /** Slows attacks by a fraction for a while (the stronger slow wins while both last). */
     public void slow(double pct, double seconds) {
         slowPct = Math.min(0.75, Math.max(slowPct, pct));

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Aggregated rule changes coming from relics, meta perks and Ascension.
+ * Aggregated rule changes coming from relics, meta perks and the difficulty level.
  *
  * <p>Everything that "changes a number" funnels into this one plain-data object, which is
  * rebuilt from scratch whenever the run changes (relic gained, run loaded). Systems read
@@ -94,11 +94,10 @@ public final class Modifiers {
         return out;
     }
 
-    /** Adds the cumulative effects of Ascension levels 1..level. */
-    public void applyAscension(Balance balance, int level) {
-        for (Balance.AscensionLevel a : balance.ascension) {
-            if (a.level() > level) continue;
-            JsonObject e = a.effects();
+    /** Adds the effects of a difficulty level (each level lists all of its effects). */
+    public void applyDifficulty(Balance balance, int level) {
+        {
+            JsonObject e = balance.level(level).effects();
             enemyHpPct += e.getDouble("enemyHp", 0);
             maxHpBonus += e.getInt("maxHp", 0);
             eliteExtraAffixes += e.getInt("eliteAffixes", 0);

@@ -77,10 +77,12 @@ public final class App {
         this.input = input;
         this.ui = new Ui(input);
         this.saves = new SaveManager(content);
+        this.settings = Settings.load(saves.directory());
+        int slot = settings.slot <= saves.slotCount() ? settings.slot : 1;
+        saves.useSlot(slot);
         this.profile = saves.loadProfile();
         Art.useSkins(profile.skins);
         this.popups = new AchievementPopups(content);
-        this.settings = Settings.load(saves.directory());
         this.updater = new Updater(saves.directory());
         Lang.use(settings.language);
         screens.set(new MainMenuScreen(this));
@@ -108,8 +110,57 @@ public final class App {
         screens.set(new CollectionScreen(this));
     }
 
-    public void newRun(long seed, int ascension, String character) {
-        RunState state = MetaProgression.startRun(content, profile, seed, ascension, character);
+    public void toHistory() {
+        toHistory(null);
+    }
+
+    /** @param selected run shown first, or null for the newest */
+    public void toHistory(Profile.HistoryEntry selected) {
+        screens.set(new io.github.lucasstml.towerrogue.ui.screens.HistoryScreen(this, selected));
+    }
+
+    public void toDevProfile() {
+        if (settings.dev) screens.set(new io.github.lucasstml.towerrogue.ui.screens.DevProfileScreen(this));
+    }
+
+    // ================================================================== profile slots
+
+    /** Switches to another profile slot (its own profile and run); settings stay shared. */
+    public void useSlot(int n) {
+        useSlot(n, true);
+    }
+
+    /** @param keep false after the slot in use was deleted: nothing of it is written back */
+    public void useSlot(int n, boolean keep) {
+        if (keep && run != null && !run.state().phase.finished()) saves.saveRun(run.state());
+        if (keep) saves.saveProfile(profile);
+        run = null;
+        saves.useSlot(n);
+        profile = saves.loadProfile();
+        Art.useSkins(profile.skins);
+        settings.slot = n;
+        settings.save();
+    }
+
+    /** Starts a fresh profile in an empty slot and switches to it. */
+    public void createSlot(int n, String name) {
+        createSlot(n, name, true);
+    }
+
+    public void createSlot(int n, String name, boolean keep) {
+        useSlot(n, keep);
+        Profile p = new Profile();
+        p.name = name;
+        replaceProfile(p);
+    }
+
+    /** True once enough runs are won for the 5x battle speed (always in dev mode). */
+    public boolean fastSpeed() {
+        return profile.wins >= content.balance().fastSpeedWins || settings.dev;
+    }
+
+    public void newRun(long seed, int difficulty, String character) {
+        RunState state = MetaProgression.startRun(content, profile, seed, difficulty, character);
         saves.saveProfile(profile);
         attach(state);
         showRunPhase();
@@ -272,18 +323,14 @@ public final class App {
     private void updateMusic() {
         Audio.mute(silenced || (settings.muteInBackground && !windowFocused));
         Screen s = screens.target();
-        Audio.Scene scene = Audio.Scene.MENU;
-        if (s instanceof BattleScreen b) scene = b.scene();
-        else if (s instanceof LoadoutScreen) scene = Audio.Scene.SUMMONING;
-        else if (s instanceof ShopScreen) scene = Audio.Scene.SHOP;
-        else if (s instanceof RestScreen) scene = Audio.Scene.CAMP;
-        else if (s instanceof RunEndScreen) scene = run.state().phase == RunPhase.VICTORY ? Audio.Scene.WON : Audio.Scene.LOST;
-        else if (s instanceof RunMapScreen || s instanceof RewardScreen || s instanceof EventScreen || s instanceof io.github.lucasstml.towerrogue.ui.screens.CrossroadsScreen) scene = Audio.Scene.ROAD;
-        Audio.music(scene, scene == Audio.Scene.BATTLE ? run.biome().id() : null);
+        // area C: one tune per screen, act, biome, ending and boss form (MusicPicker)
+        Audio.Scene scene = io.github.lucasstml.towerrogue.ui.screens.MusicPicker.scene(this, s);
+        Audio.music(scene, io.github.lucasstml.towerrogue.ui.screens.MusicPicker.key(this, scene));
     }
 
     /** Run screens without a menu of their own get a small one (Esc or the corner button). */
     private boolean gameMenu;
+    private io.github.lucasstml.towerrogue.ui.screens.RunMenu menuViews;
 
     private boolean needsGameMenu(Screen s) {
         return run != null && !run.state().phase.finished() && (s instanceof ShopScreen || s instanceof EventScreen
@@ -300,14 +347,17 @@ public final class App {
             if (ui.button("Menu  [Esc]", 1166, 686, 104, 26, true, Ui.Style.GHOST, Theme.bold(12)) || escape) gameMenu = true;
             return;
         }
+        if (menuViews == null) menuViews = new io.github.lucasstml.towerrogue.ui.screens.RunMenu(this); // area C: run map and Collection
+        if (menuViews.cover(g, ui, 1 / 60.0, escape)) return;
         g.setColor(new Color(10, 5, 12, 180));
         g.fillRect(0, 0, 1280, 720);
-        double w = 360, h = 276, x = 640 - w / 2, y = 360 - h / 2;
+        double w = 360, h = 330, x = 640 - w / 2, y = 360 - h / 2;
         Draw.panel(g, x, y, w, h);
         Draw.shadowText(g, "Menu", 640, y + 40, Theme.title(28), Theme.TEXT);
         if (ui.button("Resume", x + 40, y + 74, w - 80, 44, true, Ui.Style.PRIMARY) || escape) gameMenu = false;
-        if (ui.button("Settings", x + 40, y + 128, w - 80, 44, true)) openSettings();
-        if (ui.button("Save & quit to menu", x + 40, y + 182, w - 80, 44, true)) {
+        menuViews.viewButtons(ui, x + 40, y + 128, w - 80, 44);
+        if (ui.button("Settings", x + 40, y + 182, w - 80, 44, true)) openSettings();
+        if (ui.button("Save & quit to menu", x + 40, y + 236, w - 80, 44, true)) {
             gameMenu = false;
             toMainMenu();
         }

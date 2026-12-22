@@ -59,10 +59,10 @@ final class GambleShow {
         this.accent = accent;
         this.rnd = new SplittableRandom(seed);
         this.fx.density = app.settings.particles;
-        for (GambleRoll.Stake s : roll.stakes()) looks.add(look(s, roll.before()));
+        for (GambleRoll.Stake s : roll.stakes()) looks.add(look(s, roll.before(), roll.wager()));
         prize = looks.get(roll.landed());
-        paintBackdrop();
-        this.act = GambleAct.create(anim != null ? anim : byOdds(roll), this);
+        paintBackdrop(backdrop, accent, rnd, 228);
+        this.act = GambleAct.create(roll.table() != null ? roll.table().getString("type") : anim != null ? anim : byOdds(roll), this);
     }
 
     private static String byOdds(GambleRoll roll) {
@@ -158,6 +158,8 @@ final class GambleShow {
             Draw.shadowText(g, prize.label(), x + 3 + W / 2.0 + sx + (prize.strip() == null ? 0 : 34), y + 3 + H - 45 + sy,
                     Theme.title((int) (34 * pop)), won() ? Theme.GOLD : Theme.BAD);
         }
+        String caption = act.caption(time);
+        if (caption != null) Draw.shadowText(g, caption, x + 3 + W / 2.0 + sx, y + 34 + sy, Theme.title(revealed ? 30 : 22), revealed ? Theme.GOLD : Theme.TEXT);
         g.setClip(clip);
         odds(g, x, y + H + 12);
     }
@@ -165,12 +167,18 @@ final class GambleShow {
     /** What is at stake and how likely it really is. */
     private void odds(Graphics2D g, double x, double y) {
         int n = looks.size();
+        if (n > 4) {
+            compactOdds(g, x, y);
+            return;
+        }
         double room = (W + 6.0) / n;
         for (int i = 0; i < n; i++) {
             GambleRoll.Stake s = roll.stakes().get(i);
             boolean out = revealed && i != roll.landed();
-            String percent = Math.round(s.chance() * 100) + "%", label = looks.get(i).label();
-            double tw = Math.max(Draw.width(g, label, Theme.font(14)), Draw.width(g, percent, Theme.bold(17)));
+            String label = looks.get(i).label(), percent = s.chance() < 0.095 && s.chance() > 0
+                    ? String.format(Locale.ROOT, "%.1f%%", s.chance() * 100) : Math.round(s.chance() * 100) + "%";
+            int small = n > 4 ? 12 : 14;
+            double tw = Math.max(Draw.width(g, label, Theme.font(small)), Draw.width(g, percent, Theme.bold(17)));
             double left = x + room * (i + 0.5) - (tw + 42) / 2;
             if (revealed && !out) Draw.fillRound(g, left - 10, y - 2, tw + 64, 42, 4, Theme.alpha(s.good() ? 0xF2C14E : 0xE05561, 0.25));
             Strip icon = looks.get(i).strip();
@@ -179,9 +187,30 @@ final class GambleShow {
                 g.drawImage(icon.image(looks.get(i).frame(), 0x1B1018, out ? 0.6 : 0), (int) (left + 17 - icon.fw * scale / 2.0), (int) (y + 19 - icon.fh * scale / 2.0), icon.fw * scale, icon.fh * scale, null);
             }
             Draw.text(g, percent, left + 42, y + 16, Theme.bold(17), out ? Theme.TEXT_FAINT : s.good() ? Theme.GOOD : Theme.BAD);
-            Draw.text(g, label, left + 42, y + 34, Theme.font(14), out ? Theme.TEXT_FAINT : Theme.TEXT_DIM);
+            Draw.text(g, label, left + 42, y + 34, Theme.font(small), out ? Theme.TEXT_FAINT : Theme.TEXT_DIM);
         }
         Draw.textRight(g, "Click or press Space to skip", x + W + 4, y + 54, Theme.font(12), Theme.TEXT_FAINT);
+    }
+
+    /** Many stakes (a slot machine): two rows of small icon, chance and name. */
+    private void compactOdds(Graphics2D g, double x, double y) {
+        int n = looks.size(), cols = (n + 1) / 2;
+        double room = (W + 6.0) / cols;
+        for (int i = 0; i < n; i++) {
+            GambleRoll.Stake s = roll.stakes().get(i);
+            boolean out = revealed && i != roll.landed();
+            double left = x + room * (i % cols) + 8, top = y + (i / cols) * 24;
+            String percent = s.chance() < 0.095 && s.chance() > 0 ? String.format(Locale.ROOT, "%.1f%%", s.chance() * 100) : Math.round(s.chance() * 100) + "%";
+            if (revealed && !out) Draw.fillRound(g, left - 6, top - 3, room - 6, 24, 4, Theme.alpha(s.good() ? 0xF2C14E : 0xE05561, 0.25));
+            Strip icon = looks.get(i).strip();
+            if (icon != null) {
+                double k = 16.0 / Math.max(icon.fw, icon.fh);
+                g.drawImage(icon.image(looks.get(i).frame(), 0x1B1018, out ? 0.6 : 0), (int) left, (int) top, (int) (icon.fw * k), (int) (icon.fh * k), null);
+            }
+            Draw.text(g, percent, left + 22, top + 14, Theme.bold(14), out ? Theme.TEXT_FAINT : s.good() ? Theme.GOOD : Theme.BAD);
+            Draw.text(g, Draw.ellipsize(g, looks.get(i).label(), Theme.font(12), room - 80), left + 70, top + 14, Theme.font(12), out ? Theme.TEXT_FAINT : Theme.TEXT_DIM);
+        }
+        Draw.textRight(g, "Click or press Space to skip", x + W + 4, y + 62, Theme.font(12), Theme.TEXT_FAINT);
     }
 
     private void ribbon(double after) {
@@ -217,8 +246,9 @@ final class GambleShow {
     }
 
     /** Curtains in the event's colour above a felt table, in four-pixel blocks like the props. */
-    private void paintBackdrop() {
-        int table = 228, cloth = PixelBuffer.mix(accent, 0x1B1018, 190), felt = PixelBuffer.mix(PixelBuffer.mix(0x2F5A46, accent, 60), 0x1B1018, 90);
+    static void paintBackdrop(PixelBuffer backdrop, int accent, SplittableRandom rnd, int table) {
+        int W = backdrop.image().getWidth(), H = backdrop.image().getHeight();
+        int cloth = PixelBuffer.mix(accent, 0x1B1018, 190), felt = PixelBuffer.mix(PixelBuffer.mix(0x2F5A46, accent, 60), 0x1B1018, 90);
         for (int y = 0; y < H; y += 4) {
             for (int x = 0; x < W; x += 4) {
                 double fold = Math.sin(x * 0.085 + Math.sin(x * 0.021) * 2 + Math.sin(y * 0.012) * 0.4);
@@ -279,9 +309,13 @@ final class GambleShow {
         if (s != null) sprite(b, s, looks.get(stake).frame(), cx, cy, scale);
     }
 
-    private static Look look(GambleRoll.Stake s, RunState before) {
+    private static Look look(GambleRoll.Stake s, RunState before, int wager) {
         for (JsonObject o : s.outcomes().objects()) {
             switch (o.getString("type")) {
+                case "payout" -> {
+                    int net = (int) Math.round(wager * o.getDouble("times")) - wager;
+                    return net > 0 ? gold(net) : new Look("Bet back", 0xF2C14E, "ui/coin", 0);
+                }
                 case "gold" -> {
                     return gold(o.getInt("amount"));
                 }
@@ -327,6 +361,7 @@ final class GambleShow {
                 default -> { }
             }
         }
+        if (!s.good() && wager > 0) return gold(-wager);
         return s.good() ? new Look("All quiet", 0x74A840, "gamble/icons", 5) : new Look("Nothing", 0x6A5A70, "gamble/icons", 3);
     }
 

@@ -1,6 +1,9 @@
 package io.github.lucasstml.towerrogue.ui.screens;
 
 import io.github.lucasstml.towerrogue.content.EventDef;
+import io.github.lucasstml.towerrogue.content.Rarity;
+import io.github.lucasstml.towerrogue.json.JsonObject;
+import io.github.lucasstml.towerrogue.run.Blackjack;
 import io.github.lucasstml.towerrogue.run.GambleRoll;
 import io.github.lucasstml.towerrogue.run.RunController;
 import io.github.lucasstml.towerrogue.run.RunState;
@@ -16,6 +19,8 @@ import java.awt.event.KeyEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Narrative "?" node (also the run-start blessing). */
 public final class EventScreen implements Screen {
@@ -62,11 +67,19 @@ public final class EventScreen implements Screen {
         scene("goblin_union", 0x9CCC3E, "enemies/grunt@0.4,0.7*4<", "enemies/grunt@0.62,0.76*5<", "enemies/shaman@0.84,0.7*4<", "relics/bounty_poster@0.5,0.46*3~", "relics/red_pen@0.78,0.46*2~", HERO);
         scene("haunted_vending", 0x5CC2E8, "towers/vault@0.62,0.74*6!", "relics/pickled_egg@0.42,0.46*2~", "relics/mood_ring@0.62,0.38*2~", "relics/snow_globe@0.82,0.46*2~", HERO);
         scene("dead_cartographer", 0xCBB79A, "enemies/skeleton@0.64,0.72*5<", "ui/scroll@0.44,0.84*4", "ui/scroll@0.82,0.86*3", "ui/flag@0.84,0.66*3", HERO);
+        scene("dealer_of_bones", 0x4FB07A, "enemies/skeleton@0.62,0.72*6<!", "ui/coin@0.42,0.86*3", "ui/coin@0.5,0.9*2", "ui/crown@0.62,0.4*3~", HERO);
+        scene("bone_wheel", 0xC8463A, "enemies/skeleton@0.66,0.72*5<", "ui/star@0.4,0.5*3~", "ui/coin@0.44,0.86*3!", "ui/coin@0.84,0.86*2", HERO);
+        scene("knucklebones", 0x9CCC3E, "enemies/ghoul@0.44,0.72*4<", "enemies/ghoul@0.7,0.74*5<", "ui/dice@0.56,0.88*3!", "ui/dice@0.66,0.9*2", "ui/skull@0.86,0.86*2", HERO);
+        scene("hungry_machine", 0xE8A03A, "towers/vault@0.62,0.74*6!", "ui/coin@0.42,0.46*3~", "ui/skull@0.82,0.44*3~", "ui/heart@0.62,0.36*2~", HERO);
         scene("the_understairs", 0x7A4AA0, "ui/door@0.6,0.76*9!", "ui/eye@0.6,0.66*2~", HERO);
     }
 
+    /** A log line that names a relic, power or blueprint starts with its tag (see EventEngine.tag). */
+    private static final Pattern TAG = Pattern.compile("\\[(relic|power|tower|lostrelic|lostpower):([A-Za-z0-9_]+)] (.*)");
     private final App app;
     private final RunController run;
+    /** The blackjack hand in play, if any. */
+    private BlackjackTable table;
     private double time;
     private Scenery scenery;
     private String sceneryFor;
@@ -82,6 +95,10 @@ public final class EventScreen implements Screen {
     @Override
     public void update(double dt) {
         time += dt;
+        if (table != null) {
+            table.update(dt);
+            if (run.state().eventGame == null) table = null;
+        }
         if (show == null) return;
         show.update(dt);
         if (show.done()) nextShow();
@@ -130,7 +147,13 @@ public final class EventScreen implements Screen {
         Draw.shadowText(g, e.title(), tx + tw / 2, 110, Theme.title(34), Theme.TEXT);
         double ty = 160 + Draw.paragraph(g, e.text(), tx, 160, tw, Theme.font(17), Theme.TEXT_DIM, 24) + 20;
 
-        if (show != null) {
+        if (Blackjack.is(s.eventGame)) {
+            if (table == null) table = new BlackjackTable(app, scene.color(), s.seed ^ s.eventRng.getState());
+            double top = Math.min(ty - 6, 706 - BlackjackTable.HEIGHT);
+            boolean key = ui.in.keyPressed(KeyEvent.VK_SPACE) || ui.in.keyPressed(KeyEvent.VK_ENTER);
+            if (key || ui.clicked(tx, top, BlackjackTable.W, BlackjackTable.H)) table.skip();
+            table.render(g, ui, tx, top);
+        } else if (show != null) {
             show.render(g, tx, stageTop(ty));
             boolean key = ui.in.keyPressed(KeyEvent.VK_SPACE) || ui.in.keyPressed(KeyEvent.VK_ENTER);
             if (key || ui.clicked(0, 0, 1280, 720)) {
@@ -152,17 +175,15 @@ public final class EventScreen implements Screen {
                     }
                 }
                 if (run.modifiers().eventLuck != 0) realOdds(g, run.odds(ch), tx + tw - 20, by + 26, ok);
-                Draw.text(g, ch.label(), tx + 20, by + 26, Theme.bold(17), ok ? Theme.GOLD : Theme.TEXT_FAINT);
-                String desc = ch.description().isEmpty() ? "" : ch.description();
+                Draw.text(g, stakes(ch, ch.label()), tx + 20, by + 26, Theme.bold(17), ok ? Theme.GOLD : Theme.TEXT_FAINT);
+                String desc = stakes(ch, ch.description());
                 if (!ok) desc = requirement(ch) + "   " + desc;
                 Draw.text(g, desc, tx + 20, by + 48, Theme.font(14), ok ? Theme.TEXT_DIM : Theme.BAD);
             }
         } else {
             Draw.text(g, "Outcome", tx, ty + 4, Theme.bold(18), Theme.GOLD);
             double ly = ty + 34;
-            for (String line : s.eventLog) {
-                ly += Draw.paragraph(g, "-  " + line, tx, ly, tw, Theme.font(16), Theme.TEXT, 22) + 4;
-            }
+            for (String line : s.eventLog) ly += logLine(g, ui, line, tx, ly, tw);
             String label = s.eventBattlePending ? "To battle!" : "Continue";
             if (ui.button(label, tx + tw / 2 - 130, Math.max(ly + 20, 560), 260, 50, true,
                     s.eventBattlePending ? Ui.Style.DANGER : Ui.Style.PRIMARY, Theme.bold(17))) {
@@ -170,6 +191,49 @@ public final class EventScreen implements Screen {
                 app.showRunPhase();
             }
         }
+    }
+
+    /** "$stake" in a choice's words: the gold its bet would put on the table now. */
+    private String stakes(EventDef.Choice ch, String text) {
+        if (!text.contains("$stake")) return text;
+        int gold = run.state().gold, amount = 0;
+        for (JsonObject o : ch.outcomes().objects()) {
+            if (o.getString("type").equals("stake") || o.has("pct") && o.getString("type").equals("blackjack")) {
+                amount = GambleRoll.stakeOf(gold, o);
+                break;
+            }
+        }
+        return text.replace("$stake", Integer.toString(amount));
+    }
+
+    /** One line of the outcome; what was gained or lost gets its icon, its name in its rarity's colour and a tooltip. */
+    private double logLine(Graphics2D g, Ui ui, String line, double x, double y, double w) {
+        Matcher m = TAG.matcher(line);
+        if (!m.matches()) { // the dash apart, so lines with numbers still find their translation
+            Draw.text(g, "-", x, y, Theme.font(16), Theme.TEXT);
+            return Draw.paragraph(g, line, x + 16, y, w - 16, Theme.font(16), Theme.TEXT, 22) + 4;
+        }
+        String kind = m.group(1), id = m.group(2), text = m.group(3);
+        boolean lost = kind.startsWith("lost");
+        double box = 40, cy = y - 5;
+        Rarity rarity = null;
+        var relic = kind.endsWith("relic") ? app.content.relic(id) : null;
+        var power = kind.endsWith("power") ? app.content.power(id) : null;
+        if (relic != null) rarity = relic.rarity();
+        else if (power != null) rarity = power.rarity();
+        else if (kind.equals("tower")) rarity = app.content.tower(id).rarity();
+        Color tone = rarity == null ? Theme.GOLD : Theme.rgb(rarity.color);
+        Draw.fillRound(g, x, cy - box / 2, box, box, 6, Theme.alpha(lost ? 0xE05561 : rarity == null ? 0xF2C14E : rarity.color, 0.22));
+        if (relic != null) Widgets.relicIcon(g, relic, x + box / 2, cy, box - 6);
+        else if (power != null) Widgets.powerIcon(g, power, x + box / 2, cy, box - 6, time);
+        else io.github.lucasstml.towerrogue.ui.pixel.Sprites.icon(g, "towers/" + id, x + box / 2, cy, box - 6, time);
+        Draw.text(g, text, x + box + 12, y + 1, Theme.bold(17), lost ? Theme.BAD : tone);
+        if (rarity != null) Draw.text(g, rarity.label, x + box + 12, y + 18, Theme.font(12), Theme.TEXT_DIM);
+        if (ui.hover(x, cy - box / 2, w, box)) {
+            if (relic != null) Widgets.relicTooltip(ui, app, relic);
+            else if (power != null) Widgets.powerTooltip(ui, power);
+        }
+        return box + 8;
     }
 
     private static double stageTop(double ty) {

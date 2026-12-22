@@ -21,6 +21,7 @@ public final class MainMenuScreen implements Screen {
     private final App app;
     private MenuBackdrop backdrop;
     private RunState saved;
+    private ProfileSlots slots;
     private double time;
 
     public MainMenuScreen(App app) {
@@ -31,6 +32,7 @@ public final class MainMenuScreen implements Screen {
     public void enter() {
         saved = app.saves.hasRun() ? app.saves.loadRun() : null;
         backdrop = new MenuBackdrop(app);
+        slots = new ProfileSlots(app, () -> saved = app.saves.hasRun() ? app.saves.loadRun() : null);
     }
 
     @Override
@@ -45,18 +47,21 @@ public final class MainMenuScreen implements Screen {
         Widgets.background(g, time, Theme.GOLD);
         if (backdrop != null) backdrop.render(g);
 
-        Draw.shadowText(g, "TWICE CURSED", 640, 84, Theme.title(78), Theme.GOLD);
-        Draw.textCentered(g, "a roguelike tower defense", 640, 138, Theme.font(20), Theme.TEXT_DIM);
+        boolean modal = slots.modal();
+        ui.setBlocked(modal);
+        slots.render(g, ui);
+        Draw.shadowText(g, "TWICE CURSED", 640, 124, Theme.title(72), Theme.GOLD);
+        Draw.textCentered(g, "a roguelike tower defense", 640, 172, Theme.font(20), Theme.TEXT_DIM);
 
-        double y = 176;
-        boolean enter = ui.in.keyPressed(KeyEvent.VK_ENTER);
+        double y = 200;
+        boolean enter = !modal && ui.in.keyPressed(KeyEvent.VK_ENTER);
         if (saved != null) {
             String hero = app.content.hasCharacter(saved.character) ? app.content.character(saved.character).name() : "your hero";
             boolean go = ui.button("Continue as " + hero, X, y, W, 62, true, Ui.Style.PRIMARY, Theme.bold(19));
             if (app.content.hasCharacter(saved.character)) Pix.hero(g, app.content.character(saved.character), X + 40, y + 28, 48, time, false);
             y += 70;
             Draw.textCentered(g, "Act " + saved.act + "  ·  " + saved.hp + "/" + saved.maxHp + " HP  ·  " + saved.gold + " gold"
-                    + (saved.ascension > 0 ? "  ·  Ascension " + saved.ascension : ""), 640, y + 4, Theme.font(14), Theme.TEXT_DIM);
+                    + (saved.difficulty > 0 ? "  ·  " + DifficultyBar.name(app, saved.difficulty) : ""), 640, y + 4, Theme.font(14), Theme.TEXT_DIM);
             y += 18;
             if ((go || enter) && !app.continueRun()) saved = null;
         }
@@ -70,9 +75,11 @@ public final class MainMenuScreen implements Screen {
         if (entry(g, ui, 0, y, "Collection", "book")) app.toCollection();
         if (entry(g, ui, 1, y, "Achievements " + earned + "/" + total, "trophy")) app.toAchievements();
         if (entry(g, ui, 0, y + 50, "Sanctum", "essence")) app.toSanctum();
-        if (entry(g, ui, 1, y + 50, "Settings", "gear")) app.openSettings();
-        if (entry(g, ui, 0, y + 100, "How to play [H]", "question")) app.toggleHelp();
-        if (entry(g, ui, 1, y + 100, "Quit", "door")) app.quit();
+        if (entry(g, ui, 1, y + 50, "Match history", "scroll")) app.toHistory();
+        if (entry(g, ui, 0, y + 100, "Settings", "gear")) app.openSettings();
+        if (entry(g, ui, 1, y + 100, "How to play [H]", "question")) app.toggleHelp();
+        if (app.settings.dev && entry(g, ui, 0, y + 150, "Dev: custom profile", "gear")) app.toDevProfile();
+        if (entry(g, ui, app.settings.dev ? 1 : 0, y + 150, "Quit", "door", !app.settings.dev)) app.quit();
 
         Profile p = app.profile;
         Icons.essence(g, 34, 30, 22);
@@ -80,10 +87,13 @@ public final class MainMenuScreen implements Screen {
         if (p.runs > 0) {
             Draw.text(g, p.runs + (p.runs == 1 ? " run, " : " runs, ") + p.wins + (p.wins == 1 ? " win" : " wins"), 24, 66, Theme.font(13), Theme.TEXT_DIM);
             Draw.text(g, "Best: " + p.bestFloor + " floors", 24, 86, Theme.font(13), Theme.TEXT_DIM);
-            if (p.maxAscension > 0) Draw.text(g, "Ascension " + p.maxAscension + " open", 24, 106, Theme.font(13), Theme.TEXT_DIM);
+            int open = Math.min(p.maxDifficulty, app.content.balance().maxDifficulty());
+            if (open > 0) Draw.text(g, "Hardest open: " + DifficultyBar.name(app, open), 24, 106, Theme.font(13), DifficultyBar.color(open));
         }
         Draw.textRight(g, "Alpha v" + Version.current().shortLabel(), 1268, 708, Theme.bold(14), Theme.TEXT_DIM);
         update(g, ui);
+        ui.setBlocked(false);
+        slots.renderDialog(g, ui);
     }
 
     /** The new version, if there is one. Nothing is fetched or installed without a click here. */
@@ -125,7 +135,12 @@ public final class MainMenuScreen implements Screen {
     }
 
     private static boolean entry(Graphics2D g, Ui ui, int column, double y, String label, String icon) {
-        double w = 218, x = 640 - w - 5 + column * (w + 10);
+        return entry(g, ui, column, y, label, icon, false);
+    }
+
+    /** @param centered one button alone on its row */
+    private static boolean entry(Graphics2D g, Ui ui, int column, double y, String label, String icon, boolean centered) {
+        double w = 218, x = centered ? 640 - w / 2 : 640 - w - 5 + column * (w + 10);
         boolean hit = ui.button("    " + label, x, y, w, 42, true, Ui.Style.GHOST, Theme.bold(15));
         Icons.sprite(g, icon, x + 24, y + 19, 24);
         return hit;

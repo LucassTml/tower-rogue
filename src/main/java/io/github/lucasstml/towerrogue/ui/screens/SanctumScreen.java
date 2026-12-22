@@ -24,10 +24,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Meta-progression hub: perks, content unlocks, lifetime records and recent runs. */
+/** Meta-progression hub: perks, relics and powers for sale, achievement rewards, lifetime records and recent runs. */
 public final class SanctumScreen implements Screen {
     private static final double X = 30, Y = 108, W = 1220, H = 596;
     private static final String[] METRICS = {"Floors", "Kills", "Damage"};
+    /** Perk groups in page order: id, title, hint. */
+    private static final String[][] GROUPS = {
+            {"defense", "Defense", "Keep the castle standing."},
+            {"economy", "Economy", "More gold, cheaper shops."},
+            {"battle", "Battle", "Stronger from the first wave."},
+            {"fortune", "Fortune", "Better drafts, luck and choices."}};
 
     /** Lockable content. {@code source} is the achievement that grants it, or null. */
     private record Offer(Object def, String id, String name, String kind, Rarity rarity, int cost, AchievementDef source) {
@@ -39,6 +45,8 @@ public final class SanctumScreen implements Screen {
     private final Scroll scroll = new Scroll();
     private int tab;
     private int metric;
+    /** A run clicked in the list: opened on the match history page. */
+    private Profile.HistoryEntry picked;
     private double time;
 
     public SanctumScreen(App app) {
@@ -46,7 +54,8 @@ public final class SanctumScreen implements Screen {
         Content c = app.content;
         Map<String, AchievementDef> sources = new HashMap<>();
         for (AchievementDef a : c.achievements()) for (String id : a.unlocks()) sources.putIfAbsent(id, a);
-        for (TowerDef t : c.towers()) if (t.locked()) offer(new Offer(t, t.id(), t.name(), "tower", t.rarity(), t.unlockCost(), sources.get(t.id())));
+        // Towers are never sold: each one is an achievement reward.
+        for (TowerDef t : c.towers()) if (t.locked()) offer(new Offer(t, t.id(), t.name(), "tower", t.rarity(), 0, sources.get(t.id())));
         for (PowerDef p : c.powers()) if (p.locked()) offer(new Offer(p, p.id(), p.name(), "power", p.rarity(), p.unlockCost(), sources.get(p.id())));
         for (RelicDef r : c.relics()) if (r.locked()) offer(new Offer(r, r.id(), r.name(), "relic", r.rarity(), r.unlockCost(), sources.get(r.id())));
     }
@@ -76,7 +85,12 @@ public final class SanctumScreen implements Screen {
         for (Offer o : forSale) if (has(o)) open++;
         for (Offer o : earned) if (has(o)) open++;
         int old = tab;
-        tab = MetaUi.tabs(g, ui, List.of("Perks " + bought + "/" + levels, "Unlocks " + open + "/" + (forSale.size() + earned.size()), "Records"), tab, X, 64, W);
+        tab = MetaUi.tabs(g, ui, List.of("Perks " + bought + "/" + levels, "Unlocks " + open + "/" + (forSale.size() + earned.size()), "Records", "Match history"), tab, X, 64, W);
+        if (tab == 3) {
+            tab = old;
+            app.toHistory();
+            return;
+        }
         if (tab != old) scroll.reset();
         switch (tab) {
             case 0 -> perks(g, ui);
@@ -87,7 +101,8 @@ public final class SanctumScreen implements Screen {
                 history(g, ui, 424, Y + 302, 826, H - 302);
             }
         }
-        if (leave) app.toMainMenu();
+        if (picked != null) app.toHistory(picked);
+        else if (leave) app.toMainMenu();
     }
 
     // ================================================================== perks
@@ -95,9 +110,31 @@ public final class SanctumScreen implements Screen {
     private void perks(Graphics2D g, Ui ui) {
         Draw.panel(g, X, Y, W, H);
         Profile p = app.profile;
-        List<PerkDef> list = new ArrayList<>(app.content.perks());
         boolean blocked = MetaUi.blocked(ui);
-        double rh = 81, cw = (W - 46) / 2, top = scroll.begin(g, ui, X + 10, Y + 14, W - 18, H - 26, (list.size() + 1) / 2 * rh);
+        double rh = 81, cw = (W - 46) / 2, head = 40, full = 0;
+        List<List<PerkDef>> groups = new ArrayList<>();
+        for (String[] grp : GROUPS) {
+            List<PerkDef> list = new ArrayList<>();
+            for (PerkDef perk : app.content.perks()) if (perk.category().equals(grp[0])) list.add(perk);
+            groups.add(list);
+            if (!list.isEmpty()) full += head + (list.size() + 1) / 2 * rh;
+        }
+        double y0 = scroll.begin(g, ui, X + 10, Y + 14, W - 18, H - 26, full);
+        for (int gi = 0; gi < GROUPS.length; gi++) {
+            List<PerkDef> list = groups.get(gi);
+            if (list.isEmpty()) continue;
+            if (scroll.visible(y0, head)) {
+                Draw.text(g, GROUPS[gi][1], X + 18, y0 + 26, Theme.bold(17), Theme.BOSS);
+                Draw.text(g, GROUPS[gi][2], X + 34 + Draw.width(g, GROUPS[gi][1], Theme.bold(17)), y0 + 26, Theme.font(13), Theme.TEXT_FAINT);
+            }
+            y0 += head;
+            perkRows(g, ui, p, list, y0, rh, cw);
+            y0 += (list.size() + 1) / 2 * rh;
+        }
+        scroll.end(g, ui, blocked);
+    }
+
+    private void perkRows(Graphics2D g, Ui ui, Profile p, List<PerkDef> list, double top, double rh, double cw) {
         for (int i = 0; i < list.size(); i++) {
             PerkDef perk = list.get(i);
             double x = X + 14 + i % 2 * (cw + 8), y = top + i / 2 * rh, h = rh - 8;
@@ -118,7 +155,6 @@ public final class SanctumScreen implements Screen {
                 app.saveProfile();
             }
         }
-        scroll.end(g, ui, blocked);
     }
 
     private boolean price(Graphics2D g, Ui ui, int cost, double x, double y) {
@@ -139,8 +175,8 @@ public final class SanctumScreen implements Screen {
         double full = head * 2 + ((forSale.size() + 1) / 2 + (earned.size() + 1) / 2) * rh;
         boolean blocked = MetaUi.blocked(ui);
         double y = scroll.begin(g, ui, X + 10, Y + 12, W - 18, H - 24, full);
-        y = section(g, ui, "For sale", "Bought with Essence, then it can appear in every future run.", forSale, y, head, rh, cw);
-        section(g, ui, "Achievement rewards", "Not for sale. Reach the goal and it is yours.", earned, y, head, rh, cw);
+        y = section(g, ui, "Relics and powers for sale", "Bought with Essence, then they can appear in every future run.", forSale, y, head, rh, cw);
+        section(g, ui, "Achievement rewards", "Every tower and more. Not for sale: reach the goal and it is yours.", earned, y, head, rh, cw);
         scroll.end(g, ui, blocked);
     }
 
@@ -210,7 +246,7 @@ public final class SanctumScreen implements Screen {
                 {"Runs", MetaUi.exact(p.runs)},
                 {"Wins", MetaUi.exact(p.wins)},
                 {"Best run", p.bestFloor + " floors"},
-                {"Highest Ascension open", String.valueOf(p.maxAscension)},
+                {"Hardest difficulty open", DifficultyBar.name(app, p.maxDifficulty)},
                 {"Battles won", MetaUi.exact(s.get("battles.won"))},
                 {"Flawless battles", MetaUi.exact(s.get("battles.flawless"))},
                 {"Enemies defeated", MetaUi.exact(p.totalKills)},
@@ -284,7 +320,7 @@ public final class SanctumScreen implements Screen {
     private void tooltip(Ui ui, Profile.HistoryEntry e) {
         ui.tooltip(hero(e), e.won() ? Theme.GOLD : Theme.TEXT, List.of(
                 (e.won() ? "Won" : "Fell") + " in act " + e.act() + " on " + e.date(),
-                e.floors() + " floors, Ascension " + e.ascension(),
+                e.floors() + " floors, " + DifficultyBar.name(app, e.difficulty()),
                 MetaUi.exact(e.kills()) + " kills, " + MetaUi.exact(e.damage()) + " damage",
                 MetaUi.clock(e.seconds()) + " of battle, +" + e.essence() + " Essence",
                 "Seed " + e.seed()));
@@ -307,12 +343,15 @@ public final class SanctumScreen implements Screen {
                 Draw.textLeftMid(g, Draw.ellipsize(g, hero(e), Theme.bold(14), 210), x + 64, cy, Theme.bold(14), Theme.TEXT);
                 Draw.textLeftMid(g, e.won() ? "Victory" : "Act " + e.act(), x + 290, cy, Theme.bold(14), e.won() ? Theme.GOLD : Theme.TEXT_DIM);
                 Draw.textLeftMid(g, e.floors() + " floors", x + 370, cy, Theme.font(13), Theme.TEXT_DIM);
-                Draw.textLeftMid(g, e.ascension() > 0 ? "Asc. " + e.ascension() : "", x + 450, cy, Theme.font(13), Theme.BOSS);
-                if (e.dev()) Draw.textLeftMid(g, "dev", x + 490, cy, Theme.bold(12), Theme.BAD);
-                Draw.textLeftMid(g, "+" + e.essence(), x + 520, cy, Theme.font(13), MetaUi.ESSENCE);
-                Draw.textLeftMid(g, e.date(), x + 580, cy, Theme.font(13), Theme.TEXT_FAINT);
+                Draw.textLeftMid(g, e.difficulty() > 0 ? DifficultyBar.name(app, e.difficulty()) : "", x + 450, cy, Theme.font(12), DifficultyBar.color(e.difficulty()));
+                if (e.dev()) Draw.textLeftMid(g, "dev", x + 545, cy, Theme.bold(12), Theme.BAD);
+                Draw.textLeftMid(g, "+" + e.essence(), x + 580, cy, Theme.font(13), MetaUi.ESSENCE);
+                Draw.textLeftMid(g, e.date(), x + 630, cy, Theme.font(13), Theme.TEXT_FAINT);
                 Draw.textRight(g, e.seed(), x + w - 42, cy + 5, Theme.font(12), Theme.TEXT_FAINT);
-                if (ui.hover(x + 14, ry, w - 44, rh - 4)) tooltip(ui, e);
+                if (ui.hover(x + 14, ry, w - 44, rh - 4)) {
+                    tooltip(ui, e);
+                    if (ui.in.clicked()) picked = e;
+                }
             }
             ry += rh;
         }

@@ -17,8 +17,14 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * sound card) every call does nothing, so the game never depends on it.
  */
 public final class Audio {
-    /** Music by situation; the battle tracks are looked up by biome id. */
-    public enum Scene { MENU, ROAD, SUMMONING, SHOP, CAMP, WON, LOST, BATTLE, BOSS, LAST_BOSS }
+    /**
+     * Music by situation. Battle tracks are looked up by biome id, the map (ROAD) by act number and
+     * ENDING by the ending's id; BOSS_FORM and LAST_FORM play once a boss has transformed.
+     */
+    public enum Scene {
+        MENU, HEROES, ARCHIVE, ROAD, SUMMONING, SHOP, CAMP, EVENT, CROSSROADS, WON, LOST, ENDING,
+        BATTLE, BOSS, LAST_BOSS, BOSS_FORM, LAST_FORM
+    }
 
     private static final int BLOCK = 512, MAX_VOICES = 28;
     private static final double FADE_SECONDS = 0.7, MUSIC_LEVEL = 0.42;
@@ -90,17 +96,36 @@ public final class Audio {
         if (QUEUE.size() < 64) QUEUE.add(new Request(sfx, pitch, gain));
     }
 
-    /** Cross-fades to the music of a scene; repeated calls with the same scene change nothing. */
-    public static void music(Scene scene, String biome) {
-        wanted = song(scene, biome);
+    /**
+     * Cross-fades to the music of a scene; repeated calls with the same scene change nothing.
+     * {@code key}: biome id (BATTLE), act number (ROAD), ending id (ENDING), else ignored.
+     */
+    public static void music(Scene scene, String key) {
+        wanted = song(scene, key);
     }
 
-    static Song song(Scene scene, String biome) {
-        if (scene == Scene.BATTLE) {
-            for (Song s : Song.values()) if (s.battle() && s.name().equalsIgnoreCase(biome)) return s;
-            return Song.GREENWOOD;
-        }
-        return Song.valueOf(scene.name());
+    static Song song(Scene scene, String key) {
+        return switch (scene) {
+            case BATTLE -> {
+                for (Song s : Song.values()) if (s.battle() && s.name().equalsIgnoreCase(key)) yield s;
+                yield Song.GREENWOOD;
+            }
+            case ROAD -> switch (key == null ? "1" : key) {
+                case "1" -> Song.ROAD;
+                case "2" -> Song.TRAIL;
+                case "3" -> Song.EMBER_ROAD;
+                case "4" -> Song.DEEP_ROAD;
+                default -> key.matches("\\d+") ? Song.BEYOND : Song.ROAD;
+            };
+            case ENDING -> switch (key == null ? "" : key) {
+                case "heaven" -> Song.ENDING_HEAVEN;
+                case "hell" -> Song.ENDING_HELL;
+                case "lore" -> Song.ENDING_LORE;
+                case "true" -> Song.ENDING_TRUE;
+                default -> Song.WON;
+            };
+            default -> Song.valueOf(scene.name());
+        };
     }
 
     /** 0 = calm arrangement between waves, 1 = full band. */

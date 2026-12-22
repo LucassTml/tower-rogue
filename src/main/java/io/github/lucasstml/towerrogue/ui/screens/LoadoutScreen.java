@@ -382,7 +382,7 @@ public final class LoadoutScreen implements Screen {
         Draw.text(g, Draw.ellipsize(g, d.name(), Theme.title(22), w - 146), x + 128, y + 38, Theme.title(22), Theme.rgb(d.color()));
         Draw.text(g, Draw.ellipsize(g, d.title(), Theme.font(13), w - 146), x + 128, y + 58, Theme.font(13), Theme.TEXT_DIM);
         Draw.text(g, s.hp + " HP   ·   " + s.gold + " gold", x + 128, y + 82, Theme.bold(14), Theme.TEXT);
-        if (s.ascension > 0) Draw.text(g, "Ascension " + s.ascension, x + 128, y + 102, Theme.font(13), Theme.BOSS);
+        if (s.difficulty > 0) Draw.text(g, DifficultyBar.name(app, s.difficulty), x + 128, y + 102, Theme.font(13), DifficultyBar.color(s.difficulty));
         Draw.text(g, "Already in your bag", x + 18, y + 134, Theme.font(13), Theme.TEXT_FAINT);
         int n = s.blueprints.size() + s.relics.size() + s.powers.size();
         double step = Math.min(50, (w - 36) / Math.max(1, n)), ix = x + 18 + step / 2, iy = y + 166;

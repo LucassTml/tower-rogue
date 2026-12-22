@@ -122,7 +122,7 @@ final class Widgets {
             List<String> lines = new ArrayList<>();
             if (!hero.title().isEmpty()) lines.add(hero.title());
             lines.add(hero.description());
-            if (r.ascension > 0) lines.add("Ascension " + r.ascension);
+            if (r.difficulty > 0) lines.add("Difficulty: " + DifficultyBar.name(app, r.difficulty));
             ui.tooltip(hero.name(), Theme.rgb(hero.color()), lines);
         }
         double x = 60;
@@ -150,7 +150,7 @@ final class Widgets {
         double titleW = title == null ? 0 : Draw.width(g, title, Theme.title(20));
         double limit = title == null ? 700 : 640 - titleW / 2 - 16, relicsLeft = title == null ? 720 : 640 + titleW / 2 + 16;
         OmenDef omen = r.omen == null ? null : app.content.omen(r.omen);
-        String act = "Act " + r.act + " · " + app.run().biome().name() + (r.ascension > 0 ? "  A" + r.ascension : "");
+        String act = "Act " + r.act + " · " + app.run().biome().name() + (r.difficulty > 0 ? "  ·  " + DifficultyBar.name(app, r.difficulty) : "");
         double room = limit - x - (omen == null ? 0 : 40);
         if (room > 40) {
             String shown = Draw.ellipsize(g, act, Theme.bold(14), room);

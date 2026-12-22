@@ -28,6 +28,21 @@ import java.awt.image.BufferStrategy;
  * letterboxed to the window, so the layout never depends on the screen size.
  */
 public final class GameApp {
+    static {
+        // Linux docks match windows to TwiceCursed.desktop by WM_CLASS; Java's default is the main class name.
+        // Only works when started with --add-opens java.desktop/sun.awt.X11=ALL-UNNAMED; harmless otherwise.
+        try {
+            java.awt.Toolkit tk = java.awt.Toolkit.getDefaultToolkit();
+            if (tk.getClass().getName().equals("sun.awt.X11.XToolkit")) {
+                java.lang.reflect.Field f = tk.getClass().getDeclaredField("awtAppClassName");
+                f.setAccessible(true);
+                f.set(null, "TwiceCursed");
+            }
+        } catch (Throwable ignored) {
+            // the icon from setIconImages still shows on X11 window managers
+        }
+    }
+
     public static final int WIDTH = 1280;
     public static final int HEIGHT = 720;
     private static final double DT = 1.0 / 60.0;
@@ -70,6 +85,7 @@ public final class GameApp {
                 app.windowFocused = false;
             }
         });
+        setAppIcon(frame);
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override
@@ -201,5 +217,26 @@ public final class GameApp {
         frame.setVisible(true);
         canvas.createBufferStrategy(2);
         canvas.requestFocusInWindow();
+    }
+
+    /** The castle icon of the exe (packaging/icon.png) on the window and taskbar instead of the Java cup. */
+    private static void setAppIcon(JFrame frame) {
+        java.util.List<java.awt.Image> icons = new java.util.ArrayList<>();
+        for (int size : new int[]{16, 24, 32, 48, 64, 128, 256}) {
+            try (var in = GameApp.class.getResourceAsStream("/sprites/icon/icon_" + size + ".png")) {
+                if (in != null) icons.add(javax.imageio.ImageIO.read(in));
+            } catch (Exception ignored) {
+                // a missing size only means the window manager scales another one
+            }
+        }
+        if (icons.isEmpty()) return;
+        frame.setIconImages(icons);
+        try {
+            if (java.awt.Taskbar.isTaskbarSupported() && java.awt.Taskbar.getTaskbar().isSupported(java.awt.Taskbar.Feature.ICON_IMAGE)) {
+                java.awt.Taskbar.getTaskbar().setIconImage(icons.get(icons.size() - 1));
+            }
+        } catch (Exception ignored) {
+            // not every desktop lets programs set the taskbar icon
+        }
     }
 }

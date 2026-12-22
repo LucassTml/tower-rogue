@@ -218,7 +218,7 @@
       { "enemy": "hollow_saint", "cost": 3.5, "weight": 1.5, "minWave": 1 }
     ],
     "elites": ["strongman", "clown", "mime"],
-    "bosses": ["ringmaster"], "bossEscorts": ["clown", "balloon", "mime"],
+    "bosses": ["ringmaster", "mr_nibbles"], "bossEscorts": ["clown", "balloon", "mime"],
     "theme": { "grass": "#5a4848", "grassAlt": "#634f4d", "path": "#8a6a52", "pathEdge": "#5e4636",
                "rock": "#4a3a40", "accent": "#e0b040" }
   },
@@ -274,7 +274,7 @@
   },
   {
     "id": "heart", "act": 5, "name": "The Heart", "subtitle": "Warm, wet and beating. It knew you would come; it left the light off.",
-    "floors": 7, "startMana": 800, "hpMult": 22.81, "manaMult": 3.4, "hpPerFloor": 0.05, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 800, "hpMult": 21.2, "manaMult": 3.4, "hpPerFloor": 0.05, "twoLaneChance": 0.6,
     "maps": { "spiral": 1.5, "knot": 1.5, "crossroads": 1.5 }, "rocks": 1,
     "waves": { "normal": 8, "elite": 8, "boss": 10 },
     "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.7 },
@@ -301,7 +301,7 @@
   },
   {
     "id": "spire", "act": 5, "name": "The Spire", "subtitle": "The stairs go up forever. Someone up there is counting them.", "path": "heaven",
-    "floors": 7, "startMana": 820, "hpMult": 21, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 820, "hpMult": 19.5, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
     "maps": { "straight": 0.8, "snake": 1.5, "merge": 1.5 }, "rocks": 0.9,
     "waves": { "normal": 8, "elite": 9, "boss": 10 },
     "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.3 },
@@ -324,7 +324,7 @@
   },
   {
     "id": "pit", "act": 5, "name": "The Pit", "subtitle": "Down is the only direction left. It was always going to be.", "path": "hell",
-    "floors": 7, "startMana": 820, "hpMult": 23, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
+    "floors": 7, "startMana": 820, "hpMult": 21.4, "manaMult": 3.4, "hpPerFloor": 0.035, "twoLaneChance": 0.6,
     "maps": { "spiral": 1.5, "knot": 1.5, "crossroads": 1.5 }, "rocks": 1.1,
     "waves": { "normal": 8, "elite": 9, "boss": 10 },
     "budget": { "base": 11, "perWave": 5.6, "perFloor": 1.3 },
@@ -345,7 +345,7 @@
   },
   {
     "id": "margin", "act": 6, "name": "The Margin", "subtitle": "Past the last page, where the notes are kept. Something is still writing.", "path": "true",
-    "floors": 7, "startMana": 1000, "hpMult": 46, "manaMult": 3.8, "hpPerFloor": 0.05, "twoLaneChance": 0.7,
+    "floors": 7, "startMana": 1000, "hpMult": 43, "manaMult": 3.8, "hpPerFloor": 0.05, "twoLaneChance": 0.7,
     "maps": { "winding": 1.5, "knot": 1.5, "crossroads": 1.5, "merge": 1.5 }, "rocks": 1,
     "waves": { "normal": 8, "elite": 9, "boss": 11 },
     "budget": { "base": 13, "perWave": 6, "perFloor": 1.9 },

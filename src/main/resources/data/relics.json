@@ -7,7 +7,7 @@
 //                  projectile_speed armor_pen status_power status_duration status_chance support_damage support_speed income hit_air
 //   scaledStat     {per, each, max?, tag?, mods}  the mods, multiplied by floor(per / each) (at most max times).
 //                  per: gold relics powers blueprints sets maxHp missingHp act  (read when the battle starts)
-//   startMana {amount} | killMana {amount} | waveMana {amount} | earlyCallBonus {amount} | interest {pct, cap}
+//   startMana {amount} | killMana {amount} | waveMana {amount, when a wave starts} | interest {pct, cap}   (earlyCallBonus: gone, waves can no longer be called early)
 //   towerCost {pct} | sellRefund {value} | freeTower {count}        first N towers of each battle are free
 //   enemyHp {pct} | enemySpeed {pct} | bossHp {pct} | bossForms {pct} | eliteAffixes {amount}
 //   leakReduce {amount} | burnStacks {amount} | poisonStacks {amount}
@@ -28,11 +28,11 @@
 //   critApply      {status, magnitude, duration}
 //   onKillExplode  {status?, damage, hpPct, radius, damageType} | onKillSpread {status, magnitude, duration, stacks, radius}
 //   enemyStart     {target?, hpPct, maxHpPct, speedPct, armor, shieldPct}   changes enemies as they appear (hpPct -0.1 = arrives at 90% HP)
-//   (a boss that reaches the base ends the run: only "revive" survives it, aegis, ward, leakCap and shields do not)
+//   (a boss that reaches the base stays and hammers it every second: only "revive" survives the last blow, aegis, ward and shields never stop a boss)
 //   aegis          {charges, perWave?} | leakMult {mult} | leakCap {max} | revive {hp, charges?, push? tiles for all enemies, text?}
 //
 // ===== REACTIONS: {"type": "on", "trigger": T, ...filters, "do": action or [actions]} =====
-//   triggers: kill leak spawn hit crit shatter (physical hit on a frozen enemy) transform (boss form) waveStart earlyCall waveClear victory
+//   triggers: kill leak spawn hit crit shatter (physical hit on a frozen enemy) transform (boss form) waveStart waveClear victory
 //             battleStart build sell upgrade cast  time {seconds: every N s while enemies live, subject = random enemy}  lowHp {threshold, once}
 //   filters (all optional): target ENEMY CONDITION + threshold | tag (tower involved) | damageType | when BATTLE CONDITION + whenThreshold
 //             every N | chance | max per battle | cooldown seconds | text floating label | chain true = its own kills may trigger it again
@@ -108,8 +108,8 @@
     "description": "+5 max HP, and heal 10 HP now. Do not ask about the jar.",
     "effects": [ { "type": "maxHp", "amount": 5 }, { "type": "pickup", "outcomes": [ { "type": "hp", "amount": 10 } ] } ] },
   { "id": "rude_doorbell", "name": "Rude Doorbell", "rarity": "common", "glyph": "d", "color": "#d8a24a",
-    "description": "Calling a wave early grants +10 mana and +20% attack speed for 6s.",
-    "effects": [ { "type": "earlyCallBonus", "amount": 10 }, { "type": "on", "trigger": "earlyCall", "text": "DING DONG", "do": { "action": "boost", "speed": 0.2, "seconds": 6 } } ] },
+    "description": "Starting a wave grants +6 mana and +20% attack speed for 6s.",
+    "effects": [ { "type": "on", "trigger": "waveStart", "text": "DING DONG", "do": [ { "action": "mana", "amount": 6 }, { "action": "boost", "speed": 0.2, "seconds": 6 } ] } ] },
   { "id": "training_dummy", "name": "Training Dummy Named Gary", "rarity": "common", "glyph": "g", "color": "#c99a6a",
     "locked": true,
     "description": "All damage +25% during the first 2 waves of a battle.",
@@ -122,8 +122,8 @@
     "description": "Every enemy that reaches your base pays you 15 mana for the trouble.",
     "effects": [ { "type": "on", "trigger": "leak", "do": { "action": "mana", "amount": 15 } } ] },
   { "id": "used_bandage", "name": "Used Bandage", "rarity": "common", "glyph": "b", "color": "#e0c8b0",
-    "description": "Heal 1 HP whenever a wave is cleared.",
-    "effects": [ { "type": "on", "trigger": "waveClear", "do": { "action": "heal", "amount": 1 } } ] },
+    "description": "Heal 1 HP every 3rd wave cleared, up to 2 HP per battle. It has seen things.",
+    "effects": [ { "type": "on", "trigger": "waveClear", "every": 3, "max": 2, "do": { "action": "heal", "amount": 1 } } ] },
   { "id": "rusty_nail", "name": "Rusty Nail", "rarity": "common", "glyph": "r", "color": "#a8653a",
     "description": "Physical tower hits have a 15% chance to shred 2 armor for 4s. Stacks.",
     "effects": [ { "type": "on", "trigger": "hit", "damageType": "physical", "chance": 0.15, "do": { "action": "status", "status": "shred", "magnitude": 2, "duration": 4 } } ] },
@@ -411,7 +411,7 @@
     "effects": [ { "type": "towerStat", "mods": [ { "stat": "crit_chance", "add": 0.2 }, { "stat": "crit_mult", "add": 1 } ] }, { "type": "on", "trigger": "crit", "do": { "action": "status", "status": "poison", "magnitude": 10, "perAct": 8, "duration": 3 } } ] },
   { "id": "forbidden_snack", "name": "Forbidden Snack", "rarity": "legendary", "glyph": "N", "color": "#70e0a0",
     "locked": true,
-    "description": "+10 max HP. No enemy that reaches your base can deal more than 2 damage. Bosses still end it all. Tastes like consequences.",
+    "description": "+10 max HP. No enemy that reaches your base can deal more than 2 damage. A boss at the gate still hammers it. Tastes like consequences.",
     "effects": [ { "type": "maxHp", "amount": 10 }, { "type": "leakCap", "max": 2 } ] },
   { "id": "angry_sun", "name": "Small Angry Sun", "rarity": "legendary", "glyph": "O", "color": "#ffb030",
     "locked": true,
@@ -434,11 +434,11 @@
     "effects": [ { "type": "towerStat", "mods": [ { "stat": "hit_air", "set": 1 }, { "stat": "range", "pct": 0.1 } ] } ] },
   { "id": "war_drum", "name": "War Drum", "rarity": "boss", "glyph": "D", "color": "#c56cf0",
     "locked": true, "unlockCost": 60,
-    "description": "All towers deal +20% damage. Calling a wave early grants +25 extra mana.",
-    "effects": [ { "type": "towerStat", "mods": [ { "stat": "damage", "pct": 0.2 } ] }, { "type": "earlyCallBonus", "amount": 25 } ] },
+    "description": "All towers deal +20% damage. Every wave starts with a drum roll: +12 mana.",
+    "effects": [ { "type": "towerStat", "mods": [ { "stat": "damage", "pct": 0.2 } ] }, { "type": "waveMana", "amount": 12 } ] },
   { "id": "cloning_vat", "name": "Cloning Vat", "rarity": "boss", "glyph": "V", "color": "#80e0c0",
-    "description": "All damage +30%, kills grant +2 mana and battles +40% gold. 20% of enemies arrive with an identical twin.",
-    "effects": [ { "type": "buff", "stat": "damage", "pct": 0.3 }, { "type": "killMana", "amount": 2 }, { "type": "goldMult", "pct": 0.4 }, { "type": "on", "trigger": "spawn", "target": "normal", "chance": 0.2, "do": { "action": "twin" } } ] },
+    "description": "All damage +15% and battles +15% gold. 30% of enemies arrive with an identical twin, and twins pay no mana.",
+    "effects": [ { "type": "buff", "stat": "damage", "pct": 0.15 }, { "type": "goldMult", "pct": 0.15 }, { "type": "on", "trigger": "spawn", "target": "normal", "chance": 0.3, "do": { "action": "twin" } } ] },
   { "id": "glass_throne", "name": "Glass Throne", "rarity": "boss", "glyph": "h", "color": "#a0f0f0",
     "description": "All damage +60%. Enemies that reach your base deal double damage.",
     "effects": [ { "type": "buff", "stat": "damage", "pct": 0.6 }, { "type": "leakMult", "mult": 2 } ] },

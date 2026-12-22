@@ -61,7 +61,7 @@ public final class SettingsOverlay {
         s.damageNumbers = toggle(g, ui, y += ROW, "Damage numbers", "Floating numbers on hits", s.damageNumbers);
         s.shake = slider(g, ui, y += ROW, "Screen shake", "Camera kick on big hits", s.shake);
         s.particles = slider(g, ui, y += ROW, "Particles", "Lower this if battles stutter", s.particles);
-        s.defaultSpeed = speed(g, ui, y += ROW, s.defaultSpeed);
+        s.defaultSpeed = speed(g, ui, y += ROW, s.defaultSpeed, app.fastSpeed(), app.content.balance().fastSpeedWins);
         s.autoWaves = toggle(g, ui, y += ROW, "Auto-start waves", "Call the next wave by itself", s.autoWaves);
         s.pauseOnFocusLoss = toggle(g, ui, y += ROW, "Pause in background", "Pause when the window loses focus", s.pauseOnFocusLoss);
         s.fullscreen = toggle(g, ui, y += ROW, "Start in fullscreen", "F11 switches at any time", s.fullscreen);
@@ -90,13 +90,13 @@ public final class SettingsOverlay {
     /** Picks a folder (old game folder, a copied .towerrogue or a backup) and imports the save found in it. */
     private void importSave(Graphics2D g, Ui ui, double y, App app) {
         Draw.fillRound(g, X + 26, y, W - 52, ROW - 5, 8, new Color(0, 0, 0, 60));
-        Draw.text(g, "Import save", X + 42, y + 16, Theme.bold(16), Theme.TEXT);
+        Draw.text(g, "Import save into profile " + app.saves.slot(), X + 42, y + 16, Theme.bold(16), Theme.TEXT);
         Draw.text(g, Draw.ellipsize(g, importNote, Theme.font(12), W - 230), X + 42, y + 30, Theme.font(12), importOk ? Theme.GOOD : Theme.TEXT_FAINT);
         if (ui.hover(X + 26, y, W - 200, ROW - 5)) ui.tooltip("Import save", List.of(importNote));
         if (!ui.button("Choose folder", X + W - 174, y + 3, 130, 30, true, Ui.Style.GHOST)) return;
         java.nio.file.Path chosen = chooseFolder();
         if (chosen == null) return;
-        var r = io.github.lucasstml.towerrogue.save.SaveImport.run(app.content, chosen, app.saves.directory());
+        var r = io.github.lucasstml.towerrogue.save.SaveImport.run(app.content, chosen, app.saves.slotDirectory(), app.saves.directory());
         importOk = r.ok();
         importNote = r.message();
         if (r.ok()) app.replaceProfile(app.saves.loadProfile());
@@ -223,11 +223,13 @@ public final class SettingsOverlay {
         return code;
     }
 
-    private static int speed(Graphics2D g, Ui ui, double y, int v) {
-        label(g, y, "Battle speed", "Speed each battle starts with");
-        for (int i = 1; i <= Settings.MAX_SPEED; i++) {
-            double x = X + W - 44 - (Settings.MAX_SPEED - i + 1) * 56 + 6;
-            if (ui.button(i + "x", x, y + 4, 50, 32, true, i == v ? Ui.Style.PRIMARY : Ui.Style.GHOST)) v = i;
+    private static int speed(Graphics2D g, Ui ui, double y, int v, boolean fast, int wins) {
+        label(g, y, "Battle speed", fast ? "Speed each battle starts with" : "Speed each battle starts with. 5x opens after " + wins + " wins");
+        List<Integer> all = Settings.speeds(fast);
+        v = Settings.allowedSpeed(v, fast);
+        for (int i = 0; i < all.size(); i++) {
+            double x = X + W - 44 - (all.size() - i) * 56 + 6;
+            if (ui.button(all.get(i) + "x", x, y + 4, 50, 32, true, all.get(i) == v ? Ui.Style.PRIMARY : Ui.Style.GHOST)) v = all.get(i);
         }
         return v;
     }

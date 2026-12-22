@@ -3,6 +3,11 @@
 //   upgradeRandom {count} | upgradeAll | transform (a random tower becomes one of the next rarity, keeping its tier) | loseRelic | losePower
 //   curse / bless (replaces this act's omen with a random curse / blessing) | liftOmen
 //   gamble {chance, win: [...], lose: [...]} | battle {kind: normal|elite} | text {text}
+//   stake {pct of current gold, min, max?} puts gold on the table; payout {times} pays back that many times the stake
+//   roulette {bet: red|black|odd|even|low|high|<number>, win, lose} | sevens {bet: under|over|seven, win, lose}
+//   slots {coins, chests, bolts, skulls (three alike), pair, lose}: thrown for real from the event stream, true odds (run/Tables.java)
+//   blackjack {pct?, min?, win, natural?, push, lose}: a hand played at the table, saved move by move (run/Blackjack.java)
+//   "$stake" in a choice's label or description shows the gold its stake would take now.
 //   key {half: "door" (default) | "gate"} (a half of the Margin key, see paths.json)
 // Rarity: "common" ... "legendary", "boss" or "random". Events never kill: HP loss stops at 1.
 // anim (optional, on a choice with a gamble): how it is played out before the result shows. dice | coin | wheel (slices = real odds) | cups | crates |
@@ -332,5 +337,59 @@
       { "label": "Slide a relic under it", "description": "Lose a random relic. Learn an epic power. The breathing says thank you.", "requires": { "relics": 1 },
         "outcomes": [ { "type": "loseRelic" }, { "type": "power", "rarity": "epic" } ] },
       { "label": "Hold your breath", "description": "So does it. You win. Barely. Lose 3 HP.", "outcomes": [ { "type": "hp", "amount": -3 } ] }
+    ] },
+
+  { "id": "dealer_of_bones", "title": "The Dealer of Bones", "acts": [1, 2, 3, 4],
+    "text": "A skeleton in a green visor shuffles a deck at a table that was not there a moment ago. \"Blackjack, commander? The house plays fair. The house is also dead, so it has time.\"",
+    "choices": [
+      { "label": "Play a hand (bet $stake gold)", "description": "Hit or stand against the dealer. Win: double your bet. Blackjack pays 3:2. Push: bet back.", "requires": { "gold": 10 },
+        "outcomes": [ { "type": "blackjack", "pct": 0.25, "min": 10, "win": [ { "type": "payout", "times": 2 } ], "natural": [ { "type": "payout", "times": 2.5 } ],
+                        "push": [ { "type": "payout", "times": 1 } ] } ] },
+      { "label": "High stakes (bet $stake gold)", "description": "Half your purse on one hand. Good play wins about 43% of hands and pushes 9%.", "requires": { "gold": 30 },
+        "outcomes": [ { "type": "blackjack", "pct": 0.5, "min": 30, "win": [ { "type": "payout", "times": 2 } ], "natural": [ { "type": "payout", "times": 2.5 } ],
+                        "push": [ { "type": "payout", "times": 1 } ] } ] },
+      { "label": "Bet a relic", "description": "Win: obtain a rare relic (an epic one on a blackjack). Lose: lose a random relic.", "requires": { "relics": 1 },
+        "outcomes": [ { "type": "blackjack", "win": [ { "type": "relic", "rarity": "rare" } ], "natural": [ { "type": "relic", "rarity": "epic" } ],
+                        "push": [ { "type": "text", "text": "The dealer slides your relic back across the felt." } ], "lose": [ { "type": "loseRelic" } ] } ] },
+      { "label": "Walk away", "description": "The dealer's jaw clacks with disappointment." }
+    ] },
+
+  { "id": "bone_wheel", "title": "The Bone Wheel", "acts": [1, 2, 3, 4],
+    "text": "A croupier with no skin and excellent posture spins a wheel of thirty-seven pockets. \"Faites vos jeux. Zero is green, like your hero.\"",
+    "choices": [
+      { "label": "Bet $stake gold on red", "description": "18 of 37 pockets (49%). Pays 1:1.", "requires": { "gold": 10 },
+        "outcomes": [ { "type": "stake", "pct": 0.25, "min": 10 }, { "type": "roulette", "bet": "red", "win": [ { "type": "payout", "times": 2 } ] } ] },
+      { "label": "Bet $stake gold on even", "description": "18 of 37 pockets (49%). Pays 1:1. Zero is not even here.", "requires": { "gold": 10 },
+        "outcomes": [ { "type": "stake", "pct": 0.25, "min": 10 }, { "type": "roulette", "bet": "even", "win": [ { "type": "payout", "times": 2 } ] } ] },
+      { "label": "Bet $stake gold on 13", "description": "1 of 37 pockets (2.7%). Pays 35:1. Unlucky for someone.", "requires": { "gold": 5 },
+        "outcomes": [ { "type": "stake", "pct": 0.08, "min": 5, "max": 12 }, { "type": "roulette", "bet": "13", "win": [ { "type": "payout", "times": 36 } ] } ] },
+      { "label": "Keep walking", "description": "The wheel keeps spinning without you. It always does." }
+    ] },
+
+  { "id": "knucklebones", "title": "Under or Over Seven", "acts": [1, 2, 3, 4],
+    "text": "Three ghouls crouch in a crypt, throwing dice carved from someone's knuckles. \"Seven is the hinge, fresh meat. Under, over, or bang on?\"",
+    "choices": [
+      { "label": "Bet $stake gold on under 7", "description": "2 to 6 with two dice: 15 in 36 (42%). Pays 1:1.", "requires": { "gold": 8 },
+        "outcomes": [ { "type": "stake", "pct": 0.2, "min": 8 }, { "type": "sevens", "bet": "under", "win": [ { "type": "payout", "times": 2 } ] } ] },
+      { "label": "Bet $stake gold on over 7", "description": "8 to 12 with two dice: 15 in 36 (42%). Pays 1:1.", "requires": { "gold": 8 },
+        "outcomes": [ { "type": "stake", "pct": 0.2, "min": 8 }, { "type": "sevens", "bet": "over", "win": [ { "type": "payout", "times": 2 } ] } ] },
+      { "label": "Bet $stake gold on exactly 7", "description": "6 in 36 (17%). Pays 4:1.", "requires": { "gold": 8 },
+        "outcomes": [ { "type": "stake", "pct": 0.2, "min": 8 }, { "type": "sevens", "bet": "seven", "win": [ { "type": "payout", "times": 5 } ] } ] },
+      { "label": "Back away slowly", "description": "One of them was using a real knuckle. Still attached." }
+    ] },
+
+  { "id": "hungry_machine", "title": "The Hungry Machine", "acts": [1, 2, 3, 4],
+    "text": "A slot machine stands in the road with a mouth where the coin slot should be. It smiles at your purse. It smiles wider at your neck.",
+    "choices": [
+      { "label": "Feed it $stake gold", "description": "Three alike pays: coins 12x your gold, chests a relic, bolts a power, skulls a curse. Any pair: gold back.", "requires": { "gold": 8 },
+        "outcomes": [ { "type": "stake", "pct": 0.15, "min": 8 },
+                      { "type": "slots", "coins": [ { "type": "payout", "times": 12 } ], "chests": [ { "type": "relic", "rarity": "random" }, { "type": "payout", "times": 1 } ],
+                        "bolts": [ { "type": "power", "rarity": "random" }, { "type": "payout", "times": 1 } ], "skulls": [ { "type": "curse" } ],
+                        "pair": [ { "type": "payout", "times": 1 } ] } ] },
+      { "label": "Feed it blood (lose 6 HP)", "description": "It pays in blood too. Three alike: heal, a relic, a power, or a curse. Any pair: your 6 HP back.", "requires": { "hp": 7 },
+        "outcomes": [ { "type": "hp", "amount": -6 },
+                      { "type": "slots", "coins": [ { "type": "heal", "pct": 0.3 } ], "chests": [ { "type": "relic", "rarity": "random" } ],
+                        "bolts": [ { "type": "power", "rarity": "random" } ], "skulls": [ { "type": "curse" } ], "pair": [ { "type": "hp", "amount": 6 } ] } ] },
+      { "label": "Unplug it", "description": "There is no plug. It sulks as you leave." }
     ] }
 ]

@@ -15,7 +15,9 @@ import io.github.lucasstml.towerrogue.ui.Ui;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Post-battle / treasure rewards: gold, a "pick 1" blueprint draft and relics. */
 public final class RewardScreen implements Screen {
@@ -25,6 +27,8 @@ public final class RewardScreen implements Screen {
     private final App app;
     private final RunController run;
     private double time;
+    /** Reward group -> the option clicked last; nothing is taken until the player confirms or continues. */
+    private final Map<Integer, Integer> chosen = new LinkedHashMap<>();
 
     public RewardScreen(App app) {
         this.app = app;
@@ -63,8 +67,8 @@ public final class RewardScreen implements Screen {
                 RewardOption o = s.rewards.get(idx);
                 double x = x0 + k * (w + gap);
                 boolean dim = resolved && !o.taken;
-                if (drawOption(g, ui, o, x, y + 24, w, h, dim) && !resolved && ui.clicked(x, y + 24, w, h)) run.takeReward(idx);
-                if (o.taken) Draw.textCentered(g, "TAKEN", x + w / 2, y + 24 + h + 16, Theme.bold(14), Theme.GOOD);
+                if (drawOption(g, ui, o, x, y + 24, w, h, dim) && !resolved && ui.clicked(x, y + 24, w, h)) choose(o.group, idx);
+                mark(g, o, idx, x, y + 24, w, h, 16);
             }
             y += h + 50;
         }
@@ -88,18 +92,35 @@ public final class RewardScreen implements Screen {
                         : compact && o.kind == RewardOption.Kind.POWER
                         ? Widgets.powerCardWide(g, ui, app.content.power(o.id), x, y + 24, w, h, dim)
                         : drawOption(g, ui, o, x, y + 24, w, h, dim);
-                if (hover && !resolved && ui.clicked(x, y + 24, w, h)) run.takeReward(idx);
-                if (o.taken) Draw.textCentered(g, "TAKEN", x + w / 2, y + 24 + h + 12, Theme.bold(14), Theme.GOOD);
+                if (hover && !resolved && ui.clicked(x, y + 24, w, h)) choose(o.group, idx);
+                mark(g, o, idx, x, y + 24, w, h, 12);
             }
         }
 
         boolean anyLeft = false;
-        for (RewardOption o : s.rewards) if (!o.taken && !run.groupResolved(o.group)) anyLeft = true;
-        String label = anyLeft ? "Skip remaining & continue" : "Continue";
-        if (ui.button(label, 640 - 140, 664, 280, 44, true, anyLeft ? Ui.Style.NORMAL : Ui.Style.PRIMARY)
-                || (!anyLeft && ui.in.keyPressed(KeyEvent.VK_ENTER))) {
+        for (RewardOption o : s.rewards) if (!o.taken && !run.groupResolved(o.group) && !chosen.containsKey(o.group)) anyLeft = true;
+        boolean picked = !chosen.isEmpty();
+        String label = picked && anyLeft ? "Take chosen & continue" : picked ? "Confirm & continue" : anyLeft ? "Skip remaining & continue" : "Continue";
+        if (ui.button(label, 640 - 140, 664, 280, 44, true, anyLeft && !picked ? Ui.Style.NORMAL : Ui.Style.PRIMARY)
+                || ((picked || !anyLeft) && ui.in.keyPressed(KeyEvent.VK_ENTER))) {
+            for (int idx : chosen.values()) run.takeReward(idx);
+            chosen.clear();
             run.continueFromRewards();
             app.showRunPhase();
+        }
+    }
+
+    private void choose(int group, int index) {
+        chosen.put(group, index);
+    }
+
+    /** Gold frame and "CHOSEN" under the option picked so far, "TAKEN" under one already taken. */
+    private void mark(Graphics2D g, RewardOption o, int idx, double x, double y, double w, double h, double below) {
+        if (o.taken) {
+            Draw.textCentered(g, "TAKEN", x + w / 2, y + h + below, Theme.bold(14), Theme.GOOD);
+        } else if (Integer.valueOf(idx).equals(chosen.get(o.group))) {
+            Draw.strokeRound(g, x - 4, y - 4, w + 8, h + 8, 12, Theme.GOLD, 3);
+            Draw.textCentered(g, "CHOSEN", x + w / 2, y + h + below, Theme.bold(14), Theme.GOLD);
         }
     }
 

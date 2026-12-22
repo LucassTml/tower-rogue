@@ -58,7 +58,7 @@ public final class RunController {
         Balance b = content.balance();
         CharacterDef hero = content.character(setup.character());
         RunState r = new RunState(setup.seed());
-        r.ascension = setup.ascension();
+        r.difficulty = setup.difficulty();
         r.character = hero.id();
         r.mastery = Math.min(setup.mastery(), hero.mastery().size());
         r.finalAct = Math.max(1, Math.min(setup.finalAct(), content.actCount()));
@@ -76,10 +76,10 @@ public final class RunController {
             r.biomes.add(options.isEmpty() ? content.act(act).id() : Rng.derive(r.seed, "biome:" + act).pick(options));
         }
         Modifiers asc = new Modifiers();
-        asc.applyAscension(b, r.ascension);
+        asc.applyDifficulty(b, r.difficulty);
         r.maxHp = hero.maxHp() + asc.maxHpBonus + (int) perkTotal(content, r.perks, "maxHp");
         for (List<EffectDef> effects : heroEffects(hero, r.mastery)) r.maxHp += RelicEffects.maxHpOnPickup(hero.id(), effects);
-        // Ascension may not push a fragile hero below half of what the hero is built around.
+        // Difficulty may not push a fragile hero below half of what the hero is built around.
         r.maxHp = Math.max(Math.max(1, hero.maxHp() / 2), r.maxHp);
         r.hp = r.maxHp;
         r.gold = hero.startGold() + (int) perkTotal(content, r.perks, "startGold");
@@ -93,7 +93,7 @@ public final class RunController {
         if (perkTotal(content, r.perks, "startRelic") > 0) ctl.gainRandomRelic(Rarity.COMMON);
         for (int i = 0; i < (int) perkTotal(content, r.perks, "startUpgrade"); i++) ctl.upgradeRandomBlueprint();
         r.rerolls = Math.max(0, b.loadoutRerolls + hero.rerolls() + (int) perkTotal(content, r.perks, "rerolls")
-                + (int) b.ascensionTotal("rerolls", r.ascension) + ctl.mods.rerolls);
+                + (int) b.difficultyTotal("rerolls", r.difficulty) + ctl.mods.rerolls);
         ctl.dealLoadout();
         ctl.snapshot("Start");
         return r;
@@ -109,8 +109,8 @@ public final class RunController {
     private static String rollOmen(Content content, RunState r) {
         Rng rng = Rng.derive(r.seed, "omen:" + r.act);
         Balance b = content.balance();
-        if (!rng.chance(b.omenChance + b.ascensionTotal("omenChance", r.ascension))) return null;
-        boolean onlyCurses = b.ascensionTotal("onlyCurses", r.ascension) > 0;
+        if (!rng.chance(b.omenChance + b.difficultyTotal("omenChance", r.difficulty))) return null;
+        boolean onlyCurses = b.difficultyTotal("onlyCurses", r.difficulty) > 0;
         List<OmenDef> options = new ArrayList<>();
         for (OmenDef o : content.omens()) if (r.act >= o.minAct() && (o.curse() || !onlyCurses)) options.add(o);
         OmenDef o = rng.weighted(options, OmenDef::weight);
@@ -248,7 +248,7 @@ public final class RunController {
         return ids.isEmpty() ? -1 : rng.pick(ids);
     }
 
-    /** Recomputes all rule modifiers from Ascension + perks + relics. */
+    /** Recomputes all rule modifiers from difficulty + perks + relics. */
     private void rebuildModifiers() {
         Modifiers m = new Modifiers();
         m.facts.put("gold", (double) run.gold);
@@ -259,7 +259,7 @@ public final class RunController {
         m.facts.put("maxHp", (double) run.maxHp);
         m.facts.put("missingHp", (double) run.maxHp - run.hp);
         m.facts.put("act", (double) run.act);
-        m.applyAscension(balance, run.ascension);
+        m.applyDifficulty(balance, run.difficulty);
         m.startMana += (int) perkTotal(content, run.perks, "startMana");
         m.rareChance += perkTotal(content, run.perks, "rareChance");
         m.restHealPct += perkTotal(content, run.perks, "restHeal");
@@ -680,8 +680,15 @@ public final class RunController {
         changed();
     }
 
+    /** A move in the event's table game (H, S, D, settle); saved at once, so no move can be taken back. */
+    public void playEvent(String move) {
+        if (run.phase != RunPhase.EVENT || run.eventGame == null) return;
+        EventEngine.play(this, move, run.eventLog);
+        changed();
+    }
+
     public void continueEvent() {
-        if (run.phase != RunPhase.EVENT || !run.eventResolved) return;
+        if (run.phase != RunPhase.EVENT || !run.eventResolved || run.eventGame != null) return;
         gambles.clear();
         if (run.eventBattlePending) {
             run.eventBattlePending = false;

@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public final class RunState {
     public long seed;
-    public int ascension;
+    public int difficulty;
     public String character = "warden";
     /** Mastery level of the hero when the run started. */
     public int mastery;
@@ -90,6 +90,8 @@ public final class RunState {
     public boolean eventResolved;
     public final List<String> eventLog = new ArrayList<>();
     public boolean eventBattlePending;
+    /** A table game of the current event still in play (a {@link Blackjack} hand), or null. */
+    public String eventGame;
 
     // ---- statistics ----
     public int floorsCleared;

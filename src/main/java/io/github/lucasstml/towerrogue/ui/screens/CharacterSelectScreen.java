@@ -25,7 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Hero roster: pick a hero or their twisted version, buy masteries, choose Ascension and seed. */
+/** Hero roster: pick a hero or their twisted version, buy masteries, choose difficulty and seed. */
 public final class CharacterSelectScreen implements Screen {
     private static final double TOP = 184, BOTTOM = 604;
 
@@ -35,7 +35,7 @@ public final class CharacterSelectScreen implements Screen {
     private final StringBuilder seed = new StringBuilder();
     private int index;
     private boolean alternate;
-    private int ascension;
+    private int difficulty;
     private boolean seedFocus;
     private boolean confirm;
     private RunState saved;
@@ -52,7 +52,7 @@ public final class CharacterSelectScreen implements Screen {
     @Override
     public void enter() {
         saved = app.saves.hasRun() ? app.saves.loadRun() : null;
-        ascension = app.profile.maxAscension;
+        difficulty = app.profile.maxDifficulty;
         for (int i = 0; i < heroes.size(); i++) {
             CharacterDef alt = alternates.get(heroes.get(i).id());
             if (heroes.get(i).id().equals(app.profile.lastCharacter)) index = i;
@@ -121,7 +121,7 @@ public final class CharacterSelectScreen implements Screen {
             }
             app.textInputActive = false;
             long s = seed.isEmpty() ? SeedCodec.randomSeed() : SeedCodec.decode(seed.toString());
-            app.newRun(s, ascension, d.id());
+            app.newRun(s, difficulty, d.id());
         }
     }
 
@@ -188,7 +188,7 @@ public final class CharacterSelectScreen implements Screen {
     private void details(Graphics2D g, Ui ui, CharacterDef d, boolean open, double x, double w) {
         Draw.panel(g, x, TOP, w, BOTTOM - TOP);
         Draw.fillRound(g, x + 16, TOP + 16, 136, 136, 8, open ? new Color(0, 0, 0, 100) : MetaUi.LOCKED);
-        Pix.portrait(g, d, x + 84, TOP + 84, 128, time, !open);
+        bust(g, d, x + 84, TOP + 84, open);
         double tx = x + 168, tw = w - 186;
         if (!open) {
             Draw.text(g, "How to unlock", tx, TOP + 40, Theme.bold(16), Theme.TEXT);
@@ -240,6 +240,31 @@ public final class CharacterSelectScreen implements Screen {
                 ry += 17;
             }
         }
+    }
+
+    /**
+     * The close-up beside the big hero: a 21x21 crop of the same sprite on a pixel medallion, drawn on the
+     * same 6-pixel grid as the stage picture so both read as one art style.
+     */
+    private void bust(Graphics2D g, CharacterDef d, double cx, double cy, boolean open) {
+        int n = 21, u = 6;
+        double x0 = Math.round(cx - n * u / 2.0), y0 = Math.round(cy - n * u / 2.0);
+        boolean twisted = d.variantOf() != null;
+        Color base = open ? Theme.rgb(d.color()) : Theme.BORDER;
+        Color deep = Theme.shade(base, 0.3), mid = Theme.shade(base, 0.45), rim = Theme.shade(base, twisted ? 0.55 : 0.7);
+        double c = (n - 1) / 2.0;
+        for (int j = 0; j < n; j++) {
+            for (int i = 0; i < n; i++) {
+                double r = Math.hypot(i - c, j - c);
+                Color col = null;
+                if (r <= 8.6) col = (i + j) % 2 == 0 && r > 6.4 ? mid : deep;
+                else if (r <= 9.9) col = rim;
+                if (twisted && col == deep && (i * 7 + j * 3) % 11 == 0) col = mid; // twisted: cracked, speckled glow
+                if (col != null) Pix.box(g, x0 + i * u, y0 + j * u, u, u, col);
+            }
+        }
+        if (open && !twisted) for (int[] p : new int[][]{{4, 5}, {16, 4}, {17, 14}}) Pix.box(g, x0 + p[0] * u, y0 + p[1] * u, u, u, Theme.shade(base, 1.4));
+        if (!Pix.sprite(g, "heroes/" + d.id() + "_bust", 0, cx, cy, n * u, time, !open, false)) Pix.portrait(g, d, cx, cy, 128, time, !open);
     }
 
     private static void stat(Graphics2D g, double x, double y, double w, String label, String value, Color c) {
@@ -294,7 +319,7 @@ public final class CharacterSelectScreen implements Screen {
         Draw.line(g, x + 18, fy, x + w - 18, fy, Theme.BORDER, 1);
         long runs = p.stats.get("runs." + d.id()), wins = wins(d);
         Draw.text(g, "Runs " + runs + "   ·   Wins " + wins, x + 18, fy + 24, Theme.bold(14), Theme.TEXT);
-        String best = wins > 0 ? "Highest Ascension beaten: " + p.stats.get("max.ascension.won." + d.id()) : "No win with this hero yet.";
+        String best = wins > 0 ? "Hardest difficulty beaten: " + DifficultyBar.name(app, (int) p.stats.get("max.difficulty.won." + d.id())) : "No win with this hero yet.";
         Draw.text(g, best, x + 18, fy + 46, Theme.font(13), Theme.TEXT_DIM);
     }
 
@@ -304,16 +329,7 @@ public final class CharacterSelectScreen implements Screen {
         double y = 616, h = 92;
         Draw.panel(g, 24, y, 1232, h);
         Balance b = app.content.balance();
-        Draw.text(g, "Ascension", 44, y + 32, Theme.bold(15), Theme.TEXT);
-        if (ui.button("<", 146, y + 12, 34, 32, ascension > 0)) ascension--;
-        Draw.textCentered(g, String.valueOf(ascension), 204, y + 28, Theme.bold(20), ascension > 0 ? Theme.BOSS : Theme.TEXT);
-        if (ui.button(">", 228, y + 12, 34, 32, ascension < app.profile.maxAscension)) ascension++;
-        List<String> rules = new ArrayList<>();
-        for (Balance.AscensionLevel a : b.ascension) if (a.level() <= ascension) rules.add(a.level() + ". " + a.text());
-        String text = rules.isEmpty() ? "Standard difficulty." : rules.size() == 1 ? rules.get(0) : rules.get(rules.size() - 1) + "  (+" + (rules.size() - 1) + " more)";
-        if (ascension == app.profile.maxAscension && ascension < b.maxAscension()) text += "  Win to unlock the next.";
-        Draw.text(g, Draw.ellipsize(g, text, Theme.font(13), 690), 44, y + 70, Theme.font(13), Theme.TEXT_DIM);
-        if (!rules.isEmpty() && (ui.hover(36, y + 8, 240, 42) || ui.hover(36, y + 52, 690, 32))) ui.tooltip("Ascension " + ascension, Theme.BOSS, rules);
+        difficulty = DifficultyBar.render(g, ui, app, 44, y, difficulty);
 
         Draw.text(g, "Seed", 300, y + 32, Theme.bold(15), Theme.TEXT);
         seedField(g, ui, 352, y + 12, 250, 32);

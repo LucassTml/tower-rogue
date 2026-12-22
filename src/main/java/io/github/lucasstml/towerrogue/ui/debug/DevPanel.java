@@ -28,7 +28,7 @@ public final class DevPanel {
     static final double X = 30, Y = 24, W = 1220, H = 672, TOP = Y + 78, BOTTOM = Y + H - 14;
     static final Font SMALL = Theme.font(13), LABEL = Theme.bold(13), BTN = Theme.bold(12);
     private static final int MAX = Integer.MIN_VALUE;
-    private static final List<String> TABS = List.of("Give", "Battle", "Run", "Achievements", "RNG lab", "Data");
+    private static final List<String> TABS = List.of("Give", "Battle", "Inspect", "Run", "Achievements", "RNG lab", "Data");
 
     private boolean open;
     private int tab;
@@ -43,6 +43,7 @@ public final class DevPanel {
     private boolean seedFocus;
     private DevActions.Reload lastReload;
     private final BattleTab battle = new BattleTab();
+    private final InspectTab inspect = new InspectTab();
     private final AchievementsTab achievements = new AchievementsTab();
     private final RngLab lab = new RngLab();
 
@@ -90,7 +91,7 @@ public final class DevPanel {
         }
         double tx = X + 20;
         for (int i = 0; i < TABS.size(); i++) {
-            double w = 128;
+            double w = 120;
             if (ui.button(TABS.get(i), tx, Y + 44, w, 28, true, i == tab ? Ui.Style.PRIMARY : Ui.Style.GHOST, BTN)) {
                 tab = i;
                 seedFocus = false;
@@ -102,9 +103,10 @@ public final class DevPanel {
         switch (tab) {
             case 0 -> give(g, ui, app);
             case 1 -> battle.render(g, ui, app, this);
-            case 2 -> run(g, ui, app);
-            case 3 -> achievements.render(g, ui, app);
-            case 4 -> lab.render(g, ui, app, this);
+            case 2 -> inspect.render(g, ui, app);
+            case 3 -> run(g, ui, app);
+            case 4 -> achievements.render(g, ui, app);
+            case 5 -> lab.render(g, ui, app, this);
             default -> data(g, ui, app);
         }
         app.textInputActive = seedFocus || lab.typing();
@@ -156,6 +158,10 @@ public final class DevPanel {
         return app.screenShown() instanceof BattleScreen bs && bs.devSubmit(c);
     }
 
+    static boolean inBattle(App app) {
+        return app.screenShown() instanceof BattleScreen;
+    }
+
     static boolean runActive(App app) {
         return app.run() != null && !app.run().state().phase.finished();
     }
@@ -180,7 +186,10 @@ public final class DevPanel {
         });
         y = amounts(g, ui, "Max HP", x, y, active, new int[]{-10, -1, 1, 10, 50}, v -> DevTools.maxHp(run, v));
         y = amounts(g, ui, "Mana", x, y, inBattle, new int[]{-100, 50, 200, 1000, 5000}, v -> battleCommand(app, new BattleCommand.Dev("mana", "", v)));
-        if (btn(ui, "Upgrade every blueprint", x + 110, y + 4, 200, active)) DevTools.upgradeAll(run);
+        if (btn(ui, "Upgrade every blueprint", x + 110, y + 4, 200, active)) {
+            DevTools.upgradeAll(run);
+            if (inBattle) for (var bp : run.state().blueprints) battleCommand(app, new BattleCommand.Dev("blueprint", bp.towerId, bp.tier));
+        }
         y += 44;
 
         heading(g, "Profile", x, y);
@@ -194,6 +203,11 @@ public final class DevPanel {
         if (btn(ui, "Max hero masteries", x + 290, y, 170, true)) DevActions.heroMastery(app);
         if (!confirmReset) {
             if (btn(ui, "Reset profile...", x + 470, y, 150, true, Ui.Style.DANGER)) confirmReset = true;
+            // Profile slots and the custom profile builder (menus only, not during a run).
+            if (btn(ui, "Custom profile / slots...", x + 110, y + 30, 210, app.run() == null)) {
+                close();
+                app.toDevProfile();
+            }
         } else {
             Draw.text(g, "Erase the whole profile?", x + 110, y + 46, LABEL, Theme.BAD);
             if (btn(ui, "Yes, erase it", x + 300, y + 30, 130, true, Ui.Style.DANGER)) {
@@ -246,7 +260,14 @@ public final class DevPanel {
             boolean hot = ui.hover(x, top, w, h - 32) && ui.hover(ix, iy, cw - 6, 24);
             if (ui.button(label, ix, iy, cw - 6, 24, active && hot || active, it.owned() ? Ui.Style.PRIMARY : Ui.Style.GHOST, BTN) && ui.hover(x, top, w, h - 32)) {
                 switch (itemKind) {
-                    case 0 -> DevTools.tower(app.run(), it.id());
+                    case 0 -> {
+                        DevTools.tower(app.run(), it.id());
+                        // usable at once in the battle on screen, at the blueprint's tier
+                        if (inBattle(app)) {
+                            var bp = app.run().state().blueprint(it.id());
+                            battleCommand(app, new BattleCommand.Dev("blueprint", it.id(), bp == null ? 0 : bp.tier));
+                        }
+                    }
                     case 1 -> DevTools.relic(app.run(), it.id());
                     default -> DevTools.power(app.run(), it.id());
                 }

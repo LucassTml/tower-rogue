@@ -78,7 +78,7 @@ public final class DevActions {
         for (AchievementDef a : c.achievements()) p.unlocked.addAll(a.unlocks());
         p.unlocked.add("act4");
         p.unlocked.add("act5");
-        p.maxAscension = Math.max(p.maxAscension, c.balance().maxAscension());
+        p.maxDifficulty = Math.max(p.maxDifficulty, c.balance().maxDifficulty());
         app.saveProfile();
     }
 

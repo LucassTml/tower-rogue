@@ -85,6 +85,10 @@ public final class Battle {
     private final double flightSpeed;
     private final double summonGateGap;
     private final double bossWarning;
+    private final Tuning siegeTune;
+    private final Tuning manaTune;
+    private double killManaCarry;
+    private final java.util.Map<String, Unanswered> unanswered = new java.util.LinkedHashMap<>();
 
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Tower> towers = new ArrayList<>();
@@ -129,6 +133,13 @@ public final class Battle {
     private double bountyTime;
     private double healCarry;
     private boolean devInvulnerable;
+    /** Dev: blueprints given during this battle (id -> tier), usable at once. */
+    private final java.util.Map<String, Integer> devBlueprints = new java.util.LinkedHashMap<>();
+    /** Dev: stat multipliers on single towers (tower id -> mods). */
+    private final java.util.Map<Integer, List<StatMod>> devTowerMods = new java.util.HashMap<>();
+    private boolean devRocksGone;
+    /** Dev: the last damage events, newest last; null while nobody watches (costs nothing then). */
+    private ArrayDeque<DamageEvent> damageLog;
 
     public Battle(Content content, BattleConfig cfg) {
         this.content = content;
@@ -144,6 +155,8 @@ public final class Battle {
         this.maxPerType = Math.max(1, tune.i("maxPerType", MAX_PER_TYPE));
         this.summonGateGap = tune.d("summonGateGap", 1.0);
         this.bossWarning = tune.d("bossWarning", 0.72);
+        this.siegeTune = Tuning.of(balance, "siege");
+        this.manaTune = Tuning.of(balance, "killMana");
         this.field = Tuning.of(balance, "battlefield");
         this.flightSpeed = Tuning.of(balance, "flight").d("speedMult", 1.15);
         this.arsenal = new Arsenal(content, cfg);
@@ -211,6 +224,38 @@ public final class Battle {
             case "mana" -> mana = Math.max(0, mana + d.amount());
             case "hp" -> hp = Math.max(1, Math.min(maxHp, hp + d.amount()));
             case "invulnerable" -> devInvulnerable = !devInvulnerable;
+            case "blueprint" -> {
+                if (!content.hasTower(d.arg())) return reject("Unknown tower");
+                devBlueprints.put(d.arg(), Math.max(0, d.amount()));
+                recomputeTowers();
+            }
+            case "towerMul" -> {
+                int colon = d.arg().indexOf(':');
+                Tower t = colon < 0 ? null : towerById(Integer.parseInt(d.arg().substring(0, colon)));
+                if (t == null) return reject("No tower");
+                Stat stat = Stat.byKey(d.arg().substring(colon + 1));
+                devTowerMods.computeIfAbsent(t.id, k -> new ArrayList<>()).add(new StatMod(stat, StatMod.Op.MUL, d.amount() / 100.0));
+                recomputeTowers();
+            }
+            case "towerReset" -> {
+                devTowerMods.remove(Integer.parseInt(d.arg()));
+                recomputeTowers();
+            }
+            case "enemyHp" -> {
+                Enemy target = null;
+                for (Enemy e : enemies) if (e.alive && String.valueOf(e.id).equals(d.arg())) target = e;
+                if (target == null) return reject("No enemy");
+                if (d.amount() <= 0) {
+                    target.hpFloor = 0;
+                    target.invulnerable = 0;
+                    target.shield = 0;
+                    target.hp = 0;
+                    kill(target, null);
+                } else {
+                    target.hp = Math.max(1, target.maxHp * d.amount() / 100.0);
+                }
+            }
+            case "rocks" -> devRocksGone = map.devToggleRocks((x, y) -> grid[x][y] == null);
             case "spawn" -> {
                 if (!content.hasEnemy(d.arg())) return reject("Unknown enemy");
                 int wave = Math.max(0, Math.min(waves.size() - 1, wavesStarted - 1));
@@ -267,7 +312,7 @@ public final class Battle {
     }
 
     private boolean place(String towerId, int x, int y) {
-        if (!cfg.blueprints().containsKey(towerId)) return reject("Blueprint not owned");
+        if (!cfg.blueprints().containsKey(towerId) && !devBlueprints.containsKey(towerId)) return reject("Blueprint not owned");
         TowerDef def = content.tower(towerId);
         String problem = placementProblem(def, x, y);
         if (problem != null) return reject(problem);
@@ -339,18 +384,13 @@ public final class Battle {
         return true;
     }
 
+    /** Waves start one at a time: the next one only once the last one is beaten (no early calls). */
     private boolean startWave() {
-        if (!canStartWave()) return reject("Wave still spawning");
-        boolean early = state == State.WAVE;
-        if (early) {
-            int bonus = balance.earlyCallMana + mods.earlyCallBonus;
-            mana += bonus;
-            emit(Fx.text(map.baseX() + 0.5, map.baseY() - 0.2, "Early call +" + bonus, 0x5AB0FF));
-        }
+        if (!canStartWave()) return reject("Wave still in progress");
         int index = wavesStarted++;
         activeWaves.add(new ActiveWave(index, waves.get(index)));
         state = State.WAVE;
-        bus.publish(new BattleEvents.WaveStarted(index, early));
+        bus.publish(new BattleEvents.WaveStarted(index, false));
         return true;
     }
 
@@ -419,8 +459,7 @@ public final class Battle {
     }
 
     public boolean canStartWave() {
-        if (state == State.WON || state == State.LOST || wavesStarted >= waves.size()) return false;
-        return activeWaves.isEmpty() || activeWaves.get(activeWaves.size() - 1).doneSpawning();
+        return state == State.PREP && activeWaves.isEmpty() && wavesStarted < waves.size();
     }
 
     public List<WavePlan.Group> nextWavePreview() {
@@ -437,7 +476,59 @@ public final class Battle {
     }
 
     public int blueprintTier(String towerId) {
-        return cfg.blueprints().getOrDefault(towerId, 0);
+        Integer dev = devBlueprints.get(towerId);
+        return dev != null ? dev : cfg.blueprints().getOrDefault(towerId, 0);
+    }
+
+    /** Blueprints that can be built in this battle: the loadout, then any given through the dev panel. */
+    public List<String> blueprintIds() {
+        List<String> out = new ArrayList<>(cfg.blueprints().keySet());
+        for (String id : devBlueprints.keySet()) if (!out.contains(id)) out.add(id);
+        return out;
+    }
+
+    public boolean devRocksGone() {
+        return devRocksGone;
+    }
+
+    /** One line of the dev damage log. */
+    public record DamageEvent(long tick, String source, String target, int targetId, DamageType type, double dealt, boolean crit, boolean dot,
+                              boolean blocked, boolean killed) {
+    }
+
+    /** Dev: starts (or stops) recording recent damage events. Never changes the simulation. */
+    public void recordDamage(boolean on) {
+        damageLog = on ? (damageLog != null ? damageLog : new ArrayDeque<>()) : null;
+    }
+
+    public List<DamageEvent> damageLog() {
+        return damageLog == null ? List.of() : List.copyOf(damageLog);
+    }
+
+    private void logDamage(Hit h, double dealt, boolean blocked) {
+        if (damageLog == null) return;
+        String src = h.source != null ? h.source.def.name() + " #" + h.source.id : h.dot ? "status" : "power/relic";
+        damageLog.addLast(new DamageEvent(tick, src, h.target.def.name(), h.target.id, h.type, dealt, h.crit, h.dot, blocked, !h.target.alive));
+        while (damageLog.size() > 300) damageLog.removeFirst();
+    }
+
+    /**
+     * Where a tower's stats come from, for the dev inspector: one {source, modifier} pair per stat change,
+     * in the order they are applied (auras and timed boosts are applied on top and listed by the caller).
+     */
+    public List<String[]> statSources(Tower t) {
+        List<String[]> out = new ArrayList<>();
+        for (int i = 0; i < t.level - 1; i++) for (StatMod m : t.def.upgrades().get(i).mods()) out.add(new String[]{"Level " + (i + 2), m.describe()});
+        if (t.branch != null) for (StatMod m : t.branch.mods()) out.add(new String[]{"Branch " + t.branch.name(), m.describe()});
+        int tier = Math.min(blueprintTier(t.def.id()), balance.blueprintTiers.size());
+        for (int k = 0; k < tier; k++) for (StatMod m : balance.blueprintTiers.get(k)) out.add(new String[]{"Blueprint Mk " + (k == 0 ? "II" : "III"), m.describe()});
+        if (t.onRune) for (StatMod m : balance.runeTileMods) out.add(new String[]{"Rune tile", m.describe()});
+        for (Modifiers.ScopedMod m : mods.towerMods) {
+            if (m.tag() == null || t.def.hasTag(m.tag())) out.add(new String[]{"Relics/hero" + (m.tag() == null ? "" : " (" + m.tag() + ")"), m.mod().describe()});
+        }
+        for (StatMod m : synergies.modsFor(t.def)) out.add(new String[]{"Synergies", m.describe()});
+        for (StatMod m : devTowerMods.getOrDefault(t.id, List.of())) out.add(new String[]{"Dev", m.describe()});
+        return out;
     }
 
     /** Stats a tower of this type would have if built now (for tooltips). */
@@ -617,7 +708,7 @@ public final class Battle {
             }
             if (ahead > 0) d = Math.max(d, Math.min(d + ahead, line.length() - 3));
             // Released at the gate (a carrier killed on the doorstep): land a little before it, so it can still be stopped.
-            d = Math.min(d, line.length() - summonGateGap);
+            d = Math.min(d, line.length() - (parent.sieging ? siegeTune.d("summonGap", 3) : summonGateGap));
             spawn(def, parent.laneIndex, shared, Math.max(0, d), List.of(), parent.scale, parent.wave);
         }
         emit(Fx.at(Fx.Type.SPAWN, parent.x, parent.y, 0.8, def.color()));
@@ -635,6 +726,8 @@ public final class Battle {
         Enemy into = spawn(def, from.laneIndex, shared, Math.max(0, d), from.affixes, from.scale * hpScale, from.wave);
         into.invulnerable = 2.5;
         into.form = from.form + 1;
+        into.arrived = from.arrived;
+        into.sieging = from.sieging;
         emit(new Fx(Fx.Type.TRANSFORM, into.x, into.y, into.x, into.y, 2, def.color(), def.name()));
         bus.publish(new BattleEvents.BossTransformed(from, into));
         return into;
@@ -744,6 +837,7 @@ public final class Battle {
         }
         if (e.hidden > 0 && !h.dot) return 0;
         if (e.ward != null && !e.ward.lets(h)) {
+            logDamage(h, 0, true);
             if (!h.dot && tick >= e.immuneShownUntil) {
                 e.immuneShownUntil = tick + 45;
                 emit(Fx.text(e.x, e.y - 0.5, "IMMUNE", 0xBBBBBB));
@@ -786,6 +880,7 @@ public final class Battle {
         emit(new Fx(h.crit ? Fx.Type.CRIT : Fx.Type.HIT, e.x, e.y, e.x, e.y, dealt,
                 h.type.color, h.dot ? "dot" : null));
         if (e.hp <= 0) kill(e, h.source);
+        logDamage(h, dealt, false);
         return dealt;
     }
 
@@ -809,8 +904,9 @@ public final class Battle {
         if (e.elite()) elitesKilled++;
         if (e.boss()) bossKilled = true;
         if (killer != null) killer.kills++;
-        int reward = (int) Math.round(e.def.mana() * (e.elite() ? 2 : 1) * act.manaMult()) + mods.killMana;
+        int reward = killMana(e) + mods.killMana;
         if (bountyTime > 0) reward += bountyMana;
+        if (e.barren) reward = 0;
         if (reward > 0) mana += reward;
         emit(Fx.at(Fx.Type.DEATH, e.x, e.y, e.radius(), e.def.color()));
         if (reward > 0) emit(Fx.at(Fx.Type.MANA, e.x, e.y, reward, 0x5AB0FF));
@@ -830,6 +926,22 @@ public final class Battle {
         if (killer != null) rewardKiller(e, killer);
     }
 
+    /**
+     * Mana a kill pays before relic bonuses. It thins out in later acts, while a lot of mana sits unspent and once a
+     * battle has seen very many kills, so a player who is winning big does not float thousands of mana; fractions carry over.
+     */
+    private int killMana(Enemy e) {
+        double base = e.def.mana() * (e.elite() ? 2 : 1) * act.manaMult() * manaTune.at("actMult", act.act() - 1, 1, 0.9, 0.8, 0.72, 0.66, 0.62);
+        double free = manaTune.d("freeKills", 140), half = manaTune.d("halfKills", 160);
+        double f = kills <= free ? 1 : Math.max(manaTune.d("minMult", 0.6), 1 / (1 + (kills - free) / half));
+        double hoard = manaTune.d("hoard", 350) * act.manaMult();
+        if (mana > hoard) f *= Math.max(manaTune.d("hoardMin", 0.25), hoard / mana);
+        killManaCarry += base * f;
+        int whole = (int) Math.floor(killManaCarry + 1e-9);
+        killManaCarry -= whole;
+        return whole;
+    }
+
     /** Leech heals the base; corpse explosions can chain because their kills count as the tower's. */
     private void rewardKiller(Enemy e, Tower killer) {
         if (killer.stats.get(Stat.LEECH) > 0) healFraction(killer.stats.get(Stat.LEECH));
@@ -842,38 +954,95 @@ public final class Battle {
     }
 
     /**
-     * An enemy reached the base. A boss ends the run on the spot: shields and damage caps do not
-     * stop it. Only effects that outlive a fatal leak do, and then the boss starts another lap.
+     * An enemy reached the base. A boss does not get in or go round again: it deals its arrival damage once,
+     * then stays at the castle and hammers it ({@link #siege}) until it dies or the castle falls.
      */
     void leak(Enemy e) {
         if (!e.alive) return;
+        if (e.boss() && e.arrived) {
+            e.sieging = true;
+            moveTo(e, e.lane.length());
+            return;
+        }
         leaks++;
+        noteUnanswered(e);
         int dmg = Math.max(1, e.def.leak() + (e.elite() ? 1 : 0) + mods.leakDamage);
-        BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, e.boss() ? Math.max(dmg, hp) : dmg, e.boss());
+        BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, dmg, false);
         bus.publish(ev);
-        if (baseShield > 0 && ev.damage > 0 && !ev.fatal) {
+        if (baseShield > 0 && ev.damage > 0 && !e.boss()) {
             baseShield--;
             ev.damage = 0;
             emit(Fx.text(e.x, e.y - 0.5, "SHIELDED", 0x8FC8FF));
         }
         bus.publish(new BattleEvents.LeakResolved(ev));
-        if (ev.fatal && !ev.survived()) ev.damage = hp;
         if (devInvulnerable) ev.damage = 0;
         hp = Math.max(0, hp - ev.damage);
         emit(Fx.at(Fx.Type.LEAK, e.x, e.y, ev.damage, 0xE05561));
         for (EnemyAbility ab : e.abilities) ab.onLeak(this, e);
-        if (e.boss() && hp > 0) {
-            e.dist = 0;
-            e.lane.positionAt(0, scratch);
-            e.x = scratch[0];
-            e.y = scratch[1];
-            emit(Fx.text(e.x + 1.2, e.y, e.def.name() + " circles back!", 0xE05561));
+        if (e.boss() && e.alive) {
+            e.arrived = true;
+            e.sieging = true;
+            moveTo(e, e.lane.length());
+            stats.add("boss.sieges", 1);
+            emit(Fx.text(e.x - 0.5, e.y - 0.9, e.def.name() + " lays siege!", 0xE05561));
         } else if (e.alive) {
             e.alive = false;
             e.leaked = true;
             aliveByWave[e.wave]--;
         }
         if (hp <= 0) state = State.LOST;
+    }
+
+    /** Castle HP per second a boss at the gate deals: grows with the act and with every form it took. */
+    public double siegeDps(Enemy e) {
+        double base = siegeTune.d("dps", 1.2) + siegeTune.d("perAct", 0.6) * Math.max(0, act.act() - 1);
+        return base * (1 + siegeTune.d("perForm", 0.35) * e.form) * (e.elite() ? siegeTune.d("elite", 1.25) : 1) * (1 + mods.leakDamage * 0.25);
+    }
+
+    /** One tick of a boss hammering the castle. Frozen, held or rooted bosses do nothing; a revive can still survive the last blow. */
+    void siege(Enemy e, double dt) {
+        if (state != State.WAVE || e.rooted > 0 || e.status.speedFactor() <= 0 || e.invulnerable > 0) return;
+        e.siegeCarry += siegeDps(e) * dt;
+        int whole = (int) Math.floor(e.siegeCarry);
+        if (whole <= 0) return;
+        e.siegeCarry -= whole;
+        if (devInvulnerable) return;
+        stats.add("boss.siege.damage", whole);
+        if (whole >= hp) {
+            BattleEvents.EnemyLeaked ev = new BattleEvents.EnemyLeaked(e, whole, true);
+            bus.publish(new BattleEvents.LeakResolved(ev));
+            whole = ev.survived() ? ev.damage : hp;
+        }
+        hp = Math.max(0, hp - whole);
+        if (whole > 0) emit(Fx.at(Fx.Type.LEAK, map.baseX() + 0.5, map.baseY() + 0.4, whole, 0xE05561));
+        if (hp <= 0) state = State.LOST;
+    }
+
+    /** Enemy types that walked in because nothing standing could hurt them, for the side alert. Cleared with the battle. */
+    public record Unanswered(EnemyDef def, String reason, int count) {
+    }
+
+    public List<Unanswered> unanswered() {
+        return List.copyOf(unanswered.values());
+    }
+
+    private void noteUnanswered(Enemy e) {
+        if (e.boss()) return;
+        String reason = null;
+        if (e.flying()) {
+            boolean air = false;
+            for (Tower t : towers) air |= t.hitsAir() && t.stats.get(Stat.DAMAGE) > 0;
+            if (!air) reason = "air";
+        }
+        if (reason == null && e.ward != null) {
+            boolean any = false;
+            for (Tower t : towers) any |= t.stats.get(Stat.DAMAGE) > 0 && e.ward.vulnerableTo(t, e) && (!e.flying() || t.hitsAir());
+            if (!any) reason = "ward";
+        }
+        if (reason == null) return;
+        String key = e.def.id() + ":" + reason;
+        Unanswered u = unanswered.get(key);
+        unanswered.put(key, new Unanswered(e.def, reason, u == null ? 1 : u.count() + 1));
     }
 
     // =================================================================== powers & crowd control
@@ -989,7 +1158,10 @@ public final class Battle {
     }
 
     private void computeStats(Tower t) {
-        t.stats = StatSheet.compute(t.def.base(), collectMods(t.def, t.level, t.branch, t.onRune));
+        List<StatMod> all = collectMods(t.def, t.level, t.branch, t.onRune);
+        List<StatMod> dev = devTowerMods.get(t.id);
+        if (dev != null) all.addAll(dev);
+        t.stats = StatSheet.compute(t.def.base(), all);
         List<OnHitDef> raw = new ArrayList<>(t.def.onHit());
         if (t.branch != null) raw.addAll(t.branch.onHit());
         double power = t.stats.get(Stat.STATUS_POWER);

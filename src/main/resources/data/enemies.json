@@ -1,12 +1,12 @@
-// Enemies. hp is the base value before act/floor/ascension scaling. speed in tiles/second.
+// Enemies. hp is the base value before act/floor/difficulty scaling. speed in tiles/second.
 // armor: flat reduction of PHYSICAL damage per hit (at least 25% always gets through).
 // resist: percentage reduction per damage type (negative = weakness).
 // abilities: data-driven behaviours, see battle/ability/ (Abilities, Defences, Packs, Sabotage).
 // Carriers: "carrier" {crew, ahead tiles, unless a status}, "hatch" (some out per share of HP lost), "gestate" (more inside the longer it lives).
 // "ward" {only: explosion physical fire frost arcane poison frozen} is total immunity to everything else; waves only contain the ones the
 // player can answer. "wardPhase" is the same for a moment, with a kind of damage the standing towers deal.
-// A boss that reaches the castle ends the run, so "leak" only matters for the others.
-// Bosses may turn into another boss through the "becomes" ability; chance is raised by omens and Ascension.
+// A boss that reaches the castle deals its "leak" once, then stays at the gate hammering it (balance.json "siege") until it dies or the castle falls.
+// Bosses may turn into another boss through the "becomes" ability; chance is raised by omens and the difficulty level.
 [
   // ---------------- Act 1: The Greenwood ----------------
   { "id": "grunt", "name": "Goblin Grunt", "description": "Basic infantry.",
@@ -343,7 +343,7 @@
     "resist": { "arcane": -0.2 },
     "abilities": [ { "type": "ethereal", "interval": 2.5, "duration": 2.5, "reduction": 0.75 } ] },
   { "id": "abyss_maw", "name": "Abyss Maw", "description": "Breeds void spawn and eats them to heal. Kill its snacks and it starves.",
-    "hp": 10285, "speed": 0.38, "armor": 8, "leak": 16, "mana": 180, "shape": "star", "color": "#4a2f5e",
+    "hp": 8370, "speed": 0.38, "armor": 8, "leak": 16, "mana": 180, "shape": "star", "color": "#4a2f5e",
     "radius": 0.62, "boss": true,
     "resist": { "arcane": 0.25 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
@@ -391,7 +391,7 @@
     "abilities": [ { "type": "frontArmor", "reduction": 0.5 },
                    { "type": "armorAura", "radius": 2, "armor": 5 } ] },
   { "id": "archbishop", "name": "Archbishop", "description": "Takes 55% less damage while any minion stands close. Sometimes blesses himself: for 3 seconds only one kind of damage hurts him.",
-    "hp": 6428, "speed": 0.38, "armor": 6, "leak": 16, "mana": 180, "shape": "star", "color": "#b89a4a",
+    "hp": 5400, "speed": 0.38, "armor": 6, "leak": 16, "mana": 180, "shape": "star", "color": "#b89a4a",
     "radius": 0.56, "boss": true,
     "resist": { "arcane": 0.2 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
@@ -433,7 +433,7 @@
     "abilities": [ { "type": "manaDrain", "radius": 2, "amount": 1, "interval": 0.8 },
                    { "type": "stealMana", "amount": 15 } ] },
   { "id": "heart_of_dread", "name": "Heart of Dread", "description": "Its beat drives everything forward and its blood clots. Beats for you. Against you, mostly.",
-    "hp": 27880, "speed": 0.34, "armor": 6, "leak": 16, "mana": 200, "shape": "star", "color": "#9a2433",
+    "hp": 25090, "speed": 0.34, "armor": 6, "leak": 16, "mana": 200, "shape": "star", "color": "#9a2433",
     "radius": 0.62, "boss": true,
     "resist": { "poison": 0.2 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
@@ -540,6 +540,17 @@
       { "type": "phases", "thresholds": [0.66, 0.33], "duration": 2, "summon": "strongman", "count": 1 },
       { "type": "becomes", "chance": 0.75, "forms": [ { "enemy": "big_top" } ] }
     ] },
+  { "id": "mr_nibbles", "name": "Mr. Nibbles", "description": "Won by nobody, wanted by nobody. Runs faster the longer nothing slows his wheel, stuffs his cheeks with the mana of every tower he rolls past, and his ball grows back if you let him breathe.",
+    "hp": 3600, "speed": 0.42, "armor": 2, "leak": 16, "mana": 150, "shape": "star", "color": "#e0a050",
+    "radius": 0.56, "boss": true,
+    "statusResist": { "slow": 0.4, "freeze": 0.85 },
+    "abilities": [
+      { "type": "shield", "pct": 0.3, "delay": 4, "rate": 0.2 },
+      { "type": "accelerate", "perSecond": 0.04, "max": 0.9 },
+      { "type": "manaDrain", "radius": 2.2, "amount": 4, "interval": 1.2 },
+      { "type": "summonAny", "count": 2, "interval": 8, "pool": ["balloon"] },
+      { "type": "phases", "thresholds": [0.5], "duration": 2.5, "summon": "strongman", "count": 1 }
+    ] },
   { "id": "big_top", "name": "The Big Top", "description": "The tent got up and walked. Lets clowns out for every fifth of its health it loses and shrugs off hits from the front. The show must go on. It will not stop.",
     "hp": 1150, "speed": 0.32, "armor": 8, "leak": 13, "mana": 90, "shape": "star", "color": "#c84a5a",
     "radius": 0.66, "boss": true,
@@ -578,7 +589,7 @@
     "abilities": [ { "type": "shield", "pct": 0.3, "delay": 3, "rate": 0.25 },
                    { "type": "rebirth", "pct": 0.4 } ] },
   { "id": "archon", "name": "Archon", "description": "First of the Host. Its shield faces the castle, it shields its retinue and keeps angels on call. Go around it.",
-    "hp": 18000, "speed": 0.34, "armor": 8, "leak": 16, "mana": 200, "shape": "star", "color": "#e8d890",
+    "hp": 16200, "speed": 0.34, "armor": 8, "leak": 16, "mana": 200, "shape": "star", "color": "#e8d890",
     "radius": 0.62, "boss": true,
     "resist": { "arcane": 0.25 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
@@ -631,7 +642,7 @@
     "resist": { "fire": 0.4 },
     "abilities": [ { "type": "deathStun", "radius": 1.4, "duration": 1.5 } ] },
   { "id": "jailer", "name": "The Jailer", "description": "Keeper of the chains. Hides behind his devils, lends them armor and shackles two towers with a look. The keys are not on him.",
-    "hp": 15000, "speed": 0.32, "armor": 10, "leak": 16, "mana": 200, "shape": "star", "color": "#6a2a22",
+    "hp": 13500, "speed": 0.32, "armor": 10, "leak": 16, "mana": 200, "shape": "star", "color": "#6a2a22",
     "radius": 0.62, "boss": true,
     "resist": { "fire": 0.3 }, "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [
@@ -684,7 +695,7 @@
     "abilities": [ { "type": "blink", "distance": 1.6, "interval": 5 },
                    { "type": "wardPhase", "interval": 9, "duration": 2 } ] },
   { "id": "the_draft", "name": "The First Draft", "description": "Everything that was cut. Writes rejected enemies back in, slows the towers around it, and every quarter of its health adds another paragraph.",
-    "hp": 46000, "speed": 0.34, "armor": 6, "leak": 16, "mana": 220, "shape": "star", "color": "#b8b0a0",
+    "hp": 41400, "speed": 0.34, "armor": 6, "leak": 16, "mana": 220, "shape": "star", "color": "#b8b0a0",
     "radius": 0.6, "boss": true,
     "statusResist": { "slow": 0.6, "freeze": 0.9 },
     "abilities": [

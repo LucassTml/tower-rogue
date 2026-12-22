@@ -31,6 +31,8 @@ public final class BattleMap {
     private final List<Lane> flightPreviews = new ArrayList<>();
     private Tuning flight = Tuning.empty();
     private int cleared;
+    private int revision;
+    private List<int[]> devRocks;
     private MapStyle style;
     private int baseX;
     private int baseY;
@@ -155,7 +157,29 @@ public final class BattleMap {
         if (!inBounds(x, y) || tiles[x][y] != Tile.ROCK) return false;
         tiles[x][y] = Tile.GRASS;
         cleared++;
+        revision++;
         return true;
+    }
+
+    /** Changes whenever a tile changes (the renderer repaints the ground then). */
+    public int revision() {
+        return revision;
+    }
+
+    /** Dev: takes every rock away (remembering where), or puts back the ones whose tile is still free. True if rocks are now gone. */
+    boolean devToggleRocks(java.util.function.BiPredicate<Integer, Integer> free) {
+        if (devRocks == null) {
+            devRocks = new ArrayList<>();
+            for (int x = 0; x < COLS; x++) for (int y = 0; y < ROWS; y++) if (tiles[x][y] == Tile.ROCK) {
+                devRocks.add(new int[]{x, y});
+                tiles[x][y] = Tile.GRASS;
+            }
+        } else {
+            for (int[] c : devRocks) if (tiles[c[0]][c[1]] == Tile.GRASS && free.test(c[0], c[1])) tiles[c[0]][c[1]] = Tile.ROCK;
+            devRocks = null;
+        }
+        revision++;
+        return devRocks != null;
     }
 
     /** Rocks cleared with mana in this battle (the renderer repaints when it changes). */

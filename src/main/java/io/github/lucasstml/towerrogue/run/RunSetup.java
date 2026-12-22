@@ -9,12 +9,12 @@ import java.util.Map;
  *
  * @param paths path unlocks (doors of paths.json the run may see)
  */
-public record RunSetup(long seed, int ascension, String character, int mastery, int finalAct,
+public record RunSetup(long seed, int difficulty, String character, int mastery, int finalAct,
                        List<String> towers, List<String> relics, List<String> powers, List<String> biomes,
                        Map<String, Integer> perks, List<String> paths) {
 
-    public RunSetup(long seed, int ascension, String character, int mastery, int finalAct, List<String> towers,
+    public RunSetup(long seed, int difficulty, String character, int mastery, int finalAct, List<String> towers,
                     List<String> relics, List<String> powers, List<String> biomes, Map<String, Integer> perks) {
-        this(seed, ascension, character, mastery, finalAct, towers, relics, powers, biomes, perks, List.of());
+        this(seed, difficulty, character, mastery, finalAct, towers, relics, powers, biomes, perks, List.of());
     }
 }

@@ -122,7 +122,7 @@ public final class Ui {
         for (char c : in.typed().toCharArray()) {
             if (c == '\b') {
                 if (!value.isEmpty()) value.setLength(value.length() - 1);
-            } else if (c >= 32 && c < 127 && value.length() < maxLen) {
+            } else if ((c >= 32 && c < 127 || c >= 160 && c <= 255) && value.length() < maxLen) {
                 value.append(c);
             }
         }

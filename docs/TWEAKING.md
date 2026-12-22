@@ -10,7 +10,9 @@ Todo número de jogo fica em `src/main/resources/data/*.json` (JSON com comentá
 | `towers.json` | cost, stats (damage, cooldown, range...), in-battle `upgrades`, the two `branches`, rarity | `"damage": 8` -> `10`; `"cost": 50` -> `45`; a branch's `mods` |
 | `enemies.json` | base hp, speed, armor, resist, `leak`, abilities (`becomes` = boss forms with `chance` and form `weight`) | `"hp": 30` -> `36`; `"speed": 1.1`; a boss form's `"weight"` |
 | `acts.json` | per biome: waves per encounter, threat budget (`budgetBase`, `budgetPerWave`, `budgetPerFloor`), `hpMult`, `manaMult`, `startMana`, `rocks`, enemy `pool` (cost, weight, minWave, minFloor), elites, bosses | `"weight"` of a pool entry; `"startMana"`; `"floors"` |
-| `balance.json` `battle` | wave clear mana, early call mana, sell refund, status stack caps, runes | `"sellRefund": 0.7` |
+| `balance.json` `battle` | wave clear mana, sell refund, status stack caps, runes | `"sellRefund": 0.7` |
+| `balance.json` `siege` | castle HP per second of a boss at the gate (per act, per form) | `"dps": 1.2` |
+| `balance.json` `killMana` | kill mana by act and the falloff after many kills in one battle | `"freeKills": 45` |
 | `balance.json` `battlefield`, `flight`, `waves`, `wards` | obstacle density and clearing cost, flyer route wobble, wave budgets and hp per wave, warded enemy odds per act | `"rockNear"`; `"chance": [0.35, ...]` |
 | `balance.json` `run`, `loadout`, `rewards`, `shop`, `essence`, `ascension` | rest/act healing, omen chance, loadout cards and rarity `weights` `[common, uncommon, rare, epic, legendary]`, gold rewards, draft `rarityWeights`, pity, prices, essence per floor/elite/boss, ascension levels | `"weights": [58, 28, 11, 2.6, 0.4]`; `"omenChance": 0.6` |
 | `relics.json`, `powers.json`, `sets.json`, `omens.json`, `perks.json`, `characters.json` | item effects, rarities, power cooldown/mana, hero HP/gold/luck/rerolls, Sanctum perk prices | `"manaCost"`, `"cooldown"`, `"luck"` |

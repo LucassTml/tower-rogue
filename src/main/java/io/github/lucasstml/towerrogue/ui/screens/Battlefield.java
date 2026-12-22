@@ -96,7 +96,7 @@ final class Battlefield {
         new GroundPainter(map, battle.act(), battle.config().seed()).paint(clean);
         ground.copyFrom(clean);
         for (int x = 0; x < BattleMap.COLS; x++) for (int y = 0; y < BattleMap.ROWS; y++) rocks[x][y] = map.tile(x, y) == BattleMap.Tile.ROCK;
-        rocksCleared = map.obstaclesCleared();
+        rocksCleared = map.revision();
     }
 
     private static Strip orPaint(String name, int size, int frames, java.util.function.BiConsumer<Graphics2D, Integer> painter) {
@@ -204,7 +204,7 @@ final class Battlefield {
             v.kick = Math.max(0, v.kick - dt);
         }
         if (towers.size() > battle.towers().size() + 8) towers.keySet().retainAll(battle.towers());
-        if (map.obstaclesCleared() != rocksCleared) crumble();
+        if (map.revision() != rocksCleared) crumble();
 
         for (EnemyView v : enemies.values()) v.seen = false;
         double calm = battle.enemies().size() > 80 ? 0.35 : 1;
@@ -242,11 +242,17 @@ final class Battlefield {
 
     /** A rock was cleared: repaint the ground under it and let it fall apart in chunks and dust. */
     private void crumble() {
-        rocksCleared = map.obstaclesCleared();
+        rocksCleared = map.revision();
         new GroundPainter(map, battle.act(), battle.config().seed()).paint(clean);
         Color rock = Theme.rgb(battle.act().theme().rock());
         for (int x = 0; x < BattleMap.COLS; x++) {
             for (int y = 0; y < BattleMap.ROWS; y++) {
+                if (!rocks[x][y] && map.tile(x, y) == BattleMap.Tile.ROCK) {
+                    // put back (dev tools): show it at once
+                    rocks[x][y] = true;
+                    for (int r = Math.max(0, y * TILE + HEAD - 30); r < Math.min(H + HEAD, (y + 1) * TILE + HEAD + 4); r++) ground.fadeRowTo(clean, r, 256);
+                    continue;
+                }
                 if (!rocks[x][y] || map.tile(x, y) == BattleMap.Tile.ROCK) continue;
                 rocks[x][y] = false;
                 for (int r = y * TILE + HEAD - 4; r < Math.min(H + HEAD, (y + 1) * TILE + HEAD + 4); r++) ground.fadeRowTo(clean, r, 256);
@@ -424,6 +430,12 @@ final class Battlefield {
     }
 
     private void ranges(PixelBuffer b, Focus f) {
+        if (BattleScreen.devShowRanges) {
+            for (Tower o : battle.towers()) {
+                b.ring(o.x() * TILE, o.y() * TILE, o.range() * TILE + 2, 1, INK, 90);
+                b.ring(o.x() * TILE, o.y() * TILE, o.range() * TILE, 1, o.def.color(), 200, 4, time * 0.2);
+            }
+        }
         Tower t = f.selected != null ? f.selected : f.placing == null && f.aiming == null ? f.hovered : null;
         if (t == null) return;
         range(b, t.x(), t.y(), t.range(), t.providesAura() ? 0xF2C14E : 0xFFF4D8);

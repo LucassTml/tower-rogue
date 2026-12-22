@@ -19,7 +19,7 @@ public final class Enemy {
     public final EnemyDef def;
     public final List<AffixDef> affixes;
     public final int wave;
-    /** HP scale of this enemy (act/floor/ascension); summons inherit it. */
+    /** HP scale of this enemy (act/floor/difficulty); summons inherit it. */
     public final double scale;
 
     Lane lane;
@@ -38,6 +38,14 @@ public final class Enemy {
     public double timeSinceHit;
     public boolean alive = true;
     public boolean leaked;
+    /** Pays no mana when killed (relic twins). */
+    public boolean barren;
+    /** A boss that reached the castle: it stays there and hammers it until one of them falls. */
+    public boolean sieging;
+    /** Already paid its arrival damage (a boss pushed off the castle and back does not pay twice). */
+    boolean arrived;
+    /** Fractions of a castle HP point dealt by the siege, carried to the next tick. */
+    double siegeCarry;
     /** 0 for a first form; +1 for every boss transformation. */
     public int form;
     /** Seconds left underground: towers cannot target it and hits in flight miss. */
@@ -197,6 +205,15 @@ public final class Enemy {
         for (int i = 0; i < abilities.size() && alive; i++) abilities.get(i).update(battle, this, dt);
         status.tick(battle, this, dt);
         if (!alive) return;
+        if (sieging) {
+            // Pushed off the castle: it walks back in (and pays no second arrival).
+            if (dist < lane.length() - 0.3) sieging = false;
+            else {
+                currentSpeed = 0;
+                battle.siege(this, dt);
+                return;
+            }
+        }
         currentSpeed = rooted > 0 ? 0 : baseSpeed * speedMult * (hasteTime > 0 ? hasteMult : 1) * status.speedFactor();
         dist += currentSpeed * dt;
         double[] p = battle.scratch;

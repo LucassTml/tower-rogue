@@ -1,4 +1,4 @@
-// Elite affixes. Elite fights roll one (or more, with Ascension) per elite enemy.
+// Elite affixes. Elite fights roll one (or more, on harder difficulty levels) per elite enemy.
 [
   { "id": "armored", "name": "Armored", "description": "+6 armor, +20% HP.", "color": "#b0b8c8",
     "hpMult": 1.2, "armorAdd": 6 },

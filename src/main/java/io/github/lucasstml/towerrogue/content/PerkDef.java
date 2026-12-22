@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Permanent meta-progression upgrade bought with essence between runs. */
 public record PerkDef(String id, String name, String description, String effect, double perLevel,
-                      List<Integer> costs) {
+                      List<Integer> costs, String category) {
 
     public int maxLevel() {
         return costs.size();
@@ -19,6 +19,7 @@ public record PerkDef(String id, String name, String description, String effect,
                 o.getString("description"),
                 o.getString("effect"),
                 o.getDouble("perLevel"),
-                List.copyOf(o.getArray("costs").ints()));
+                List.copyOf(o.getArray("costs").ints()),
+                o.getString("category", "fortune"));
     }
 }

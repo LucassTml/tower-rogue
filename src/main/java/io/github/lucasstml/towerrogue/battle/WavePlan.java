@@ -8,7 +8,7 @@ import java.util.Map;
 /** Precomputed timeline of one wave: who spawns, when, on which lane, with which affixes. */
 public final class WavePlan {
 
-    /** @param hpScale final HP multiplier (act, floor, ascension, relics) */
+    /** @param hpScale final HP multiplier (act, floor, difficulty, relics) */
     public record Spawn(double time, String enemyId, int lane, List<String> affixes, double hpScale) {
     }
 

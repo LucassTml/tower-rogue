@@ -86,7 +86,7 @@ def catapult(c, f, k):
     c.fill(R(14, 22, 9, 4.4, 1), "sand", "hcyl", bias=0.2)
     for x in (16, 19):
         c.rect(x, 22, 1, 5, rp("sand")[1])
-    end = [(6, 17), (19, 10), (29, 11)][k]
+    end = [(9.5, 18), (19, 10), (29, 11)][k]  # idle boulder kept inside the 32px frame (face was cut off)
     wob = BOB[f] * 0.5 if not k else 0
     end = (end[0], end[1] + wob)
     c.fill(L(19, 25, end[0], end[1], 1.5, 1.2), "wood", "cyl", bias=0.5)

@@ -1,33 +1,41 @@
 // Meta-progression perks, bought with Essence in the Sanctum. Effects are applied when a run starts.
 // Effect keys are read in run/RunController (create + rebuildModifiers): maxHp startGold startMana rareChance restHeal draftChoices startRelic rerolls luck
 // healAfterCombat powerCooldown shopDiscount goldMult startUpgrade eventLuck
+// "category" groups the perks on the Sanctum page: defense, economy, battle, fortune.
+// Towers are never sold here: every locked tower comes from an achievement.
 [
-  { "id": "fortified", "name": "Fortified Walls", "description": "+4 max HP per level.",
-    "effect": "maxHp", "perLevel": 4, "costs": [20, 40, 70] },
-  { "id": "war_chest", "name": "War Chest", "description": "+30 starting gold per level.",
-    "effect": "startGold", "perLevel": 30, "costs": [15, 35, 60] },
-  { "id": "mana_well", "name": "Mana Well", "description": "+15 starting mana in every battle per level.",
-    "effect": "startMana", "perLevel": 15, "costs": [25, 50, 90] },
-  { "id": "fortune", "name": "Fortune", "description": "+4% chance of rare tower drafts per level.",
-    "effect": "rareChance", "perLevel": 4, "costs": [30, 60] },
-  { "id": "herbalist", "name": "Herbalist", "description": "Campfires heal +8% more per level.",
-    "effect": "restHeal", "perLevel": 0.08, "costs": [20, 45] },
-  { "id": "scholar", "name": "Scholar", "description": "Tower drafts offer 1 extra choice.",
-    "effect": "draftChoices", "perLevel": 1, "costs": [120] },
-  { "id": "heirloom", "name": "Heirloom", "description": "Start every run with a random common relic.",
-    "effect": "startRelic", "perLevel": 1, "costs": [80] },
-  { "id": "second_thoughts", "name": "Second Thoughts", "description": "+1 loadout reroll per level.",
-    "effect": "rerolls", "perLevel": 1, "costs": [25, 55, 100] },
-  { "id": "four_leaf_tattoo", "name": "Four-Leaf Tattoo", "description": "+0.5 luck per level.",
+  // ---------------- DEFENSE ----------------
+  { "id": "fortified", "name": "Fortified Walls", "category": "defense", "description": "+5 max HP per level.",
+    "effect": "maxHp", "perLevel": 5, "costs": [20, 40, 70, 110] },
+  { "id": "herbalist", "name": "Herbalist", "category": "defense", "description": "Campfires heal +10% more per level.",
+    "effect": "restHeal", "perLevel": 0.1, "costs": [20, 45, 80] },
+  { "id": "warm_soup", "name": "Warm Soup", "category": "defense", "description": "Heal 1 HP after every won battle, per level.",
+    "effect": "healAfterCombat", "perLevel": 1, "costs": [40, 85, 140] },
+  // ---------------- ECONOMY ----------------
+  { "id": "war_chest", "name": "War Chest", "category": "economy", "description": "+35 starting gold per level.",
+    "effect": "startGold", "perLevel": 35, "costs": [15, 35, 60, 95] },
+  { "id": "haggling", "name": "Aggressive Haggling", "category": "economy", "description": "Shop prices are 6% lower per level.",
+    "effect": "shopDiscount", "perLevel": 0.06, "costs": [30, 65, 110] },
+  { "id": "bounty_hunter", "name": "Bounty Hunter", "category": "economy", "description": "Battles grant 5% more gold per level.",
+    "effect": "goldMult", "perLevel": 0.05, "costs": [45, 100] },
+  // ---------------- BATTLE ----------------
+  { "id": "mana_well", "name": "Mana Well", "category": "battle", "description": "+20 starting mana in every battle per level.",
+    "effect": "startMana", "perLevel": 20, "costs": [25, 50, 90] },
+  { "id": "wizard_calisthenics", "name": "Wizard Calisthenics", "category": "battle", "description": "Powers recharge 7% faster per level.",
+    "effect": "powerCooldown", "perLevel": -0.07, "costs": [30, 60, 100] },
+  { "id": "old_sketches", "name": "Old Sketches", "category": "battle", "description": "Start with 1 random blueprint upgraded, per level.",
+    "effect": "startUpgrade", "perLevel": 1, "costs": [90, 180] },
+  // ---------------- FORTUNE ----------------
+  { "id": "fortune", "name": "Fortune", "category": "fortune", "description": "+5% chance of rare tower drafts per level.",
+    "effect": "rareChance", "perLevel": 5, "costs": [30, 60, 100] },
+  { "id": "scholar", "name": "Scholar", "category": "fortune", "description": "Tower drafts offer 1 extra choice.",
+    "effect": "draftChoices", "perLevel": 1, "costs": [100] },
+  { "id": "heirloom", "name": "Heirloom", "category": "fortune", "description": "Start every run with a random common relic.",
+    "effect": "startRelic", "perLevel": 1, "costs": [70] },
+  { "id": "second_thoughts", "name": "Second Thoughts", "category": "fortune", "description": "+1 loadout reroll per level.",
+    "effect": "rerolls", "perLevel": 1, "costs": [20, 45, 80] },
+  { "id": "four_leaf_tattoo", "name": "Four-Leaf Tattoo", "category": "fortune", "description": "+0.5 luck per level.",
     "effect": "luck", "perLevel": 0.5, "costs": [40, 80, 140] },
-  { "id": "warm_soup", "name": "Warm Soup", "description": "Heal 1 HP after every won battle, per level.",
-    "effect": "healAfterCombat", "perLevel": 1, "costs": [45, 95] },
-  { "id": "wizard_calisthenics", "name": "Wizard Calisthenics", "description": "Powers recharge 6% faster per level.",
-    "effect": "powerCooldown", "perLevel": -0.06, "costs": [30, 60, 100] },
-  { "id": "haggling", "name": "Aggressive Haggling", "description": "Shop prices are 5% lower per level.",
-    "effect": "shopDiscount", "perLevel": 0.05, "costs": [30, 65] },
-  { "id": "old_sketches", "name": "Old Sketches", "description": "Start with 1 random blueprint upgraded.",
-    "effect": "startUpgrade", "perLevel": 1, "costs": [110] },
-  { "id": "rigged_dice", "name": "Rigged Dice", "description": "Event gambles are 5% likelier to pay, per level.",
-    "effect": "eventLuck", "perLevel": 0.05, "costs": [35, 75] }
+  { "id": "rigged_dice", "name": "Rigged Dice", "category": "fortune", "description": "Event gambles are 5% likelier to pay, per level.",
+    "effect": "eventLuck", "perLevel": 0.05, "costs": [35, 75, 120] }
 ]

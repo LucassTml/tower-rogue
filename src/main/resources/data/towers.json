@@ -553,18 +553,18 @@
   // ================================================================ legendary
   {
     "id": "sunforge", "name": "Sunforge", "rarity": "legendary", "cost": 300,
-    "description": "A sunbeam that reaches the whole map and never stops growing on its target (up to +600%).",
+    "description": "A sunbeam that reaches the whole map and keeps growing on its target (up to +400%).",
     "tags": ["fire", "light"], "kind": "beam", "damageType": "fire", "target": "strongest",
     "color": "#ffc02e",
-    "stats": { "damage": 10, "cooldown": 0.2, "range": 30, "ramp": 0.03, "ramp_max": 6.0, "kill_blast": 0.15, "hit_air": 1 },
+    "stats": { "damage": 9, "cooldown": 0.2, "range": 30, "ramp": 0.025, "ramp_max": 4.0, "kill_blast": 0.1, "hit_air": 1 },
     "onHit": [ { "status": "burn", "magnitude": 3, "duration": 2 } ],
     "upgrades": [
-      { "cost": 225, "mods": [ { "stat": "damage", "add": 5 } ] },
-      { "cost": 290, "mods": [ { "stat": "ramp", "add": 0.02 }, { "stat": "kill_blast", "add": 0.15 } ] }
+      { "cost": 240, "mods": [ { "stat": "damage", "add": 4 } ] },
+      { "cost": 320, "mods": [ { "stat": "ramp", "add": 0.01 }, { "stat": "kill_blast", "add": 0.07 } ] }
     ],
     "branches": [
-      { "id": "supernova", "name": "Supernova", "cost": 450, "description": "Victims explode for +50% of their max HP, +30% damage.",
-        "mods": [ { "stat": "kill_blast", "add": 0.5 }, { "stat": "damage", "pct": 0.3 } ] },
+      { "id": "supernova", "name": "Supernova", "cost": 480, "description": "Victims explode for +25% of their max HP, +20% damage.",
+        "mods": [ { "stat": "kill_blast", "add": 0.25 }, { "stat": "damage", "pct": 0.2 } ] },
       { "id": "threesuns", "name": "Three Suns", "cost": 450, "description": "2 extra beams at half power, +20% damage.",
         "mods": [ { "stat": "split", "add": 2 }, { "stat": "damage", "pct": 0.2 } ] }
     ]

@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Between-run progression: Essence earned per run, unlocks, perks and Ascension.
+ * Between-run progression: Essence earned per run, unlocks, perks and difficulty levels.
  * Only this class reads the profile when a run starts, and a run keeps a snapshot of what
  * it needs, so meta code never leaks into run logic.
  */
@@ -53,13 +53,13 @@ public final class MetaProgression {
         return Math.min(p.unlocked.contains("act4") ? 4 : 3, content.actCount());
     }
 
-    public static RunState startRun(Content content, Profile profile, long seed, int ascension, String character) {
+    public static RunState startRun(Content content, Profile profile, long seed, int difficulty, String character) {
         List<String> towers = new ArrayList<>(), relics = new ArrayList<>(), powers = new ArrayList<>(), biomes = new ArrayList<>();
         for (TowerDef t : content.towers()) if (isUnlocked(profile, t)) towers.add(t.id());
         for (RelicDef r : content.relics()) if (isUnlocked(profile, r)) relics.add(r.id());
         for (PowerDef d : content.powers()) if (isUnlocked(profile, d)) powers.add(d.id());
         for (ActDef a : content.acts()) if (isUnlocked(profile, a)) biomes.add(a.id());
-        int asc = Math.max(0, Math.min(ascension, profile.maxAscension));
+        int asc = Math.max(0, Math.min(difficulty, Math.min(profile.maxDifficulty, content.balance().maxDifficulty())));
         String hero = isUnlocked(profile, content.character(character)) ? character : content.characters().iterator().next().id();
         profile.lastCharacter = hero;
         return RunController.create(content, new RunSetup(seed, asc, hero, profile.masteryLevel(hero),
@@ -86,7 +86,7 @@ public final class MetaProgression {
                 + run.elitesKilled * b.essencePerElite
                 + run.bossesKilled * b.essencePerBoss
                 + (won ? b.essenceWin : 0);
-        return (int) Math.round(base * (1 + b.essenceAscensionBonus * run.ascension));
+        return (int) Math.round(base * (1 + b.level(run.difficulty).essence()));
     }
 
     /** Records a finished run into the profile and returns the essence earned. */
@@ -101,10 +101,15 @@ public final class MetaProgression {
         p.bestFloor = Math.max(p.bestFloor, run.floorsCleared);
         p.totalKills += run.kills;
         p.bossesKilled += run.bossesKilled;
-        if (won && run.ascension >= p.maxAscension && p.maxAscension < b.maxAscension()) p.maxAscension++;
-        p.history.add(0, new Profile.HistoryEntry(SeedCodec.encode(run.seed), run.ascension, won, run.act,
+        if (won && run.difficulty >= p.maxDifficulty && p.maxDifficulty < b.maxDifficulty()) p.maxDifficulty++;
+        List<String> towers = new ArrayList<>();
+        for (var bp : run.blueprints) towers.add(bp.towerId);
+        Profile.RunDetail detail = new Profile.RunDetail(List.copyOf(run.relics), towers, List.copyOf(run.powers),
+                List.copyOf(run.biomes), List.copyOf(run.timeline), run.finalAct, run.ending == null ? "" : run.ending,
+                run.leaks, run.bossesKilled);
+        p.history.add(0, new Profile.HistoryEntry(SeedCodec.encode(run.seed), run.difficulty, won, run.act,
                 run.floorsCleared, essence, LocalDate.now().toString(), run.character, run.kills, run.damage, run.stats.get("seconds"),
-                run.stats.get("dev") > 0));
+                run.stats.get("dev") > 0, detail));
         p.stats.merge(run.stats);
         Achievements.addRunTotals(run, p.stats);
         while (p.history.size() > Profile.HISTORY_SIZE) p.history.remove(p.history.size() - 1);

@@ -25,14 +25,18 @@ public final class SaveImport {
     private SaveImport() {
     }
 
-    public static Result run(Content content, Path chosen, Path saves) {
+    /**
+     * @param saves folder of the profile slot that receives the save
+     * @param root  the save folder, whose every slot is backed up first
+     */
+    public static Result run(Content content, Path chosen, Path saves, Path root) {
         Path from = find(chosen);
         if (from == null) {
             return new Result(false, "No save found there. The first release kept its save in " + saves.toAbsolutePath()
                     + ", which this version already uses.");
         }
         try {
-            if (Files.isSameFile(from, saves)) return new Result(false, "That is already the save this version is using.");
+            if (Files.exists(saves) && Files.isSameFile(from, saves)) return new Result(false, "That is already the save this version is using.");
             Path check = Files.createTempDirectory("twicecursed-import");
             for (String f : List.of("profile.json", "run.json")) {
                 if (Files.exists(from.resolve(f))) Files.copy(from.resolve(f), check.resolve(f));
@@ -42,7 +46,7 @@ public final class SaveImport {
             if (!Files.exists(check.resolve("profile.json"))) return new Result(false, "That save could not be read. Nothing was changed.");
             boolean run = Files.exists(check.resolve("run.json")) && probe.loadRun() != null;
             Files.createDirectories(saves);
-            SaveBackup.create(saves);
+            SaveBackup.create(root);
             Files.copy(from.resolve("profile.json"), saves.resolve("profile.json"), StandardCopyOption.REPLACE_EXISTING);
             if (run) Files.copy(from.resolve("run.json"), saves.resolve("run.json"), StandardCopyOption.REPLACE_EXISTING);
             else Files.deleteIfExists(saves.resolve("run.json"));

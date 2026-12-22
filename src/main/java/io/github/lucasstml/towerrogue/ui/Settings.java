@@ -14,8 +14,10 @@ import java.nio.file.Path;
  * fields through {@code app.settings}; whoever changes one calls {@link #save()}.
  */
 public final class Settings {
-    /** Speeds offered for {@link #defaultSpeed}. */
+    /** Speeds offered for {@link #defaultSpeed}; 5x ({@link #FAST_SPEED}) comes on top once unlocked. */
     public static final int MAX_SPEED = 3;
+    /** The battle speed unlocked after many wins (balance.json "fastSpeedWins"). */
+    public static final int FAST_SPEED = 5;
 
     /** One of {@link Lang#CODES}; starts as the system language. */
     public String language = Lang.systemDefault();
@@ -29,7 +31,9 @@ public final class Settings {
     public double shake = 1;
     /** Share of the decorative particles that is drawn, 0 to 1. */
     public double particles = 1;
-    /** Battle speed (1x, 2x, 3x) a battle starts with. */
+    /** Profile slot in use (1-3, more in dev mode); every slot keeps its own profile and run. */
+    public int slot = 1;
+    /** Battle speed (1x, 2x, 3x, 5x once unlocked) a battle starts with. */
     public int defaultSpeed = 1;
     /** Start the next wave without waiting for the player. */
     public boolean autoWaves;
@@ -67,7 +71,8 @@ public final class Settings {
         muteInBackground = o.getBool("muteInBackground", muteInBackground);
         shake = clamp(o.getDouble("shake", shake));
         particles = clamp(o.getDouble("particles", particles));
-        defaultSpeed = Math.max(1, Math.min(MAX_SPEED, o.getInt("defaultSpeed", defaultSpeed)));
+        defaultSpeed = Math.max(1, Math.min(FAST_SPEED, o.getInt("defaultSpeed", defaultSpeed)));
+        slot = Math.max(1, o.getInt("slot", slot));
         autoWaves = o.getBool("autoWaves", autoWaves);
         pauseOnFocusLoss = o.getBool("pauseOnFocusLoss", pauseOnFocusLoss);
         fullscreen = o.getBool("fullscreen", fullscreen);
@@ -106,6 +111,7 @@ public final class Settings {
                 .put("shake", shake)
                 .put("particles", particles)
                 .put("defaultSpeed", defaultSpeed)
+                .put("slot", slot)
                 .put("autoWaves", autoWaves)
                 .put("pauseOnFocusLoss", pauseOnFocusLoss)
                 .put("fullscreen", fullscreen)
@@ -117,6 +123,23 @@ public final class Settings {
         } catch (IOException e) {
             System.err.println("Could not save settings: " + e.getMessage());
         }
+    }
+
+    /** Battle speeds the player may pick, in order. */
+    public static java.util.List<Integer> speeds(boolean fast) {
+        return fast ? java.util.List.of(1, 2, 3, FAST_SPEED) : java.util.List.of(1, 2, 3);
+    }
+
+    /** The speed after {@code speed} when cycling with a key. */
+    public static int nextSpeed(int speed, boolean fast) {
+        java.util.List<Integer> all = speeds(fast);
+        int i = all.indexOf(speed);
+        return all.get((i + 1) % all.size());
+    }
+
+    /** A stored speed the player may not have (5x not unlocked yet) falls back to the fastest allowed. */
+    public static int allowedSpeed(int speed, boolean fast) {
+        return Math.max(1, Math.min(speed, fast ? FAST_SPEED : MAX_SPEED));
     }
 
     private static double clamp(double v) {

@@ -65,7 +65,8 @@ jobs:
           cp build/TwiceCursed.jar app/
           jpackage --type app-image --name TwiceCursed --app-version "$VERSION" --vendor LucassTml \
             --input app --main-jar TwiceCursed.jar --main-class io.github.lucasstml.towerrogue.Main \
-            --add-modules java.desktop,jdk.crypto.ec --icon "${{ matrix.icon }}" --dest dist
+            --add-modules java.desktop,jdk.crypto.ec --icon "${{ matrix.icon }}" --dest dist \
+            ${{ matrix.name == 'linux' && '--java-options --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED' || '' }}
           cp packaging/README.txt dist/TwiceCursed/
       - name: Finish the Linux package
         if: matrix.name == 'linux'

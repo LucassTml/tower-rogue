@@ -4,6 +4,8 @@ Everything the game contains and how it all works, from the one-minute idea to t
 
 ![Title screen](guide/menu.png)
 
+> **Update (alpha 3.2, December 2026):** Ascension was replaced by four difficulty levels (Normal, Hard, Cursed, Damned), unlocked by winning on the level before. A boss that reaches the castle now lays siege to it instead of ending the run. Towers are unlocked only by achievements. See `docs/COMO_DESBLOQUEAR.md` for the current unlock list.
+
 ## Contents
 
 **Understand the game**
@@ -179,7 +181,7 @@ Win or lose, you get a graph of HP, gold, damage and kills across the run, your 
 1. The map appears and **nothing moves until you start wave 1**. Plan freely. Selling refunds **100%** until then.
 2. Press **Space** to start a wave.
 3. Spend the mana you earn on more towers and upgrades, even while paused.
-4. When a wave has finished spawning you may **call the next one early** for **+15 mana**.
+4. The next wave starts only once the current one is beaten (waves cannot be called early).
 5. Survive every wave to win. Reach 0 HP and the run ends.
 
 Normal fights have 4 to 6 waves, elites 5 or 6, bosses 6 or 7, depending on the act.
@@ -189,9 +191,8 @@ Normal fights have 4 to 6 waves, elites 5 or 6, bosses 6 or 7, depending on the 
 | Source | Amount |
 |---|---|
 | Start of battle | 160 in act 1, 230, 340, 580, then 800 in act 5 |
-| Kills | Each enemy's own value × the act's multiplier; elites pay double |
-| Clearing wave *n* | (20 + 6 × (n − 1)) × the act's multiplier |
-| Calling a wave early | +15, not multiplied |
+| Kills | Each enemy's own value × the act's multiplier (×0.98 in act 3, ×0.96 in act 4, ×0.94 in act 5); elites pay double. While you hold more than 350 × the act's multiplier in mana, kills pay less (down to 25%), and after 140 kills in one battle too (down to 60%) |
+| Clearing wave *n* | (26 + 6 × (n − 1)) × the act's multiplier |
 | Economy towers | Alchemist Lab and Cursed Vault |
 
 Act multipliers are ×1, ×1.6, ×2.2, ×2.8 and ×3.4. Selling after wave 1 starts returns **70%** of everything invested in that tower.
@@ -535,7 +536,7 @@ An encyclopedia of the relics, sets, towers, powers, heroes and enemies you have
 2. Look at the boss when the act starts and draft against it. Frost Wyrm flies, Forge Titan needs many small hits, Ashen Colossus has 14 armor.
 3. Do not spend everything before a boss dies. Keep some mana and a power ready in case it changes form.
 4. Commit to one or two tags by act 2, then take what feeds them.
-5. Call waves early only when the road is nearly clear.
+5. A boss that reaches the castle stays there and hammers it every second: keep damage near the gate and something to freeze it.
 6. Skipping a card is allowed, and sometimes correct for small builds.
 
 **How hard is each hero?** The project has a bot that plays complete runs. These are its results over 20 five-act runs per hero, with everything unlocked, no mastery and Ascension 0. The sample is small and a bot is not a person, so read them as a rough guide only.
@@ -566,7 +567,7 @@ The spread between *Already on Fire* and *The Thaw* suggests those two need bala
 | `1`–`9` | Choose a blueprint (`0` turns the page if you own many) |
 | Click / `Shift`+click | Build / keep building |
 | Right-click | Cancel |
-| `Space` | Start a wave or call it early |
+| `Space` | Start the next wave |
 | `Q` `W` `E` `R` | Powers |
 | `U` / `S` / `T` | Upgrade / sell / change target |
 | `P` / `F` or `Tab` | Pause / speed 1×, 2×, 3× |
@@ -756,7 +757,7 @@ Nine lives, all of them borrowed. Absurd luck and six extra rerolls. Shots deal 
 - **Mastery:**
   1. Ante: the first leak of every battle is ignored. *(40)*
   2. Stacked deck: one more choice in every draft and relic reward. *(80)*
-  3. Raise: calling a wave early throws a random power for free. *(130)*
+  3. Raise: every 3rd wave starts with a random power thrown for free. *(130)*
   4. Lucky seven: every 7th hit deals +77% damage and always crits. *(200)*
   5. Double or nothing: once per battle, a fatal leak leaves you at 7 HP. *(300)*
 
@@ -992,7 +993,7 @@ Damage powers grow stronger each act.
 | **Paper Crown** | All damage +15% while you are at full HP. | Handle With Care | Start |
 | **Chewed Pencil** | Upgrade a random blueprint, right now. | – | Start |
 | **Pickled Egg** | +5 max HP, and heal 10 HP now. Do not ask about the jar. | Unlicensed Surgeon | Start |
-| **Rude Doorbell** | Calling a wave early grants +10 mana and +20% attack speed for 6s. | Over-Caffeinated | Start |
+| **Rude Doorbell** | Starting a wave grants +6 mana and +20% attack speed for 6s. | Over-Caffeinated | Start |
 | **Training Dummy Named Gary** | All damage +25% during the first 2 waves of a battle. | – | *First Blood* |
 | **Butterfly Net** | Flying enemies arrive with 20% of their HP already missing. | – | Start |
 | **Worry Stone** | Every enemy that reaches your base pays you 15 mana for the trouble. | – | *Open House* |
@@ -1601,7 +1602,7 @@ This part covers everything added after the sections above were written. The dat
 ### Battle changes
 
 - At most 2 towers of each type standing at once.
-- A boss that reaches the castle ends the run, unless an effect that explicitly survives a fatal blow saves you (once each).
+- A boss that reaches the castle deals its leak damage once, then stays at the gate and hammers the castle every second (more in later acts and for later forms) until it dies or the castle falls. Freezing or holding it pauses the blows; towers keep shooting it there.
 - More waves per battle; obstacles can be cleared with mana (cost rises per act and per rock cleared).
 - Flyers follow their own wavering route.
 - Warded enemies only take one kind of damage; carriers release enemies when they die. Battles only send wards your towers or powers can answer.

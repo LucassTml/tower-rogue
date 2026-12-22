@@ -74,7 +74,7 @@
 
   { "id": "over_caffeinated", "name": "Over-Caffeinated", "color": "#a5683a", "need": 3,
     "relics": ["clockwork", "double_espresso", "rude_doorbell", "fire_drill", "overcharger", "war_drum", "panic_button"],
-    "description": "All towers attack 20% faster. Calling a wave early adds +50% attack speed for 10s. You can hear colours.",
+    "description": "All towers attack 20% faster. The first 10s of every wave add +50% attack speed. You can hear colours.",
     "effects": [ { "type": "towerStat", "mods": [ { "stat": "attack_speed", "pct": 0.2 } ] },
-                 { "type": "on", "trigger": "earlyCall", "text": "AAAAAA", "do": { "action": "boost", "speed": 0.5, "seconds": 10 } } ] }
+                 { "type": "on", "trigger": "waveStart", "text": "AAAAAA", "do": { "action": "boost", "speed": 0.5, "seconds": 10 } } ] }
 ]

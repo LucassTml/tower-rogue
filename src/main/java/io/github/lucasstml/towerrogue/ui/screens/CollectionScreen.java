@@ -54,6 +54,14 @@ public final class CollectionScreen implements Screen {
     private double penY;
     /** Open wardrobe of one tower, or null while the wall of icons shows. */
     private TowerSkinsView skins;
+    /** Set when opened from a run menu (area C): read only, Back returns to the run. */
+    private Runnable back;
+
+    /** Read-only view opened during a run; Back and Escape call {@code back} instead of going to the main menu. */
+    public CollectionScreen readOnly(Runnable back) {
+        this.back = back;
+        return this;
+    }
 
     public CollectionScreen(App app) {
         this.app = app;
@@ -129,7 +137,8 @@ public final class CollectionScreen implements Screen {
             if (selected[tab] instanceof Item it) details(g, it);
             else Draw.textCentered(g, "Nothing here yet.", RX + RW / 2, Y + H / 2, Theme.font(15), Theme.TEXT_DIM);
         }
-        if (leave) app.toMainMenu();
+        if (leave && back != null) back.run();
+        else if (leave) app.toMainMenu();
     }
 
     // ================================================================== icon wall
@@ -153,7 +162,7 @@ public final class CollectionScreen implements Screen {
                 if (!scroll.visible(cy, CELL)) continue;
                 boolean hover = ui.hover(x, cy, CELL, CELL), sel = selected[tab] == it;
                 if (hover) selected[tab] = it;
-                if (it.known() && it.def() instanceof TowerDef d && ui.clicked(x, cy, CELL, CELL)) openSkins(d);
+                if (it.known() && it.def() instanceof TowerDef d && ui.clicked(x, cy, CELL, CELL) && back == null) openSkins(d);
                 Draw.fillRound(g, x, cy, s, s, 8, it.known() ? new Color(0, 0, 0, hover || sel ? 60 : 120) : MetaUi.LOCKED);
                 picture(g, it, x + s / 2, cy + s / 2, it.def() instanceof CharacterDef ? 64 : 52, sel);
                 if (it.known() && it.def() instanceof TowerDef d && TowerMastery.level(profile, d.id()) > 1) {
@@ -218,6 +227,7 @@ public final class CollectionScreen implements Screen {
             howToUnlock(g, x, it);
             return;
         }
+        howUnlocked(g, x, it);
         switch (it.def()) {
             case RelicDef d -> relic(g, x, d);
             case TowerDef d -> tower(g, x, d);
@@ -249,18 +259,47 @@ public final class CollectionScreen implements Screen {
         penY += 19;
     }
 
+    /** For content that starts locked: the achievement (or purchase) that opened it, and what was done. */
+    private void howUnlocked(Graphics2D g, double x, Item it) {
+        boolean locked = switch (it.def()) {
+            case RelicDef d -> d.locked();
+            case TowerDef d -> d.locked();
+            case PowerDef d -> d.locked();
+            case CharacterDef d -> d.locked();
+            default -> false;
+        };
+        if (!locked) return;
+        AchievementDef a = unlockedBy.get(it.id());
+        if (a != null && profile.achievements.contains(a.id())) {
+            write(g, x, "Unlocked by: " + a.name(), Theme.bold(14), Theme.GOLD);
+            body(g, x, a.description());
+        } else if (sale(it) > 0) {
+            write(g, x, "Bought in the Sanctum", Theme.bold(14), MetaUi.ESSENCE);
+        } else if (a != null) {
+            write(g, x, "Unlocked early. Its achievement: " + a.name(), Theme.bold(14), Theme.GOLD);
+            body(g, x, a.description());
+        } else {
+            write(g, x, "Unlocked", Theme.bold(14), Theme.GOLD);
+        }
+        penY += 6;
+    }
+
+    /** Essence price in the Sanctum; towers are never sold. */
+    private static int sale(Item it) {
+        return switch (it.def()) {
+            case RelicDef d -> d.unlockCost();
+            case PowerDef d -> d.unlockCost();
+            default -> 0;
+        };
+    }
+
     private void howToUnlock(Graphics2D g, double x, Item it) {
         if (it.def() instanceof EnemyDef) {
             body(g, x, "Not defeated yet. Meet it on the road and win.");
             return;
         }
         AchievementDef a = unlockedBy.get(it.id());
-        int cost = switch (it.def()) {
-            case RelicDef d -> d.unlockCost();
-            case TowerDef d -> d.unlockCost();
-            case PowerDef d -> d.unlockCost();
-            default -> 0;
-        };
+        int cost = sale(it);
         if (a != null) {
             write(g, x, "Unlocked by an achievement", Theme.bold(14), Theme.TEXT);
             write(g, x, a.hidden() ? "???" : a.name(), Theme.bold(16), Theme.GOLD);

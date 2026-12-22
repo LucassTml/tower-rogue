@@ -84,7 +84,7 @@ public final class Reachability {
     }
 
     private void solve() {
-        for (TowerDef t : content.towers()) if (!t.locked() || t.unlockCost() > 0) have.add(t.id());
+        for (TowerDef t : content.towers()) if (!t.locked()) have.add(t.id()); // towers are never sold
         for (RelicDef t : content.relics()) if (!t.locked() || t.unlockCost() > 0) have.add(t.id());
         for (PowerDef t : content.powers()) if (!t.locked() || t.unlockCost() > 0) have.add(t.id());
         for (CharacterDef t : content.characters()) if (!t.locked()) have.add(t.id());
@@ -185,7 +185,7 @@ public final class Reachability {
                 if (s.equals("act")) return c.min() <= deepest;
                 if (s.equals("keys")) return keys && c.min() <= 2;
                 if (s.startsWith("door:")) return have.contains(s);
-                if (s.equals("ascension")) return c.min() <= content.balance().maxAscension();
+                if (s.equals("difficulty")) return c.min() <= content.balance().maxDifficulty();
                 if (i < 0 || s.startsWith("omen:")) return true;
                 if (s.startsWith("set:")) {
                     RelicSetDef set = content.set(id);
@@ -207,7 +207,7 @@ public final class Reachability {
                 if (s.equals("door." + Paths.LEAVE)) return deepest > acts;
                 if (s.startsWith("door.")) return have.contains("door:" + s.substring("door.".length()));
                 if (s.startsWith("keys.")) return keys;
-                for (String prefix : List.of("max.ascension.won.", "wins.", "runs.", "built.tag.", "built.", "damage.tower.",
+                for (String prefix : List.of("max.difficulty.won.", "wins.", "runs.", "built.tag.", "built.", "damage.tower.",
                         "kills.tower.", "powers.cast.")) {
                     if (!s.startsWith(prefix)) continue;
                     String id = s.substring(prefix.length());

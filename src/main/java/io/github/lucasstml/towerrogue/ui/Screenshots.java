@@ -60,6 +60,14 @@ public final class Screenshots {
             case "achievements" -> app.toAchievements();
             case "collection" -> app.toCollection();
             case "sanctum" -> app.toSanctum();
+            case "history" -> {
+                sampleRuns(app);
+                app.toHistory();
+            }
+            case "devprofile" -> {
+                app.settings.dev = true;
+                app.toDevProfile();
+            }
             default -> {
                 app.newRun(12345 + act, 0, System.getProperty("shot.hero", "warden"));
                 prepare(app, content, what, act);
@@ -87,6 +95,35 @@ public final class Screenshots {
         return 0;
     }
 
+    /** Gives the newest recorded runs the details the match history shows (screenshot fixture). */
+    private static void sampleRuns(App app) {
+        Content c = app.content;
+        var h = app.profile.history;
+        for (int i = 0; i < Math.min(4, h.size()); i++) {
+            Profile.HistoryEntry e = h.get(i);
+            List<io.github.lucasstml.towerrogue.run.Snapshot> line = new java.util.ArrayList<>();
+            long kills = 0, damage = 0, leaks = 0;
+            int hp = 60, gold = 120, act = 1;
+            for (int f = 0; f <= e.floors(); f++) {
+                if (f > 0 && f % 10 == 0) act++;
+                kills += 20 + f * 3;
+                damage += 1500L * (f + 1);
+                if (f % 4 == 3) leaks++;
+                hp = Math.max(5, Math.min(70, hp + (f % 5 == 0 ? 9 : -3)));
+                gold = Math.max(0, gold + (f % 3 == 0 ? -80 : 45));
+                line.add(new io.github.lucasstml.towerrogue.run.Snapshot(act, f % 10, f == 0 ? "Start" : f % 10 == 9 ? "Boss" : "Combat",
+                        hp, 70, gold, kills, damage, leaks, 1 + f / 3, 2 + f / 4, f * 95L));
+            }
+            List<String> relics = c.relics().stream().skip(i * 5L).limit(6 + e.floors() / 4).map(r -> r.id()).toList();
+            List<String> towers = c.towers().stream().skip(i * 3L).limit(5 + e.floors() / 8).map(t -> t.id()).toList();
+            List<String> powers = c.powers().stream().skip(i).limit(2).map(w -> w.id()).toList();
+            List<String> biomes = c.acts().stream().map(a -> a.id()).limit(4).toList();
+            h.set(i, new Profile.HistoryEntry(e.seed(), e.difficulty(), e.won(), e.act(), e.floors(), e.essence(), e.date(), e.character(),
+                    e.kills(), e.damage(), e.seconds(), false, new Profile.RunDetail(relics, towers, powers, biomes, line,
+                    3, "", leaks, e.won() ? 3 : act - 1)));
+        }
+    }
+
     private static void fillProfile(Profile p, Content content, boolean all) {
         int part = all ? 1 : 2;
         content.towers().stream().limit((content.towers().size() + 1L) / part).forEach(t -> p.unlocked.add(t.id()));
@@ -96,7 +133,7 @@ public final class Screenshots {
         content.achievements().stream().limit((content.achievements().size() + 1L) / part).forEach(t -> p.achievements.add(t.id()));
         p.essence = all ? 12480 : 240;
         p.totalEssence = all ? 45210 : 1310;
-        p.maxAscension = all ? content.balance().maxAscension() : 3;
+        p.maxDifficulty = all ? content.balance().maxDifficulty() : 2;
         int runs = all ? Profile.HISTORY_SIZE : 9;
         List<String> heroes = content.characters().stream().map(CharacterDef::id).filter(p.unlocked::contains).toList();
         for (int i = 0; i < runs; i++) {
@@ -187,7 +224,16 @@ public final class Screenshots {
         RunState s = run.state();
         if (what.equals("loadout")) return;
         run.acceptLoadout();
-        if (what.equals("event")) return;
+        if (what.equals("event")) { // shot.event = an event id instead of the blessing, shot.gold = gold in hand
+            String id = System.getProperty("shot.event");
+            if (id != null) {
+                s.eventId = content.event(id).id();
+                s.eventLog.clear();
+                s.eventResolved = false;
+                s.gold = Integer.getInteger("shot.gold", 120);
+            }
+            return;
+        }
         run.chooseEvent(0);
         run.continueEvent();
         int i = 0;

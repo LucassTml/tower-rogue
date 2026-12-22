@@ -392,7 +392,7 @@ public final class DevTools {
     static RunState scratch(RunState r) {
         RunState s = new RunState(r.seed);
         s.character = r.character;
-        s.ascension = r.ascension;
+        s.difficulty = r.difficulty;
         s.mastery = r.mastery;
         s.finalAct = r.finalAct;
         s.biomes.addAll(r.biomes);
