@@ -48,6 +48,7 @@ test "$(cat "$game/.update/result")" = ok
 test -d "$game/previous-version"
 test -f "$game/notes.txt"
 "$run" --check-version "$tag"
-cmp "$work/profile.before" "$work/home/profile.json"
-cmp "$work/profile.before" "$work"/home/backups/*/profile.json
+# An old save in the top folder is moved into slot 1 before the backup; both must match it.
+cmp "$work/profile.before" "$work/home/slot1/profile.json"
+cmp "$work/profile.before" "$work"/home/backups/*/slot1/profile.json
 echo "The update works"
