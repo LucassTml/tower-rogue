@@ -42,6 +42,7 @@ public final class IntroStage {
             Art.useSkins(main.profile.skins);
         }
         app.settings.autoWaves = true;
+        app.profile.unlocked.add(hero); // the throwaway profile only: lets the clip use any hero
         app.newRun(seed, difficulty, hero);
         return new Shot(app, input);
     }

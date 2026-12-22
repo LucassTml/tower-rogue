@@ -46,24 +46,27 @@ public final class Theme {
     private static final Font SANS_FONT = load("dejavu_sans"), SANS_FONT_BOLD = load("dejavu_sans_bold");
     /** Text font choices in Settings, in order. */
     public static final List<String> FONT_NAMES = List.of("Pixel (original)", "Pixel bold", "Clean", "Readable, large",
-            "Pixel spaced", "Pixel italic", "Pixel terminal");
+            "Pixel serif", "Pixel typewriter", "Storybook");
     public static final List<String> FONT_NOTES = List.of("The game's pixel letters", "Heavier pixel letters",
-            "Smooth, sharp at 1080p", "Bigger, more spaced letters", "Pixel letters with more room",
-            "Slanted pixel letters", "Same-width letters, old monitor look");
+            "Smooth, sharp at 1080p", "Bigger, more spaced letters", "Book letters with serifs, in pixels",
+            "Typewriter letters, in pixels", "Smooth book serif, like an old tale");
     /** Pixel variants (tools/art/font.py): regular small, bold small, regular body, bold body, per style 4-6. */
-    private static final Font[][] VARIANTS = {variant("spaced"), variant("italic"), variant("mono")};
+    private static final Font[][] VARIANTS = {variant("serif"), variant("mono")};
+    /** Noto Serif (free licence in fonts/NOTO-LICENSE.txt) for the Storybook style. */
+    private static final Font SERIF_FONT = load("noto_serif"), SERIF_FONT_BOLD = load("noto_serif_bold");
 
-    private static Font[] variant(String suffix) {
-        return new Font[]{load("ink_small_" + suffix), load("ink_small_bold_" + suffix), load("ink_body_" + suffix), load("ink_body_bold_" + suffix)};
+    /** Pixel versions of free typefaces (tools/art/pixelize.py): small, small bold, body, body bold. */
+    private static Font[] variant(String key) {
+        return new Font[]{load("px_small_" + key), load("px_small_bold_" + key), load("px_body_" + key), load("px_body_bold_" + key)};
     }
 
     private static boolean smoothStyle(int s) {
-        return s == 2 || s == 3;
+        return s == 2 || s == 3 || s == 6;
     }
 
     /** The pixel face for this slot in the chosen style (0 small, 1 small bold, 2 body, 3 body bold). */
     private static Font face(int slot, Font original) {
-        if (fontStyle < 4) return original;
+        if (fontStyle < 4 || fontStyle > 5) return original;
         Font f = VARIANTS[fontStyle - 4][slot];
         return f != null ? f : original;
     }
@@ -109,7 +112,7 @@ public final class Theme {
     /** Switches every text to one of {@link #FONT_NAMES}; titles keep the pixel slab in every style. */
     public static synchronized void useFont(int style) {
         style = Math.max(0, Math.min(FONT_NAMES.size() - 1, style));
-        if (smoothStyle(style) && SANS_FONT == null) style = 0;
+        if (smoothStyle(style) && (style == 6 ? SERIF_FONT : SANS_FONT) == null) style = 0;
         if (style == fontStyle) return;
         fontStyle = style;
         CACHE.clear();
@@ -122,7 +125,8 @@ public final class Theme {
         a.put(TextAttribute.SIZE, sz);
         a.put(TextAttribute.KERNING, TextAttribute.KERNING_ON);
         if (big) a.put(TextAttribute.TRACKING, 0.035f);
-        return (bold && SANS_FONT_BOLD != null ? SANS_FONT_BOLD : SANS_FONT).deriveFont(a);
+        Font regular = fontStyle == 6 ? SERIF_FONT : SANS_FONT, heavy = fontStyle == 6 ? SERIF_FONT_BOLD : SANS_FONT_BOLD;
+        return (bold && heavy != null ? heavy : regular).deriveFont(a);
     }
 
     public static Font font(int size) {

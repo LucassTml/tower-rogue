@@ -1,5 +1,26 @@
 [
  {
+  "version": "3.2.6",
+  "date": "2026-12-22",
+  "title": {
+   "en": "New font styles",
+   "pt": "Novos estilos de fonte"
+  },
+  "sections": [
+   {
+    "kind": "change",
+    "en": [
+     "Text font: Pixel spaced, Pixel italic and Pixel terminal were removed. New styles to try: Pixel serif and Pixel typewriter (pixel versions of real typefaces) and Storybook (a smooth book serif).",
+     "New intro when the game starts: a studio card, then a short beat-cut trailer on its own track (heroes, battles in many biomes, the legendary reveal, gambling, bosses and their second phases), landing on the main menu. Space, Esc, Enter or a click skip it; Settings has \"Play intro at start\" and a Watch button."
+    ],
+    "pt": [
+     "Fonte do texto: Pixel espaçada, Pixel itálica e Pixel terminal saíram. Estilos novos para testar: Pixel serifada e Pixel máquina de escrever (versões em pixel de fontes de verdade) e Livro de histórias (uma serifa suave de livro).",
+     "Nova abertura ao iniciar o jogo: um cartão do estúdio e depois um trailer curto no ritmo da sua própria música (heróis, batalhas em vários biomas, a revelação lendária, apostas, chefes e suas segundas fases), terminando no menu principal. Espaço, Esc, Enter ou um clique pulam; nas Configurações há \"Abertura ao iniciar\" e um botão Assistir."
+    ]
+   }
+  ]
+ },
+ {
   "version": "3.2.5",
   "date": "2026-12-22",
   "title": {

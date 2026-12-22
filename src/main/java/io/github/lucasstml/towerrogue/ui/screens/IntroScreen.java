@@ -133,6 +133,7 @@ public final class IntroScreen implements Screen {
         double scale = 1, z0 = 1, z1 = 1, fx = 640, fy = 360;
         String[] ids;
         Clip clip;
+        boolean holdCaption; // the same caption as the clip before: no slide-in
 
         Seg(Kind kind, double start, double end) {
             this.kind = kind;
@@ -179,18 +180,25 @@ public final class IntroScreen implements Screen {
         String[][] trios = {{"warden", "pyra", "isolde"}, {"cog", "morrow", "jack"}, {"mortis", "sylva", "midas"}, {"nyx", "bram", "vex"}};
         for (int i = 0; i < trios.length; i++) add(Kind.TRIO, bar(2.5 + i * 0.5)).ids = trios[i];
         clip(bar(6), draft(), "DRAFT 1 OF 3 BLUEPRINTS AFTER EVERY FIGHT", false, 1.0, 1.05, 640, 300);
-        clip(bar(8), epic("greenwood", "warden", 2), "TOWERS FALL AFTER EACH BATTLE  -  BLUEPRINTS LAST THE RUN", true, 1.02, 1.08, 400, 380);
-        clip(bar(10), screenClip(1, "pyra", null, 12, null), "A RANDOM LOADOUT EVERY RUN  -  CHASE THE RARE CARDS", false, 1.0, 1.05, 640, 360);
-        clip(bar(12), epic("frostmarch", "isolde", 2), "FREEZE THEM...  THEN SHATTER THEM", true, 1.04, 1.12, 400, 380);
-        clip(bar(14), screenClip(1, "jack", "gambler", 8, new int[]{884, 232}), "GAMBLE YOUR GOLD  -  OR YOUR BLOOD", false, 1.0, 1.05, 640, 360);
-        clip(bar(15), screenClip(2, "jack", "dealer_of_bones", 8, new int[]{880, 256}), "HIT OR STAND AT THE DEALER'S TABLE", false, 1.03, 1.0, 640, 360);
+        // a lighter board, so the horde lives long enough to march down the road under fire
+        clip(bar(8), epic("greenwood", "warden", 2, 1500, false), "TOWERS FALL AFTER EACH BATTLE  -  BLUEPRINTS LAST THE RUN", true, 1.12, 1.22, 340, 230);
+        clip(bar(10), loadout(), "A RANDOM LOADOUT EVERY RUN  -  CHASE THE RARE CARDS", false, 1.0, 1.05, 640, 360);
+        clip(bar(12), epic("frostmarch", "isolde", 2, 60000, true), "FREEZE THEM...  THEN SHATTER THEM", true, 1.04, 1.12, 400, 380);
+        clip(bar(13.5), screenClip(1, "jack", "gambler", 8, new int[][]{{0, 884, 232}}), "GAMBLE YOUR GOLD  -  OR YOUR BLOOD", false, 1.0, 1.05, 640, 360);
+        // a whole hand: sit down, hit, stand
+        clip(bar(15.5), screenClip(2, "jack", "dealer_of_bones", 8, new int[][]{{0, 880, 256}, {84, 720, 558}, {132, 885, 558}}),
+                "HIT OR STAND AT THE DEALER'S TABLE", false, 1.0, 1.0, 640, 360);
         card(bar(16), "HOLD THE LINE", Theme.ELITE, 0.9);
         String[][] drop = {{"foundry", "cog"}, {"ashen_wastes", "pyra"}, {"carnival", "jack"}, {"abyss", "nyx"},
                 {"cathedral", "bram"}, {"spire", "tilda"}, {"pit", "mortis"}, {"heart", "morrow"}};
         for (int i = 0; i < drop.length; i++)
-            clip(bar(17 + i), epic(drop[i][0], drop[i][1], 3), i == 1 ? "SYNERGIES LIGHT UP AS YOUR BUILD COMES TOGETHER" : null, true, 1.1, 1.17, 380, 380);
-        clip(bar(26), bossForm(), "MANY BOSSES  -  SECOND PHASES", true, 1.0, 1.07, 640, 330);
-        clip(bar(27), siege(), "OR MARCH ON YOUR CASTLE", true, 1.0, 1.08, 760, 360);
+            clip(bar(17 + i), epic(drop[i][0], drop[i][1], 3, 60000, true), i == 1 ? "SYNERGIES LIGHT UP AS YOUR BUILD COMES TOGETHER" : null, true, 1.1, 1.17, 380, 380);
+        // boss entrances (the game's own versus card), then a second phase
+        clip(bar(25), bossEntrance("frostmarch", "isolde"), "MANY BOSSES  -  SECOND PHASES", true, 1.0, 1.05, 640, 360);
+        clip(bar(26), bossStrike("abyss", "nyx"), null, true, 1.35, 1.55, 640, 360); // no banner: it would hide the boss
+        segs.get(segs.size() - 1).holdCaption = true;
+        clip(bar(27), bossForm(), "MANY BOSSES  -  SECOND PHASES", true, 1.0, 1.07, 640, 330);
+        segs.get(segs.size() - 1).holdCaption = true;
         clip(bar(28), doorMap(), "BRANCHING MAPS  -  SECRET PATHS  -  FOUR ENDINGS", false, 1.0, 1.06, 640, 360);
         String[] more = {"ash", "tilda", "warden_alt", "pyra_alt", "cog_alt", "nyx_alt", "jack_alt", "midas_alt"};
         for (int i = 0; i < more.length; i++) add(Kind.HERO, bar(28.25 + i * 0.25)).ids = new String[]{more[i]};
@@ -649,13 +657,21 @@ public final class IntroScreen implements Screen {
             }
         }
         double k = Math.min(1, Math.max(0, (t - s.start) / (s.end - s.start))), z = s.z0 + (s.z1 - s.z0) * k;
+        double fx = Double.isNaN(c.fx) ? s.fx : c.fx, fy = Double.isNaN(c.fy) ? s.fy : c.fy;
         AffineTransform base = g.getTransform();
-        g.translate(s.fx, s.fy);
-        g.scale(z, z);
-        g.translate(-s.fx, -s.fy);
+        if (!Double.isNaN(c.fx)) { // a subject picked by the clip: bring it to the middle, without leaving the picture
+            double hw = W / 2.0 / z, hh = H / 2.0 / z;
+            g.translate(W / 2.0, H / 2.0);
+            g.scale(z, z);
+            g.translate(-Math.max(hw, Math.min(W - hw, fx)), -Math.max(hh, Math.min(H - hh, fy)));
+        } else {
+            g.translate(fx, fy);
+            g.scale(z, z);
+            g.translate(-fx, -fy);
+        }
         g.drawImage(scratch, 0, 0, null);
         g.setTransform(base);
-        caption(g, s, (t - s.start) * FPS);
+        caption(g, s, s.holdCaption ? 1000 : (t - s.start) * FPS);
     }
 
     /** Caption banner (top) and biome chip (bottom left), styled like the game's panels. */
@@ -696,6 +712,7 @@ public final class IntroScreen implements Screen {
         AutoPlayer bot;
         String chip;
         int sub = 1, warmTicks, warmed, filmed;
+        double fx = Double.NaN, fy = Double.NaN; // camera focus chosen by the clip itself (screen pixels)
         boolean ready, failed;
 
         abstract void make() throws Exception;
@@ -775,6 +792,10 @@ public final class IntroScreen implements Screen {
 
     /** A battle in any biome: {@code strong} = nine upgraded blueprints and gifts, otherwise the starter kit. */
     private IntroStage.Shot battle(String biome, int act, String hero, EncounterKind kind, boolean strong, int difficulty) throws Exception {
+        return battle(biome, act, hero, kind, strong, strong, difficulty);
+    }
+
+    private IntroStage.Shot battle(String biome, int act, String hero, EncounterKind kind, boolean strong, boolean upgrade, int difficulty) throws Exception {
         IntroStage.Shot shot = stage.shot(4242 + Math.abs(biome.hashCode() % 997), difficulty, hero);
         RunController run = shot.run();
         run.acceptLoadout();
@@ -782,14 +803,14 @@ public final class IntroScreen implements Screen {
         run.continueEvent();
         if (strong) gifts(run, act);
         DevTools.jump(run, act, biome);
-        if (strong) DevTools.upgradeAll(run);
+        if (upgrade) DevTools.upgradeAll(run);
         run.state().battleKind = kind;
         run.state().phase = RunPhase.BATTLE;
         return shot;
     }
 
     /** A crowded board on a late-game budget: the bot builds and upgrades everywhere while a horde streams in. */
-    private Clip epic(String biome, String hero, int speed) {
+    private Clip epic(String biome, String hero, int speed, int mana, boolean upgrade) {
         ActDef def = content.biome(biome);
         Clip c = new Clip() {
             final List<WavePlan.Spawn> pool = new ArrayList<>();
@@ -798,7 +819,7 @@ public final class IntroScreen implements Screen {
             @Override
             void make() throws Exception {
                 int act = Math.min(4, def.act());
-                shot = battle(biome, act, hero, act >= 3 ? EncounterKind.ELITE : EncounterKind.NORMAL, true, 2);
+                shot = battle(biome, act, hero, act >= 3 ? EncounterKind.ELITE : EncounterKind.NORMAL, upgrade, upgrade, 2);
             }
 
             @Override
@@ -806,13 +827,13 @@ public final class IntroScreen implements Screen {
                 if (i == 0) {
                     battle = battleOf();
                     bot = new AutoPlayer(battle);
-                    battle.addMana(60000);
+                    battle.addMana(mana);
                     dev(battle, "invulnerable", "", 0);
                     for (var w : battle.waves()) for (var sp : w.spawns()) if (!content.enemy(sp.enemyId()).boss()) pool.add(sp);
                 }
                 // skip ahead to the last wave (tougher enemies), then let a horde stream in
                 if (i % 3 == 2 && battle.wavesStarted() < battle.totalWaves() - 1) dev(battle, "clear", "", 0);
-                if (i > 90) horde();
+                if (i > (upgrade ? 90 : 120)) horde();
                 shot.tick(bot);
             }
 
@@ -862,13 +883,12 @@ public final class IntroScreen implements Screen {
         return c;
     }
 
-    /** A plain run screen: the Summoning, or an event whose first choice is clicked as the clip starts. */
-    private Clip screenClip(int act, String hero, String event, int warm, int[] click) {
+    /** A run event, with clicks {film frame, x, y} played on its buttons (the cursor rests on the first one before). */
+    private Clip screenClip(int act, String hero, String event, int warm, int[][] clicks) {
         Clip c = new Clip() {
             @Override
             void make() throws Exception {
                 shot = stage.shot(12345 + act, 0, hero);
-                if (event == null) return;
                 RunController run = shot.run();
                 run.acceptLoadout();
                 RunState s = run.state();
@@ -880,19 +900,166 @@ public final class IntroScreen implements Screen {
 
             @Override
             void warmTick(int i) {
-                if (click != null) shot.mouse(click[0], click[1], false);
+                shot.mouse(clicks[0][1], clicks[0][2], false);
                 shot.tick(null);
             }
 
             @Override
             void filmFrame(int frame) {
-                if (frame == 0 && click != null) shot.mouse(click[0], click[1], true);
+                for (int[] k : clicks) if (k[0] == frame) shot.mouse(k[1], k[2], true);
                 shot.tick(null);
             }
         };
         c.warmTicks = warm;
         return c;
     }
+
+    /** The Summoning, with a legendary tower on the first card so the reveal goes off on camera. */
+    private Clip loadout() {
+        Clip c = new Clip() {
+            @Override
+            void make() throws Exception {
+                shot = stage.shot(12346, 0, "pyra");
+                var cards = shot.run().state().loadout;
+                String best = null;
+                for (var tw : content.towers()) {
+                    var r = tw.rarity().lootTier();
+                    if (r == io.github.lucasstml.towerrogue.content.Rarity.LEGENDARY) {
+                        best = tw.id();
+                        break;
+                    }
+                    if (best == null && r == io.github.lucasstml.towerrogue.content.Rarity.EPIC) best = tw.id();
+                }
+                if (best == null) return;
+                for (var card : cards) {
+                    if (card.kind != io.github.lucasstml.towerrogue.run.LoadoutCard.Kind.TOWER) continue;
+                    String id = best;
+                    if (cards.stream().anyMatch(o -> id.equals(o.id))) break;
+                    card.id = best;
+                    card.rarity = content.tower(best).rarity().lootTier();
+                    break;
+                }
+            }
+        };
+        c.warmTicks = 140;
+        return c;
+    }
+
+    /** A boss walks in: the game's own versus card slams down. */
+    private Clip bossEntrance(String biome, String hero) {
+        ActDef def = content.biome(biome);
+        Clip c = new Clip() {
+            @Override
+            void make() throws Exception {
+                shot = battle(biome, Math.min(4, def.act()), hero, EncounterKind.NORMAL, true, false, 1);
+            }
+
+            @Override
+            void warmTick(int i) {
+                if (i == 0) {
+                    battle = battleOf();
+                    bot = new AutoPlayer(battle);
+                    battle.addMana(8000);
+                    dev(battle, "invulnerable", "", 0);
+                }
+                shot.tick(bot);
+            }
+
+            @Override
+            void filmFrame(int frame) {
+                if (frame == 0) dev(battle, "spawn", def.bosses().get(0), 0);
+                shot.tick(bot);
+            }
+        };
+        c.chip = def.name();
+        c.warmTicks = 150;
+        return c;
+    }
+
+    /**
+     * A boss on the map knocking out towers (its "disableTowers" strike). A first, hidden run finds the tick of the
+     * strike; the filmed run replays the same battle (same seed, same commands) and starts just before it.
+     */
+    private Clip bossStrike(String biome, String hero) {
+        ActDef def = content.biome(biome);
+        String boss = def.bosses().get(0);
+        Clip c = new Clip() {
+            Battle probe;
+            AutoPlayer probeBot;
+            int probeTicks, strikeAt = -1, firstStrike = -1;
+
+            IntroStage.Shot make(int unused) throws Exception {
+                return battle(biome, Math.min(4, def.act()), hero, EncounterKind.NORMAL, true, false, 1);
+            }
+
+            @Override
+            void make() throws Exception {
+                shot = make(0);
+            }
+
+            void step(IntroStage.Shot s, Battle b, AutoPlayer bt, int i) {
+                if (i == 0) {
+                    b.addMana(6000);
+                    dev(b, "invulnerable", "", 0);
+                }
+                if (i == 30) dev(b, "spawn", boss, 0);
+                s.tick(bt);
+            }
+
+            @Override
+            boolean warm() {
+                try {
+                    if (strikeAt < 0) { // the hidden run, on the first shot
+                        if (probe == null) {
+                            probe = battleOf();
+                            probeBot = new AutoPlayer(probe);
+                        }
+                        step(shot, probe, probeBot, probeTicks++);
+                        // the first strike that knocks out several towers at once (deeper in, among the towers)
+                        int hit = 0;
+                        for (var tw : probe.towers()) if (tw.disabled() > 0) hit++;
+                        if (hit > 0 && firstStrike < 0) firstStrike = probeTicks;
+                        if (hit >= 3) strikeAt = probeTicks;
+                        if (strikeAt < 0 && probeTicks > 40 * FPS) {
+                            if (firstStrike < 0) throw new IllegalStateException("no strike");
+                            strikeAt = firstStrike;
+                        }
+                        if (strikeAt >= 0) { // now the filmed run, from the start
+                            probe = null;
+                            probeBot = null;
+                            shot = make(1);
+                            shot.show(prepScratch);
+                            battle = battleOf();
+                            bot = new AutoPlayer(battle);
+                        }
+                        return false;
+                    }
+                    if (warmed < strikeAt - 20) {
+                        step(shot, battle, bot, warmed++);
+                        return false;
+                    }
+                    for (Enemy e : battle.enemies()) if (e.alive && e.boss()) { // frame the boss (board at 12, 64)
+                        fx = 12 + e.x * TILE;
+                        fy = 64 + e.y * TILE;
+                    }
+                    return true;
+                } catch (RuntimeException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+
+            @Override
+            void filmFrame(int frame) {
+                step(shot, battle, bot, warmed++);
+            }
+        };
+        c.chip = def.name();
+        return c;
+    }
+
+    private static final int TILE = Battlefield.TILE;
 
     /** The Ringmaster falls and comes back as The Big Top, mid-clip. */
     private Clip bossForm() {
@@ -917,7 +1084,7 @@ public final class IntroScreen implements Screen {
 
             @Override
             void filmFrame(int frame) {
-                if (frame == (int) (BAR * FPS * 0.55)) {
+                if (frame == 4) {
                     for (Enemy e : battle.enemies())
                         if (e.alive && e.def.id().equals("ringmaster")) dev(battle, "enemyHp", String.valueOf(e.id), 0);
                 }
@@ -926,33 +1093,6 @@ public final class IntroScreen implements Screen {
         };
         c.chip = content.biome("carnival").name();
         c.warmTicks = 200;
-        return c;
-    }
-
-    /** A boss at the gates, hammering the castle (the castle cannot fall here). */
-    private Clip siege() {
-        Clip c = new Clip() {
-            @Override
-            void make() throws Exception {
-                shot = battle("mire", 2, "cog", EncounterKind.NORMAL, false, 0);
-            }
-
-            @Override
-            boolean warm() {
-                if (warmed == 0) {
-                    battle = battleOf();
-                    bot = new AutoPlayer(battle);
-                    dev(battle, "invulnerable", "", 0);
-                }
-                if (warmed == 180) dev(battle, "spawn", content.biome("mire").bosses().get(0), 0);
-                warmed++;
-                shot.tick(bot);
-                if (warmed > 200 * FPS) throw new IllegalStateException("no siege");
-                for (Enemy e : battle.enemies()) if (e.boss() && e.sieging) return true;
-                return false;
-            }
-        };
-        c.chip = content.biome("mire").name();
         return c;
     }
 
